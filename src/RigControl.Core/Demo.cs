@@ -102,6 +102,8 @@ public static class Demo
         {
             Dpi = s.Dpi ?? _state.Dpi, Stages = s.Stages ?? _state.Stages, ActiveStage = s.ActiveStage ?? _state.ActiveStage,
             PollRate = s.PollRate ?? _state.PollRate, Sidetone = s.Sidetone ?? _state.Sidetone,
+            ScrollFreeSpin = s.ScrollFreeSpin ?? _state.ScrollFreeSpin, SmartReel = s.SmartReel ?? _state.SmartReel,
+            ScrollAcceleration = s.ScrollAcceleration ?? _state.ScrollAcceleration,
             GameMode = s.GameMode ?? _state.GameMode, FnSwap = s.FnSwap ?? _state.FnSwap, Backlight = s.Backlight ?? _state.Backlight,
             ActuationMm = s.ActuationMm ?? _state.ActuationMm, RapidTrigger = s.RapidTrigger ?? _state.RapidTrigger,
             LightBrightness = s.LightBrightness ?? _state.LightBrightness, LightEffect = s.LightEffect ?? _state.LightEffect,
@@ -113,8 +115,10 @@ public static class Demo
     internal static List<IPeripheral> Peripherals() =>
     [
         new DemoPeripheral("demo/mouse", "Wireless gaming mouse", "Mouse",
-            new PeripheralCaps { DpiMin = 100, DpiMax = 26000, MaxStages = 5, PollRates = [125, 500, 1000, 2000, 4000], SleepTimeout = true, LowBatteryThreshold = true, Battery = true, Charging = true },
-            new PeripheralState { Dpi = 1600, Stages = [400, 800, 1600, 3200, 6400], ActiveStage = 3, PollRate = 1000, SleepSeconds = 300, LowBatteryPercent = 10, BatteryPercent = 82, Charging = false }),
+            new PeripheralCaps { DpiMin = 100, DpiMax = 26000, MaxStages = 5, PollRates = [125, 500, 1000, 2000, 4000], SleepTimeout = true, LowBatteryThreshold = true, Battery = true, Charging = true,
+                ScrollFreeSpin = true, SmartReel = true, ScrollAcceleration = true },
+            new PeripheralState { Dpi = 1600, Stages = [400, 800, 1600, 3200, 6400], ActiveStage = 3, PollRate = 1000, SleepSeconds = 300, LowBatteryPercent = 10, BatteryPercent = 82, Charging = false,
+                ScrollFreeSpin = false, SmartReel = true, ScrollAcceleration = false }),
         new DemoPeripheral("demo/headset", "Wireless headset", "Headset",
             new PeripheralCaps { Battery = true, Sidetone = true, InactiveMaxMinutes = 90, Lights = true, VoicePrompts = true, MicVolume = true, Chatmix = true, EqPresets = ["flat", "bass boost", "focus", "smiley"] },
             new PeripheralState { Connected = true, BatteryPercent = 64, Charging = false, Sidetone = 40, Chatmix = 64 }),

@@ -160,6 +160,9 @@ public sealed class PeripheralCard : Observable
             case "gamemode": s.GameMode = value != 0; break;
             case "keyswitch": s.KeyswitchGaming = value != 0; break;
             case "fnswap": s.FnSwap = value != 0; break;
+            case "freespin": s.ScrollFreeSpin = value != 0; break;
+            case "smartreel": s.SmartReel = value != 0; break;
+            case "scrollaccel": s.ScrollAcceleration = value != 0; break;
             case "backlight": s.Backlight = (int)Math.Round(value); break;
             case "lbright": s.LightBrightness = (int)Math.Round(value * 255 / 100); break;
             case "lspeed": s.LightSpeed = (int)Math.Round(value * 255 / 100); break;
@@ -170,6 +173,15 @@ public sealed class PeripheralCard : Observable
         Raise(string.Empty);
         Changed();
     }
+
+    // ---------------- Mouse scroll wheel
+    public Visibility ScrollVisibility => Show(Caps.ScrollFreeSpin || Caps.SmartReel || Caps.ScrollAcceleration);
+    public Visibility FreeSpinVisibility => Show(Caps.ScrollFreeSpin);
+    public bool FreeSpinOn => Saved.ScrollFreeSpin ?? _state.ScrollFreeSpin ?? false;
+    public Visibility SmartReelVisibility => Show(Caps.SmartReel);
+    public bool SmartReelOn => Saved.SmartReel ?? _state.SmartReel ?? false;
+    public Visibility ScrollAccelVisibility => Show(Caps.ScrollAcceleration);
+    public bool ScrollAccelOn => Saved.ScrollAcceleration ?? _state.ScrollAcceleration ?? false;
 
     // ---------------- Keyboards
     public Visibility ActuationVisibility => Show(Caps.ActuationMm.Length > 0);

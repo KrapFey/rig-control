@@ -52,8 +52,9 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   - **Profiles,** live LED previews, and **Identify**, which pulses one device.
   - RigControl steps aside while another OpenRGB is running.
 - **Devices:** a page per mouse, keyboard and headset, with live battery in the tray tooltip.
-  - **Mice:** 115 Razer mice: DPI (type it, step it, presets or slider), on-device DPI stages that follow the
-    mouse's DPI button live, polling rate, sleep and low-battery thresholds.
+  - **Mice:** 119 Razer mice: DPI (type it, step it, presets or slider), on-device DPI stages that follow the
+    mouse's DPI button live, polling rate (up to 8000 Hz, mouse and receiver), sleep and low-battery thresholds,
+    and the Basilisk V3's scroll wheel (tactile or free spin, Smart Reel, acceleration).
   - **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu: about 75 models, through
     [rivalcfg](https://github.com/flozz/rivalcfg) in the bundled Python): DPI presets, polling rate, sleep timer and
     battery. Settings are sent live, never saved to the mouse's flash, and sent again when the mouse appears.
@@ -68,7 +69,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     effect, speed and colour, asked from the keyboard itself, set live.
   - **Logitech keyboards** (HID++ 2.0): F-key/media-key swap, Windows-key lock, backlight brightness, report rate
     and battery, each only when the keyboard lists that feature (details from Solaar).
-  - **Razer keyboards** (59 models, data from openrazer): game mode (the keyboard's own Windows-key lock, also
+  - **Razer keyboards** (71 models, data from openrazer): game mode (the keyboard's own Windows-key lock, also
     followed when you press Fn+F10), polling rate up to 8000 Hz on newer models, switch optimisation on the Huntsman
     V2, battery on wireless ones.
   - **Keyboards with adjustable switches:** actuation depth for every analog key on the SteelSeries Apex Pro

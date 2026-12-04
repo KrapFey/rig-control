@@ -103,6 +103,41 @@ if not second:
 features['poll_write'] = parse(None, first)
 receiver_poll = parse(None, second)
 
+
+def created(attr):
+    """Devices the driver's probe gives `attr` to: for settings whose handler has no per-device switch."""
+    out, labels, fresh = set(), [], True
+    for line in driver.splitlines():
+        s = line.strip()
+        m = re.match(r'case USB_DEVICE_ID_RAZER_(\w+):', s)
+        if m:
+            labels = labels + [m.group(1)] if fresh else [m.group(1)]
+            fresh = True
+        elif s:
+            fresh = False
+            if s.startswith('break;'):
+                labels = []
+            elif f'&dev_attr_{attr})' in s:
+                out.update(labels)
+    return out
+
+
+def fixed_tid(name):
+    """The one transaction id of a handler that sends the same command to every device."""
+    text = body(name)
+    tids = set(re.findall(r'transaction_id\.id = (0x[0-9A-Fa-f]+)', text))
+    if len(tids) != 1 or 'switch' in text:
+        raise SystemExit(f'{name} is no longer one plain command - openrazer changed; update the generator')
+    return tids.pop().lower()
+
+
+# Scroll wheel (Basilisk V3 family): one command each (read and write), for the mice the probe gives it to.
+for feat, attr in (('scroll_mode', 'scroll_mode'), ('scroll_accel', 'scroll_acceleration'), ('smart_reel', 'scroll_smart_reel')):
+    tid = fixed_tid(f'razer_attr_read_{attr}')
+    if fixed_tid(f'razer_attr_write_{attr}') != tid:
+        raise SystemExit(f'{attr}: read and write use different transaction ids - update the generator')
+    features[feat] = {n: (attr, tid, True) for n in created(attr)}
+
 # Names and max DPI from the daemon's device classes. A wireless model is often a subclass of its wired one
 # (class XWireless(XWired)) and inherits what it doesn't set.
 parsed = {}

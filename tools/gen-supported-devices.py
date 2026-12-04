@@ -86,6 +86,7 @@ for d in razer["devices"].values():
     feats = ["DPI"] if "dpi_write" in d else []
     feats += ["DPI stages"] if "stages_write" in d else []
     feats += ["polling rate"] if "poll_write" in d else []
+    feats += ["scroll wheel"] if "scroll_mode" in d else []
     feats += ["battery"] if "battery" in d else []
     add(d["name"], "Mouse", ", ".join(feats) or "detected", "Razer protocol (openrazer data)")
 

@@ -2422,6 +2422,21 @@
    "poll_write": {
     "cmd": "set_polling_rate",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "009A": {
@@ -2998,6 +3013,21 @@
    "charging": {
     "cmd": "get_charging_status",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "00AB": {
@@ -3053,6 +3083,21 @@
    "charging": {
     "cmd": "get_charging_status",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "00AF": {
@@ -4214,6 +4259,21 @@
    "charging": {
     "cmd": "get_charging_status",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "00CD": {
@@ -4269,6 +4329,21 @@
    "charging": {
     "cmd": "get_charging_status",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "00D0": {
@@ -4546,6 +4621,21 @@
    "charging": {
     "cmd": "get_charging_status",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "00D7": {
@@ -4601,6 +4691,21 @@
    "charging": {
     "cmd": "get_charging_status",
     "tid": "0x1f"
+   },
+   "scroll_mode": {
+    "cmd": "scroll_mode",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "scroll_accel": {
+    "cmd": "scroll_acceleration",
+    "tid": "0x1f",
+    "varstore": true
+   },
+   "smart_reel": {
+    "cmd": "scroll_smart_reel",
+    "tid": "0x1f",
+    "varstore": true
    }
   },
   "00DA": {

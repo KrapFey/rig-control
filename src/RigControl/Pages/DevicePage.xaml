@@ -188,6 +188,19 @@
                                     <ComboBox ItemsSource="{x:Bind PollOptions}" SelectedIndex="{x:Bind PollIndex, Mode=OneWay}" MinWidth="160" SelectionChanged="Poll_SelectionChanged" />
                                 </StackPanel>
 
+                                <!-- Scroll wheel (Razer Basilisk V3) -->
+                                <StackPanel Spacing="4" Visibility="{x:Bind ScrollVisibility}">
+                                    <TextBlock Text="SCROLL WHEEL" Style="{StaticResource Caption}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="40">
+                                        <ToggleSwitch Header="Wheel" IsOn="{x:Bind FreeSpinOn, Mode=OneWay}" OnContent="Free spin" OffContent="Tactile"
+                                                      Tag="freespin" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind FreeSpinVisibility}" />
+                                        <ToggleSwitch Header="Smart Reel (a fast flick spins it free)" IsOn="{x:Bind SmartReelOn, Mode=OneWay}"
+                                                      Tag="smartreel" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind SmartReelVisibility}" />
+                                        <ToggleSwitch Header="Scroll acceleration" IsOn="{x:Bind ScrollAccelOn, Mode=OneWay}"
+                                                      Tag="scrollaccel" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind ScrollAccelVisibility}" />
+                                    </StackPanel>
+                                </StackPanel>
+
                                 <!-- Power -->
                                 <Grid ColumnSpacing="20" Visibility="{x:Bind PowerVisibility}">
                                     <Grid.ColumnDefinitions>

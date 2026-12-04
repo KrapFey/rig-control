@@ -121,14 +121,15 @@ Names are camelCase. The meanings, ranges and units are those of RigControl's bu
 (`src/RigControl.Core/Peripherals.cs`: `PeripheralCaps`, `PeripheralState`, `PeripheralSettings`).
 
 - **caps**: `dpiMin` `dpiMax` `dpiStep` `maxStages` `stageSelectable` `pollRates` `sleepTimeout` `sleepMinSeconds`
-  `sleepMaxSeconds` `lowBatteryThreshold` `battery` `charging` · headsets: `sidetone` `inactiveMaxMinutes` `lights`
+  `sleepMaxSeconds` `lowBatteryThreshold` `battery` `charging` `scrollFreeSpin` `scrollAcceleration` `smartReel` · headsets: `sidetone` `inactiveMaxMinutes` `lights`
   `voicePrompts` `rotateToMute` `micVolume` `anc` `chatmix` `eqPresets` · keyboards: `actuationMm` `rapidTrigger`
   `gameMode` `keyswitchOptimization` `fnSwap` `backlight` · on-board lighting: `lighting` `lightingEffects`
   `lightingSpeed` `lightingColor`
 - **state**: `dpi` `stages` `activeStage` `pollRate` `sleepSeconds` `lowBatteryPercent` `batteryPercent` `charging`
-  `connected` `sidetone` `chatmix` `micMuted` `actuationMm` `rapidTrigger` `gameMode` `keyswitchGaming` `fnSwap`
+  `scrollFreeSpin` `scrollAcceleration` `smartReel` `connected` `sidetone` `chatmix` `micMuted` `actuationMm` `rapidTrigger` `gameMode` `keyswitchGaming` `fnSwap`
   `backlight` `lightBrightness` `lightEffect` `lightSpeed` `lightHue` `lightSaturation`
-- **settings**: `dpi` `stages` `activeStage` `pollRate` `sleepSeconds` `lowBatteryPercent` `sidetone` `inactiveMinutes`
+- **settings**: `dpi` `stages` `activeStage` `pollRate` `sleepSeconds` `lowBatteryPercent` `scrollFreeSpin`
+  `scrollAcceleration` `smartReel` `sidetone` `inactiveMinutes`
   `lights` `voicePrompts` `rotateToMute` `micVolume` `eqPreset` `anc` `actuationMm` `rapidTrigger` `gameMode`
   `keyswitchGaming` `fnSwap` `backlight` `lightBrightness` `lightEffect` `lightSpeed` `lightHue` `lightSaturation`
 

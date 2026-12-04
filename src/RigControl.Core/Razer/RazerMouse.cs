@@ -4,10 +4,10 @@ using HidSharp;
 namespace RigControl.Core;
 
 /// <summary>
-/// Razer mice: DPI, DPI stages, polling rate (up to 8000 Hz), sleep timeout, low-battery warning and battery, over
-/// Razer's 90-byte feature-report protocol (the keyboards' transport). Which command variant and transaction id each
-/// mouse needs comes from razer-mice.json, generated from openrazer (tools\gen-razer-devices.py); a setting missing
-/// there is never sent.
+/// Razer mice: DPI, DPI stages, polling rate (up to 8000 Hz), sleep timeout, low-battery warning, battery and the
+/// Basilisk V3's scroll wheel (free spin, Smart Reel, acceleration), over Razer's 90-byte feature-report protocol
+/// (the keyboards' transport). Which command variant and transaction id each mouse needs comes from razer-mice.json,
+/// generated from openrazer (tools\gen-razer-devices.py); a setting missing there is never sent.
 /// </summary>
 public sealed class RazerMouse : IPeripheral
 {
@@ -57,23 +57,28 @@ public sealed class RazerMouse : IPeripheral
         _io = io;
         _owner = owner;
         Key = $"razer/{pid:X4}";
-        Caps = new PeripheralCaps
-        {
-            DpiMax = Has("dpi_write") && Get("dpi_write")!.Cmd == "set_dpi_xy" ? entry.DpiMax ?? 16000 : 0,
-            MaxStages = Has("stages_write") ? 5 : 0,
-            PollRates = Get("poll_write")?.Cmd switch
-            {
-                // The older command only has codes for these three (openrazer sends 500 for anything else).
-                "set_polling_rate" => [.. (entry.PollRates ?? [125, 500, 1000]).Intersect([125, 500, 1000])],
-                "set_polling_rate2" => entry.PollRates ?? [125, 500, 1000],
-                _ => [],
-            },
-            SleepTimeout = Has("idle_write"),
-            LowBatteryThreshold = Has("lowbat_write"),
-            Battery = Has("battery"),
-            Charging = Has("charging"),
-        };
+        Caps = BuildCaps();
     }
+
+    PeripheralCaps BuildCaps() => new()
+    {
+        DpiMax = Has("dpi_write") && Get("dpi_write")!.Cmd == "set_dpi_xy" ? _entry.DpiMax ?? 16000 : 0,
+        MaxStages = Has("stages_write") ? 5 : 0,
+        PollRates = Get("poll_write")?.Cmd switch
+        {
+            // The older command only has codes for these three (openrazer sends 500 for anything else).
+            "set_polling_rate" => [.. (_entry.PollRates ?? [125, 500, 1000]).Intersect([125, 500, 1000])],
+            "set_polling_rate2" => _entry.PollRates ?? [125, 500, 1000],
+            _ => [],
+        },
+        SleepTimeout = Has("idle_write"),
+        LowBatteryThreshold = Has("lowbat_write"),
+        Battery = Has("battery"),
+        Charging = Has("charging"),
+        ScrollFreeSpin = Has("scroll_mode"),
+        ScrollAcceleration = Has("scroll_accel"),
+        SmartReel = Has("smart_reel"),
+    };
 
     bool Has(string feature) => Get(feature) is not null;
     Command? Get(string feature) => _stagesTid is not null && feature is "stages_read" or "stages_write"
@@ -90,11 +95,7 @@ public sealed class RazerMouse : IPeripheral
         if (Has("stages_write") || ProbeStages() is not { } hit) return;
         _stagesTid = hit.tid;
         _stagesDetected = true;
-        Caps = new PeripheralCaps
-        {
-            DpiMax = Caps.DpiMax, MaxStages = 5, PollRates = Caps.PollRates, SleepTimeout = Caps.SleepTimeout,
-            LowBatteryThreshold = Caps.LowBatteryThreshold, Battery = Caps.Battery, Charging = Caps.Charging,
-        };
+        Caps = BuildCaps();
         AppConfig.Log?.Invoke($"razer: {Name} answers the DPI stage table (tid {hit.tid}), enabling stages");
     }
 
@@ -201,6 +202,8 @@ public sealed class RazerMouse : IPeripheral
         {
             Dpi = dpi, Stages = stages, ActiveStage = active, PollRate = poll, SleepSeconds = idle,
             LowBatteryPercent = lowbat, BatteryPercent = battery, Charging = charging,
+            ScrollFreeSpin = ReadScroll("scroll_mode", 0x94), ScrollAcceleration = ReadScroll("scroll_accel", 0x96),
+            SmartReel = ReadScroll("smart_reel", 0x97),
         };
     }
 
@@ -239,6 +242,18 @@ public sealed class RazerMouse : IPeripheral
         }
         if (want.LowBatteryPercent is int lb && lb != now.LowBatteryPercent && Get("lowbat_write") is { } lw)
             Transact(lw, 0x07, 0x01, 0x01, [(byte)Math.Clamp((int)Math.Round(lb * 255 / 100.0), 0x0C, 0x3F)]);
+        WriteScroll("scroll_mode", 0x14, want.ScrollFreeSpin, now.ScrollFreeSpin);
+        WriteScroll("scroll_accel", 0x16, want.ScrollAcceleration, now.ScrollAcceleration);
+        WriteScroll("smart_reel", 0x17, want.SmartReel, now.SmartReel);
+    }
+
+    // Scroll wheel: class 0x02, one on/off byte after the storage byte (mode: 0 tactile, 1 free spin).
+    bool? ReadScroll(string feature, byte id) =>
+        Get(feature) is { } c && Transact(c, 0x02, id, 0x02, [VarStore]) is { } r ? r[1] != 0 : null;
+
+    void WriteScroll(string feature, byte id, bool? want, bool? now)
+    {
+        if (want is bool on && on != now && Get(feature) is { } c) Transact(c, 0x02, id, 0x02, [VarStore, (byte)(on ? 1 : 0)]);
     }
 
     public void Dispose()

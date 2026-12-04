@@ -21,6 +21,13 @@ public sealed class PeripheralCaps
     public bool Battery { get; init; }
     public bool Charging { get; init; }
 
+    // Mouse scroll wheel (Razer Basilisk V3)
+    /// <summary>The wheel switches between tactile (notched) and free spin.</summary>
+    public bool ScrollFreeSpin { get; init; }
+    public bool ScrollAcceleration { get; init; }
+    /// <summary>Smart Reel: a fast flick frees the wheel by itself, and it goes back to tactile when it slows.</summary>
+    public bool SmartReel { get; init; }
+
     // Headsets
     public bool Sidetone { get; init; }
     public int InactiveMaxMinutes { get; init; }
@@ -64,6 +71,9 @@ public sealed record PeripheralState
     public int? LowBatteryPercent { get; init; }
     public int? BatteryPercent { get; init; }
     public bool? Charging { get; init; }
+    public bool? ScrollFreeSpin { get; init; }
+    public bool? ScrollAcceleration { get; init; }
+    public bool? SmartReel { get; init; }
     /// <summary>Headsets: false when the headset is off or out of range (the dongle is still there).</summary>
     public bool? Connected { get; init; }
     public int? Sidetone { get; init; }
@@ -91,6 +101,10 @@ public sealed class PeripheralSettings
     public int? PollRate { get; set; }
     public int? SleepSeconds { get; set; }
     public int? LowBatteryPercent { get; set; }
+    /// <summary>True: free spin; false: tactile.</summary>
+    public bool? ScrollFreeSpin { get; set; }
+    public bool? ScrollAcceleration { get; set; }
+    public bool? SmartReel { get; set; }
 
     // Headsets
     public int? Sidetone { get; set; }

@@ -516,6 +516,22 @@ Check(RazerMouse.Describe(0x056F) is null, "Razer table: the Seiren (a mic) isn'
     }
     Check(PollWrites(0x00C1, 8000).SequenceEqual(["1f 00 01", "1f 01 01"]), "Razer mouse: Viper V3 Pro set to 8000 Hz, mouse then receiver");
     Check(PollWrites(0x0091, 2000).SequenceEqual(["1f 00 04", "ff 01 04"]), "Razer mouse: Viper 8KHz 2000 Hz, receiver write with tid 0xff");
+    // Basilisk V3 scroll wheel: read back, and only what changed is written (class 0x02, tid 0x1f, variable storage).
+    var wheel = new List<string>();
+    var bv3 = new RazerMouse(0x0099, RazerMouse.Lookup(0x0099)!, (tid, cls, id, size, args) =>
+    {
+        var r = new byte[80];
+        if (cls != 0x02) return r;
+        if (id < 0x80) wheel.Add($"{tid:x2} {id:x2} {args[0]:x2} {args[1]:x2}");
+        else r[1] = (byte)(id == 0x97 ? 1 : 0); // tactile, no acceleration, Smart Reel on
+        return r;
+    });
+    var bv3s = bv3.Read();
+    Check(bv3.Caps is { ScrollFreeSpin: true, SmartReel: true, ScrollAcceleration: true } && bv3s is { ScrollFreeSpin: false, SmartReel: true, ScrollAcceleration: false },
+        "Razer mouse: Basilisk V3 scroll wheel offered and read (tactile, Smart Reel on, no acceleration)");
+    bv3.Apply(new PeripheralSettings { ScrollFreeSpin = true, SmartReel = true, ScrollAcceleration = true }, bv3s);
+    Check(wheel.SequenceEqual(["1f 14 01 01", "1f 16 01 01"]), "Razer mouse: free spin and acceleration written, Smart Reel left as it was");
+    Check(!new RazerMouse(0x0084, RazerMouse.Lookup(0x0084)!, (_, _, _, _, _) => null).Caps.ScrollFreeSpin, "Razer mouse: no scroll wheel settings on the DeathAdder V2");
     var pc2 = new RazerMouse(0x00D0, RazerMouse.Lookup(0x00D0)!, (_, _, _, _, _) => null);
     Check(pc2.Caps.PollRates.SequenceEqual([125, 500, 1000]), "Razer mouse: Pro Click V2 isn't offered 250 Hz, which its polling command can't set");
 }
