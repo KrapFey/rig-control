@@ -848,6 +848,11 @@ else Console.WriteLine("skip rivalcfg checks (liquidctl runtime not fetched)");
     bw4.Apply(new PeripheralSettings { GameMode = false }, bw4.Read());
     Check(bsent.SequenceEqual(["ff 0300 01 08 00"]) && !bw4.Caps.KeyswitchOptimization, "Razer keyboard: BlackWidow V4 game mode off with variable storage, tid 0xff");
     Check(RazerKeyboard.Lookup(0x0084) is null, "Razer keyboard: mice aren't in the keyboard table");
+    var (bw3, b3sent) = Sim(0x025C, false, 0x08, 0);
+    bw3.Apply(new PeripheralSettings { LowBatteryPercent = 15 }, bw3.Read());
+    Check(bw3 is { Name: "Razer BlackWidow V3 Pro 2.4 Ghz Wireless" } && bw3.Caps is { LowBatteryThreshold: true, Battery: true } && b3sent.Contains("ff 0701 26"),
+        "Razer keyboard: BlackWidow V3 Pro wireless (a subclass in openrazer) has battery and a low-battery warning, 15 % sent as 0x26");
+    Check(!hv2.Caps.LowBatteryThreshold, "Razer keyboard: no low-battery warning on the wired Huntsman V2");
 }
 // --- Logitech keyboards (HID++ 2.0, Solaar's feature details), against a simulated keyboard
 {

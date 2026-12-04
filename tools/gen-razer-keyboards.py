@@ -112,12 +112,46 @@ def inherited(cls, key):
 classes = {c['pid']: {'name': c['name'], 'pollRates': inherited(k, 'pollRates')}
            for k, c in parsed.items() if c['pid'] is not None}
 
+def created(attr):
+    """Keyboards the driver's probe gives `attr` to: for settings whose handler has no per-device switch."""
+    out, labels, fresh = set(), [], True
+    for line in driver.splitlines():
+        s = line.strip()
+        m = re.match(r'case USB_DEVICE_ID_RAZER_(\w+):', s)
+        if m:
+            labels = labels + [m.group(1)] if fresh else [m.group(1)]
+            fresh = True
+        elif s:
+            fresh = False
+            if s.startswith('break;'):
+                labels = []
+            elif f'&dev_attr_{attr})' in s:
+                out.update(labels)
+    return out
+
+
+def plain(name, builder):
+    """The transaction id of a handler that sends `builder` the same way to every keyboard."""
+    text = body(name)
+    tids = set(re.findall(r'transaction_id\.id = (0x[0-9A-Fa-f]+)', text))
+    if len(tids) != 1 or 'switch' in text or f'razer_chroma_{builder}(' not in text:
+        raise SystemExit(f'{name} is no longer one plain command - openrazer changed; update the generator')
+    return tids.pop().lower()
+
+
+# Low-battery warning (BlackWidow V3 Pro): one command, read and write, for the keyboards the probe gives it to.
+tid = plain('razer_attr_read_charge_low_threshold', 'misc_get_low_battery_threshold')
+if plain('razer_attr_write_charge_low_threshold', 'misc_set_low_battery_threshold') != tid:
+    raise SystemExit('charge_low_threshold: read and write use different transaction ids - update the generator')
+features['lowbat'] = {n: ('misc_low_battery_threshold', tid, None) for n in created('charge_low_threshold')}
+
 # Only the command shapes RigControl implements; anything else is left out for that keyboard.
 SHAPES = {
     'game_read': 'standard_get_led_state', 'game_write': 'standard_set_led_state',
     'poll_read': 'misc_get_polling_rate2', 'poll_write': 'misc_set_polling_rate2',
     'keyswitch_read': 'misc_get_keyswitch_optimization', 'keyswitch_write': 'misc_set_keyswitch_optimization_command1',
     'battery': 'misc_get_battery_level', 'charging': 'misc_get_charging_status',
+    'lowbat': 'misc_low_battery_threshold',
 }
 
 devices = {}

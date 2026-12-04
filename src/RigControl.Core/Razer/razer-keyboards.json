@@ -420,6 +420,9 @@
    },
    "charging": {
     "tid": "0x3f"
+   },
+   "lowbat": {
+    "tid": "0xff"
    }
   },
   "025C": {
@@ -438,6 +441,9 @@
    },
    "charging": {
     "tid": "0x9f"
+   },
+   "lowbat": {
+    "tid": "0xff"
    }
   },
   "025D": {

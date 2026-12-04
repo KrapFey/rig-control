@@ -5,7 +5,7 @@ namespace RigControl.Core;
 
 /// <summary>
 /// Razer keyboards: game mode (the keyboard's own Windows-key lock, Fn+F10), polling rate (up to 8000 Hz),
-/// keyswitch optimisation (gaming/typing) and battery, over the same 90-byte feature reports as the mice. Which
+/// keyswitch optimisation (gaming/typing), battery and its low-battery warning, over the same 90-byte feature reports as the mice. Which
 /// command and transaction id each keyboard takes comes from razer-keyboards.json (tools\gen-razer-keyboards.py,
 /// from openrazer); a setting missing there is never sent.
 /// </summary>
@@ -74,6 +74,7 @@ public sealed class RazerKeyboard : IPeripheral
             PollRates = Has("poll_write") ? entry.PollRates ?? [125, 500, 1000] : [],
             Battery = Has("battery"),
             Charging = Has("charging"),
+            LowBatteryThreshold = Has("lowbat"),
         };
     }
 
@@ -144,7 +145,8 @@ public sealed class RazerKeyboard : IPeripheral
         if (Send("keyswitch_read", 0x02, 0x82, 0x04) is { } k) gaming = k[1] != 0x14; // 0x14 = typing
         if (Send("battery", 0x07, 0x80, 0x02) is { } b) battery = (int)Math.Round(b[1] * 100 / 255.0);
         if (Send("charging", 0x07, 0x84, 0x02) is { } c) charging = c[1] != 0;
-        return new PeripheralState { GameMode = game, PollRate = poll, KeyswitchGaming = gaming, BatteryPercent = battery, Charging = charging };
+        int? lowbat = Send("lowbat", 0x07, 0x81, 0x01) is { } l ? (int)Math.Round(l[0] * 100 / 255.0) : null;
+        return new PeripheralState { GameMode = game, PollRate = poll, KeyswitchGaming = gaming, BatteryPercent = battery, Charging = charging, LowBatteryPercent = lowbat };
     }
 
     public void Apply(PeripheralSettings want, PeripheralState now)
@@ -159,6 +161,9 @@ public sealed class RazerKeyboard : IPeripheral
             if (gaming) { Send("keyswitch_write", 0x02, 0x02, 0x04); Send("keyswitch_write", 0x02, 0x15, 0x05, 0x01); }
             else { Send("keyswitch_write", 0x02, 0x02, 0x04, 0x00, 0x14, 0x00, 0x28, 0x00); Send("keyswitch_write", 0x02, 0x15, 0x05, 0x01, 0x00, 0x14, 0x00, 0x28, 0x00); }
         }
+        // Same scale as the mice: 0–255, kept within 0x0C–0x3F (about 5–25 %).
+        if (want.LowBatteryPercent is int lb && Caps.LowBatteryThreshold && lb != now.LowBatteryPercent)
+            Send("lowbat", 0x07, 0x01, 0x01, (byte)Math.Clamp((int)Math.Round(lb * 255 / 100.0), 0x0C, 0x3F));
     }
 
     public void Dispose() => _owner?.Dispose();
