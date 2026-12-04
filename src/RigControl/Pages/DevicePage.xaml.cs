@@ -81,9 +81,12 @@ public sealed partial class DevicePage : Page
         stage.Value = args.NewValue;
     }
 
+    // A choice clicked in an open list arrives while the list has focus, not the box: an open list counts as the user's.
+    static bool Picked(ComboBox box) => box.FocusState != FocusState.Unfocused || box.IsDropDownOpen;
+
     void HeadsetCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox { FocusState: not FocusState.Unfocused, DataContext: PeripheralCard card, SelectedIndex: >= 0 } box)
+        if (sender is ComboBox { DataContext: PeripheralCard card, SelectedIndex: >= 0 } box && Picked(box))
             card.Set((string)box.Tag, box.SelectedIndex);
     }
 
@@ -95,7 +98,7 @@ public sealed partial class DevicePage : Page
 
     void Poll_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox { FocusState: not FocusState.Unfocused, DataContext: PeripheralCard card } box) card.PollIndex = box.SelectedIndex;
+        if (sender is ComboBox { DataContext: PeripheralCard card } box && Picked(box)) card.PollIndex = box.SelectedIndex;
     }
 
     void Stage_Checked(object sender, RoutedEventArgs e)
