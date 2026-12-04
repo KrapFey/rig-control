@@ -1,8 +1,8 @@
 """Generates src/RigControl.Core/Razer/razer-mice.json from openrazer's sources.
 
 For every Razer mouse openrazer supports, records which command variant and transaction id it uses for each
-setting (DPI, DPI stages, polling rate, sleep timeout, low-battery threshold, battery, charging), plus its
-name and maximum DPI. Devices that need special handling in openrazer (not a plain command) get no entry for
+setting (DPI, DPI stages, polling rate up to 8000 Hz, sleep timeout, low-battery threshold, battery, charging),
+plus its name and maximum DPI. Devices that need special handling in openrazer (not a plain command) get no entry for
 that setting, so RigControl never guesses.
 
 Usage:  py -3 tools/gen-razer-devices.py [openrazer-commit]
@@ -96,23 +96,34 @@ def parse(fn):
 
 features = {k: parse(v) for k, v in HANDLERS.items()}
 
-# Names and max DPI from the daemon's device classes.
-classes = []
-for m in re.finditer(r'^class (Razer\w+)\(__RazerDevice\):(.*?)(?=^class |\Z)', daemon, re.S | re.M):
-    cls, text = m.group(1), m.group(2)
+# Names and max DPI from the daemon's device classes. A wireless model is often a subclass of its wired one
+# (class XWireless(XWired)) and inherits what it doesn't set.
+parsed = {}
+for m in re.finditer(r'^class (Razer\w+)\((\w+)\):(.*?)(?=^class |\Z)', daemon, re.S | re.M):
+    cls, parent, text = m.groups()
     pid = re.search(r'USB_PID\s*=\s*0x([0-9A-Fa-f]+)', text)
-    if not pid:
-        continue
     dpi = re.search(r'DPI_MAX\s*=\s*(\d+)', text)
     rates = re.search(r'POLL_RATES\s*=\s*\[([^\]]*)\]', text)
     doc = re.search(r'"""\s*Class for the (.*?)\s*"""', text, re.S)
-    classes.append({
-        'pid': int(pid.group(1), 16),
-        'name': (doc.group(1).strip() if doc else cls).replace('\n', ' '),
+    parsed[cls] = {
+        'parent': parent,
+        'pid': int(pid.group(1), 16) if pid else None,
+        'name': doc.group(1).strip().replace('\n', ' ') if doc else re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', cls),
         'dpiMax': int(dpi.group(1)) if dpi else None,
         'pollRates': [int(x) for x in re.findall(r'\d+', rates.group(1))] if rates else None,
-    })
-by_pid = {c['pid']: c for c in classes}
+    }
+
+
+def inherited(cls, key):
+    while cls in parsed:
+        if parsed[cls][key] is not None:
+            return parsed[cls][key]
+        cls = parsed[cls]['parent']
+    return None
+
+
+by_pid = {c['pid']: {'name': c['name'], 'dpiMax': inherited(k, 'dpiMax'), 'pollRates': inherited(k, 'pollRates')}
+          for k, c in parsed.items() if c['pid'] is not None}
 
 devices = {}
 for name, pid in sorted(pids.items(), key=lambda kv: kv[1]):

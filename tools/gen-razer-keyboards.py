@@ -86,18 +86,31 @@ def parse(fn):
 
 features = {k: parse(v) for k, v in HANDLERS.items()}
 
-classes = {}
-for m in re.finditer(r'^class (Razer\w+)\(_\w+\):(.*?)(?=^class |\Z)', daemon, re.S | re.M):
-    cls, text = m.group(1), m.group(2)
+# A wireless model is often a subclass of its wired one (class XWireless(XWired)) and inherits what it doesn't set.
+parsed = {}
+for m in re.finditer(r'^class (Razer\w+)\((\w+)\):(.*?)(?=^class |\Z)', daemon, re.S | re.M):
+    cls, parent, text = m.groups()
     pid = re.search(r'USB_PID\s*=\s*0x([0-9A-Fa-f]+)', text)
-    if not pid:
-        continue
     rates = re.search(r'POLL_RATES\s*=\s*\[([^\]]*)\]', text)
     doc = re.search(r'"""\s*Class for the (.*?)\s*"""', text, re.S)
-    classes[int(pid.group(1), 16)] = {
-        'name': (doc.group(1).strip() if doc else cls).replace('\n', ' '),
+    parsed[cls] = {
+        'parent': parent,
+        'pid': int(pid.group(1), 16) if pid else None,
+        'name': doc.group(1).strip().replace('\n', ' ') if doc else re.sub(r'(?<=[a-z0-9])(?=[A-Z])', ' ', cls),
         'pollRates': [int(x) for x in re.findall(r'\d+', rates.group(1))] if rates else None,
     }
+
+
+def inherited(cls, key):
+    while cls in parsed:
+        if parsed[cls][key] is not None:
+            return parsed[cls][key]
+        cls = parsed[cls]['parent']
+    return None
+
+
+classes = {c['pid']: {'name': c['name'], 'pollRates': inherited(k, 'pollRates')}
+           for k, c in parsed.items() if c['pid'] is not None}
 
 # Only the command shapes RigControl implements; anything else is left out for that keyboard.
 SHAPES = {
