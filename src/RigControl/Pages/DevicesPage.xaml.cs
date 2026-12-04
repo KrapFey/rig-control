@@ -78,6 +78,8 @@ public sealed class PeripheralCard : Observable
             if (Caps.ActuationMm.Length > 0 && ActuationKnown) bits.Add($"actuation {ActuationMm:0.0} mm");
             if (Caps.RapidTrigger && (Saved.RapidTrigger ?? _state.RapidTrigger) is bool rt) bits.Add(rt ? "rapid trigger" : "rapid trigger off");
             if (Caps.GameMode && (Saved.GameMode ?? _state.GameMode) == true) bits.Add("game mode");
+            if (PerformanceIndex >= 0 && PerformanceIndex < Caps.PerformanceModes.Length) bits.Add(Caps.PerformanceModes[PerformanceIndex]);
+            if (FixedFanVisibility == Visibility.Visible) bits.Add(FixedFanOn ? $"fans {FanRpm} RPM" : "fans automatic");
             if (Caps.Dpi) bits.Add($"{Dpi:0} DPI");
             if (Caps.MaxStages > 0) bits.Add($"stage {ActiveStage} of {CurrentStages.Count}");
             if ((Saved.PollRate ?? _state.PollRate) is int hz) bits.Add($"{hz} Hz");
@@ -86,7 +88,7 @@ public sealed class PeripheralCard : Observable
     }
 
     public string Glyph => GlyphFor(_device.Kind);
-    public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", _ => "" };
+    public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", "Laptop" => "", _ => "" };
     PeripheralCaps Caps => _device.Caps;
 
     static AppConfig Cfg => App.Instance!.Config;
@@ -163,6 +165,13 @@ public sealed class PeripheralCard : Observable
             case "freespin": s.ScrollFreeSpin = value != 0; break;
             case "smartreel": s.SmartReel = value != 0; break;
             case "scrollaccel": s.ScrollAcceleration = value != 0; break;
+            case "perf": s.Performance = (int)value; break;
+            // Boosts and a fixed fan speed belong to one mode each: choosing one picks that mode too.
+            case "cpuboost": s.CpuBoost = (int)value; s.Performance = Caps.BoostMode; break;
+            case "gpuboost": s.GpuBoost = (int)value; s.Performance = Caps.BoostMode; break;
+            case "fixedfan": s.FanRpm = value != 0 ? (int)FanRpmValue : 0; s.Performance = Caps.FixedFanMode; break;
+            case "fanrpm": s.FanRpm = (int)Math.Round(value / 100) * 100; s.Performance = Caps.FixedFanMode; break;
+            case "batterycare": s.BatteryCare = value != 0; break;
             case "backlight": s.Backlight = (int)Math.Round(value); break;
             case "lbright": s.LightBrightness = (int)Math.Round(value * 255 / 100); break;
             case "lspeed": s.LightSpeed = (int)Math.Round(value * 255 / 100); break;
@@ -182,6 +191,26 @@ public sealed class PeripheralCard : Observable
     public bool SmartReelOn => Saved.SmartReel ?? _state.SmartReel ?? false;
     public Visibility ScrollAccelVisibility => Show(Caps.ScrollAcceleration);
     public bool ScrollAccelOn => Saved.ScrollAcceleration ?? _state.ScrollAcceleration ?? false;
+
+    // ---------------- Laptops
+    public Visibility LaptopVisibility => Show(Caps.PerformanceModes.Length > 0);
+    public List<string> PerformanceOptions => [.. Caps.PerformanceModes];
+    public int PerformanceIndex => Saved.Performance ?? _state.Performance ?? -1;
+    public Visibility BoostVisibility => Show(Caps.BoostMode >= 0 && PerformanceIndex == Caps.BoostMode);
+    public List<string> CpuBoostOptions => [.. Caps.CpuBoostLevels];
+    public int CpuBoostIndex => Saved.CpuBoost ?? _state.CpuBoost ?? -1;
+    public List<string> GpuBoostOptions => [.. Caps.GpuBoostLevels];
+    public int GpuBoostIndex => Saved.GpuBoost ?? _state.GpuBoost ?? -1;
+    int FanRpm => Saved.FanRpm ?? _state.FanRpm ?? 0;
+    public Visibility FixedFanVisibility => Show(Caps.FanRpmMax > 0 && PerformanceIndex == Caps.FixedFanMode);
+    public bool FixedFanOn => FanRpm > 0;
+    public Visibility FanRpmVisibility => Show(Caps.FanRpmMax > 0 && PerformanceIndex == Caps.FixedFanMode && FixedFanOn);
+    public double FanRpmMin => Caps.FanRpmMin;
+    public double FanRpmMax => Caps.FanRpmMax;
+    public double FanRpmValue => FanRpm > 0 ? FanRpm : Caps.FanRpmMin;
+    public string FanRpmText => $"Fan speed · {FanRpmValue:0} RPM";
+    public Visibility BatteryCareVisibility => Show(Caps.BatteryCare);
+    public bool BatteryCareOn => Saved.BatteryCare ?? _state.BatteryCare ?? false;
 
     // ---------------- Keyboards
     public Visibility ActuationVisibility => Show(Caps.ActuationMm.Length > 0);

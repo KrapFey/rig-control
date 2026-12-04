@@ -13,6 +13,7 @@
     <InternalsVisibleTo Include="RigControl.Checks" />
     <EmbeddedResource Include="Razer\razer-mice.json" LogicalName="RigControl.Core.Razer.razer-mice.json" />
     <EmbeddedResource Include="Razer\razer-keyboards.json" LogicalName="RigControl.Core.Razer.razer-keyboards.json" />
+    <EmbeddedResource Include="Razer\razer-laptops.json" LogicalName="RigControl.Core.Razer.razer-laptops.json" />
     <EmbeddedResource Include="libratbag-mice.json" LogicalName="RigControl.Core.libratbag-mice.json" />
     <EmbeddedResource Include="supported-devices.json" LogicalName="RigControl.Core.supported-devices.json" />
     <PackageReference Include="NAudio.Wasapi" Version="3.3.0" />

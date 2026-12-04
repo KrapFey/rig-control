@@ -99,6 +99,13 @@ for d in kbds["devices"].values():
     feats += ["battery"] if "battery" in d else []
     add(d["name"], "Keyboard", ", ".join(feats), "Razer protocol (openrazer data)")
 
+# --- laptops: Razer Blade table (generated from razer-laptop-control by gen-razer-laptops.py)
+laptops = json.loads((ROOT / "src" / "RigControl.Core" / "Razer" / "razer-laptops.json").read_text(encoding="utf-8"))
+for d in laptops["devices"].values():
+    feats = ["performance mode", "CPU and GPU boost", f"fixed fan speed ({d['fanMin']}–{d['fanMax']} RPM)"]
+    feats += ["battery care"] if d["batteryCare"] else []
+    add(d["name"], "Laptop", ", ".join(feats), "Razer protocol (razer-laptop-control data)")
+
 # --- SteelSeries mice: rivalcfg profiles in the bundled runtime
 model = re.compile(r'"name":\s*"([^"]+)",\s*"vendor_id"')
 for py in sorted(next((ROOT / "build" / "liquidctl").rglob("rivalcfg/devices")).glob("*.py")):

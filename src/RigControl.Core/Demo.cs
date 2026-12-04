@@ -108,6 +108,8 @@ public static class Demo
             ActuationMm = s.ActuationMm ?? _state.ActuationMm, RapidTrigger = s.RapidTrigger ?? _state.RapidTrigger,
             LightBrightness = s.LightBrightness ?? _state.LightBrightness, LightEffect = s.LightEffect ?? _state.LightEffect,
             LightSpeed = s.LightSpeed ?? _state.LightSpeed, LightHue = s.LightHue ?? _state.LightHue, LightSaturation = s.LightSaturation ?? _state.LightSaturation,
+            Performance = s.Performance ?? _state.Performance, CpuBoost = s.CpuBoost ?? _state.CpuBoost, GpuBoost = s.GpuBoost ?? _state.GpuBoost,
+            FanRpm = s.FanRpm ?? _state.FanRpm, BatteryCare = s.BatteryCare ?? _state.BatteryCare,
         };
         public void Dispose() { }
     }
@@ -125,6 +127,10 @@ public static class Demo
         new DemoPeripheral("demo/keyboard", "Hall-effect keyboard", "Keyboard",
             new PeripheralCaps { ActuationMm = [.. Enumerable.Range(1, 40).Select(t => t / 10.0)], RapidTrigger = true, Lighting = "RGB matrix", LightingEffects = true, LightingSpeed = true, LightingColor = true, GameMode = true, FnSwap = true, Backlight = true, PollRates = [125, 500, 1000, 8000] },
             new PeripheralState { ActuationMm = 1.2, RapidTrigger = true, LightBrightness = 200, LightEffect = 4, LightSpeed = 128, LightHue = 180, LightSaturation = 255, GameMode = false, FnSwap = true, Backlight = 70, PollRate = 1000 }),
+        new DemoPeripheral("demo/laptop", "Gaming laptop", "Laptop",
+            new PeripheralCaps { PerformanceModes = ["Balanced", "Custom"], BoostMode = 1, CpuBoostLevels = ["Low", "Medium", "High", "Boost"], GpuBoostLevels = ["Low", "Medium", "High"],
+                FanRpmMin = 2200, FanRpmMax = 5000, FixedFanMode = 0, BatteryCare = true },
+            new PeripheralState { Performance = 0, FanRpm = 3200, CpuBoost = 1, GpuBoost = 1, BatteryCare = true }),
     ];
 
     // ---------------- RGB devices

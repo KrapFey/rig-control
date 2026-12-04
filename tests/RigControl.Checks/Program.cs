@@ -817,6 +817,52 @@ else Console.WriteLine("skip rivalcfg checks (liquidctl runtime not fetched)");
         "zones: each LED gets its own colour, unpainted ones the zone colour, LEDs outside the zone untouched");
 }
 
+// --- Razer Blade laptops (razer-laptop-control data), against a simulated laptop
+{
+    (RazerLaptop l, List<string> sent) Sim(int pid, byte mode, byte manual, byte care = 0x50)
+    {
+        var sent = new List<string>();
+        RazerKeyboard.Transport io = (tid, cls, id, size, args) =>
+        {
+            var r = new byte[80];
+            args.CopyTo(r, 0);
+            switch ((cls, id))
+            {
+                case (0x0D, 0x82): r[2] = mode; r[3] = manual; break;
+                case (0x0D, 0x81): r[2] = 35; break;
+                case (0x0D, 0x87): r[2] = 1; break;
+                case (0x07, 0x92): r[0] = care; break;
+                default: sent.Add($"{cls:x2}{id:x2} " + string.Join(" ", args.Select(a => a.ToString("x2")))); break;
+            }
+            return r;
+        };
+        return (new RazerLaptop(pid, RazerLaptop.Lookup(pid)!, io), sent);
+    }
+    var (b14, fixedSent) = Sim(0x029D, 0, 0);
+    var b14s = b14.Read();
+    Check(b14 is { Name: "Razer Blade 2023 14", Kind: "Laptop" } && b14.Caps is { FanRpmMin: 2200, FanRpmMax: 5000, BatteryCare: true } && b14.Caps.CpuBoostLevels.Length == 4
+        && b14s is { Performance: 0, FanRpm: 0, BatteryCare: false }, "Razer laptop: Blade 14 (2023) read as Balanced, fans automatic, battery care off");
+    b14.Apply(new PeripheralSettings { FanRpm = 3040, BatteryCare = true }, b14s);
+    Check(fixedSent.SequenceEqual(["0712 d0", "0d02 00 01 00 01", "0d01 00 01 1e", "0d02 00 02 00 01", "0d01 00 02 1e"]),
+        "Razer laptop: battery care at 80 %, then both fan zones fixed at 3000 RPM (rounded to 100)");
+    fixedSent.Clear();
+    b14.Dispose();
+    Check(fixedSent.SequenceEqual(["0d02 00 01 00 00", "0d02 00 02 00 00"]), "Razer laptop: closing it hands both fan zones back to the laptop");
+    var (spare, spareSent) = Sim(0x029D, 0, 1);
+    spare.Dispose();
+    Check(spareSent.Count == 0, "Razer laptop: a copy that never set the fans sends nothing when closed (discovery opens and closes one per scan)");
+
+    var (b15, customSent) = Sim(0x028A, 0, 0);
+    b15.Apply(new PeripheralSettings { Performance = 1, CpuBoost = 2, GpuBoost = 0 }, b15.Read());
+    Check(customSent.SequenceEqual(["0d02 00 01 04 00", "0d07 00 01 02", "0d07 00 02 00", "0d02 00 02 04 00"]),
+        "Razer laptop: Custom with CPU boost High and GPU boost Low, in Synapse's order");
+    var (silent, silentSent) = Sim(0x029D, 5, 0);
+    var ss = silent.Read();
+    silent.Apply(new PeripheralSettings { FanRpm = 3000 }, ss);
+    Check(ss.Performance is null && silentSent.Count == 0, "Razer laptop: a mode RigControl doesn't offer (Silent) is shown as none and left alone");
+    Check(RazerLaptop.Lookup(0x0084) is null && !Sim(0x0224, 0, 0).l.Caps.BatteryCare, "Razer laptop: mice aren't laptops; the 2016 Blade has no battery care");
+}
+
 // --- Razer keyboards (openrazer data), against simulated keyboards
 {
     (RazerKeyboard kb, List<string> sent) Sim(int pid, bool game, byte pollCode, byte keyswitch)

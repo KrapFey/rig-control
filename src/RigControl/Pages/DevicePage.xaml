@@ -129,6 +129,26 @@
                                 <Slider Header="{x:Bind BacklightText, Mode=OneWay}" Minimum="0" Maximum="100" StepFrequency="1" Value="{x:Bind BacklightValue, Mode=OneWay}"
                                         Tag="backlight" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind BacklightVisibility}" />
 
+                                <!-- Laptop (Razer Blade): performance, boosts, fans, battery care -->
+                                <StackPanel Spacing="12" Visibility="{x:Bind LaptopVisibility}">
+                                    <StackPanel Orientation="Horizontal" Spacing="20">
+                                        <ComboBox Header="Performance" ItemsSource="{x:Bind PerformanceOptions}" SelectedIndex="{x:Bind PerformanceIndex, Mode=OneWay}" MinWidth="160"
+                                                  Tag="perf" SelectionChanged="HeadsetCombo_SelectionChanged" />
+                                        <ComboBox Header="CPU boost" ItemsSource="{x:Bind CpuBoostOptions}" SelectedIndex="{x:Bind CpuBoostIndex, Mode=OneWay}" MinWidth="140"
+                                                  Tag="cpuboost" SelectionChanged="HeadsetCombo_SelectionChanged" Visibility="{x:Bind BoostVisibility, Mode=OneWay}" />
+                                        <ComboBox Header="GPU boost" ItemsSource="{x:Bind GpuBoostOptions}" SelectedIndex="{x:Bind GpuBoostIndex, Mode=OneWay}" MinWidth="140"
+                                                  Tag="gpuboost" SelectionChanged="HeadsetCombo_SelectionChanged" Visibility="{x:Bind BoostVisibility, Mode=OneWay}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Header="Fixed fan speed (Balanced only; otherwise the laptop sets its fans)" IsOn="{x:Bind FixedFanOn, Mode=OneWay}"
+                                                  Tag="fixedfan" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind FixedFanVisibility, Mode=OneWay}" />
+                                    <Slider Header="{x:Bind FanRpmText, Mode=OneWay}" Minimum="{x:Bind FanRpmMin}" Maximum="{x:Bind FanRpmMax}" StepFrequency="100"
+                                            Value="{x:Bind FanRpmValue, Mode=OneWay}" Tag="fanrpm" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind FanRpmVisibility, Mode=OneWay}" />
+                                    <ToggleSwitch Header="Battery care (stops charging at 80% so the battery lasts longer)" IsOn="{x:Bind BatteryCareOn, Mode=OneWay}"
+                                                  Tag="batterycare" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind BatteryCareVisibility}" />
+                                    <TextBlock Text="When RigControl stops, a fixed fan speed goes back to the laptop's own control." Style="{StaticResource Caption}" TextWrapping="Wrap"
+                                               Visibility="{x:Bind FixedFanVisibility, Mode=OneWay}" />
+                                </StackPanel>
+
                                 <!-- DPI: type it, step it, pick a preset, or drag for big jumps -->
                                 <StackPanel Spacing="10" Visibility="{x:Bind DpiVisibility}">
                                     <Grid ColumnSpacing="8">

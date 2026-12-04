@@ -1220,6 +1220,222 @@
 "source": "Razer protocol (openrazer data) · OpenRGB 1.1"
 },
 {
+"name": "Razer Blade 14 2021",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 15 2016",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 18 2023",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2017 pro",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2017 stealth",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2018 15 advanced",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2018 15 base",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2018 15 Mercury edition",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2018 pro FHD",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2019 15 advanced",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2019 15 base",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2019 15 Mercury edition",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2019 pro",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2019 stealth",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2019 stealth (With GTX)",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2020 15 advanced",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2020 15 base",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2020 15 base late 2020",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3600–5200 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2020 pro",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2020 stealth",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2021 15 advanced",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2021 15 base",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2022 14",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2022 17",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2023 14",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade 2024 14",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade Early 2021 17 pro",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2300–4300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade early 2022 15 advanced",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade late 16",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade late 2020 stealth",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade late 2021 15 advanced",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade late 2021 15 base",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade Mid 2021 17 pro",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2300–4300 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Blade QHD",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer Book 2020 13",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
+"name": "Razer late Blade 2017 stealth",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control data)"
+},
+{
 "name": "Acer Predator Gaming Mouse (Rival 300)",
 "kind": "Lighting",
 "features": "RGB lighting",

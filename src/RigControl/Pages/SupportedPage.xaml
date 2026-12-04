@@ -36,6 +36,7 @@
                 <x:String>Mouse</x:String>
                 <x:String>Keyboard</x:String>
                 <x:String>Headset</x:String>
+                <x:String>Laptop</x:String>
             </ComboBox>
         </Grid>
 

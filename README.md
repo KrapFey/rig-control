@@ -76,6 +76,10 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   - **Keyboards with adjustable switches:** actuation depth for every analog key on the SteelSeries Apex Pro
     TKL (2023, wired) and Apex Pro Gen 3 (firmware 4.16.8), plus rapid trigger on the TKL (2023). Only live settings
     are written, never the keyboard's saved profiles.
+- **Razer Blade laptops** (37 models, 2016–2024): performance mode (Balanced, or Custom with CPU and GPU boost), a
+  fixed fan speed in the laptop's own range, and battery care (stop charging at 80%) where the laptop has it. A fixed
+  fan speed goes back to the laptop's control when RigControl stops. Silent, Gaming and Creator modes aren't offered:
+  the open-source tools disagree on their values. Quit Razer Synapse first.
 - **Plugins:** support for more mice, keyboards and headsets in separate programs, in any language, that
   RigControl starts and talks to over a small JSON protocol ([docs/plugins.md](docs/plugins.md); a sample in Rust is in
   `plugins/sample-mouse`). Each starts off, runs with an ordinary user's rights, and is restarted if it fails.
@@ -172,6 +176,9 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 - [rivalcfg](https://github.com/flozz/rivalcfg) (WTFPL): bundled in the Python runtime for SteelSeries mice.
 - ASUS and Logitech HID++ 1.0 mouse protocols and model data: from [libratbag](https://github.com/libratbag/libratbag) (MIT).
 - Razer mouse protocol and device table: from [openrazer](https://github.com/openrazer/openrazer) (GPL-2.0-or-later).
+- Razer Blade laptop commands and model list: from
+  [razer-laptop-control](https://github.com/Razer-Linux/razer-laptop-control-no-dkms) (GPL-2.0), checked against
+  [razer-ctl](https://github.com/stvnksslr/razer-laptop-tools) (MIT).
 - Razer Seiren V3 Chroma lighting protocol: from [openrazer PR #2896](https://github.com/openrazer/openrazer/pull/2896).
 - [liquidctl](https://github.com/liquidctl/liquidctl) (GPL-3.0-or-later): bundled, and the source of the
   NZXT HUE 2 fan protocol; bundled with [Python](https://www.python.org) (PSF licence) and its dependencies

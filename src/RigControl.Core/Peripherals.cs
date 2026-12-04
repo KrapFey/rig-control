@@ -28,6 +28,21 @@ public sealed class PeripheralCaps
     /// <summary>Smart Reel: a fast flick frees the wheel by itself, and it goes back to tactile when it slows.</summary>
     public bool SmartReel { get; init; }
 
+    // Laptops (Razer Blade)
+    /// <summary>Performance modes, by name (empty = none). Settings use the index.</summary>
+    public string[] PerformanceModes { get; init; } = [];
+    /// <summary>The mode in which CPU and GPU boost can be chosen (-1 = none).</summary>
+    public int BoostMode { get; init; } = -1;
+    public string[] CpuBoostLevels { get; init; } = [];
+    public string[] GpuBoostLevels { get; init; } = [];
+    /// <summary>The fixed fan speeds the laptop accepts, in RPM (0 = no fixed speed).</summary>
+    public int FanRpmMin { get; init; }
+    public int FanRpmMax { get; init; }
+    /// <summary>The mode in which a fixed fan speed can be set.</summary>
+    public int FixedFanMode { get; init; }
+    /// <summary>Stops charging at 80 % to make the battery last.</summary>
+    public bool BatteryCare { get; init; }
+
     // Headsets
     public bool Sidetone { get; init; }
     public int InactiveMaxMinutes { get; init; }
@@ -74,6 +89,12 @@ public sealed record PeripheralState
     public bool? ScrollFreeSpin { get; init; }
     public bool? ScrollAcceleration { get; init; }
     public bool? SmartReel { get; init; }
+    public int? Performance { get; init; }
+    public int? CpuBoost { get; init; }
+    public int? GpuBoost { get; init; }
+    /// <summary>0 = the laptop sets its fans itself.</summary>
+    public int? FanRpm { get; init; }
+    public bool? BatteryCare { get; init; }
     /// <summary>Headsets: false when the headset is off or out of range (the dongle is still there).</summary>
     public bool? Connected { get; init; }
     public int? Sidetone { get; init; }
@@ -105,6 +126,14 @@ public sealed class PeripheralSettings
     public bool? ScrollFreeSpin { get; set; }
     public bool? ScrollAcceleration { get; set; }
     public bool? SmartReel { get; set; }
+
+    // Laptops: indexes into the caps' lists
+    public int? Performance { get; set; }
+    public int? CpuBoost { get; set; }
+    public int? GpuBoost { get; set; }
+    /// <summary>A fixed fan speed in RPM; 0 = the laptop sets its fans itself.</summary>
+    public int? FanRpm { get; set; }
+    public bool? BatteryCare { get; set; }
 
     // Headsets
     public int? Sidetone { get; set; }
@@ -246,6 +275,7 @@ public sealed class PeripheralHub : IDisposable
         if (Demo.On) found.AddRange(Demo.Peripherals()); else {
         found.AddRange(RazerMouse.FindAll());
         found.AddRange(RazerKeyboard.FindAll());
+        found.AddRange(RazerLaptop.FindAll());
         found.AddRange(HeadsetControlDevice.FindAll());
         found.AddRange(LogitechDevice.FindAll());
         found.AddRange(SteelSeriesKeyboard.FindAll());
