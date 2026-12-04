@@ -398,6 +398,12 @@
 "source": "liquidctl"
 },
 {
+"name": "Razer PWM PC Fan Controller",
+"kind": "Fans & cooling",
+"features": "fan speed (8 fans)",
+"source": "LibreHardwareMonitor"
+},
+{
 "name": "Suspected MSI MPG Coreliquid",
 "kind": "Fans & cooling",
 "features": "fan and pump speed",

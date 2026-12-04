@@ -21,7 +21,8 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
 
 - **Fans:** every motherboard fan chip, CPU and GPU that
   [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) supports, plus a
-  native driver for the NZXT HUE 2 family (Smart Device V2, RGB & Fan Controller, 3+6 channel models).
+  native driver for the NZXT HUE 2 family (Smart Device V2, RGB & Fan Controller, 3+6 channel models). 
+  LibreHardwareMonitor also drives the Razer PWM PC Fan Controller (8 fans; quit Razer Synapse first).
 - **More controllers and AIOs through [liquidctl](https://github.com/liquidctl/liquidctl):** Corsair Commander
   and Hydro, NZXT Kraken and Smart Device, Asetek-based coolers, ASUS Ryujin, Lian Li Uni hubs, MSI coolers and more.
   - A bundled copy runs as a small helper, started only when such a device is plugged in.

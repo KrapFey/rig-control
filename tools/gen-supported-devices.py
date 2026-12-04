@@ -124,6 +124,7 @@ for name in ["NZXT Smart Device V2", "NZXT RGB & Fan Controller", "NZXT RGB & Fa
 add("Motherboard fan headers (Nuvoton, ITE, Fintek and other Super I/O chips)", "Fans & cooling", "fan speed, temperatures", "LibreHardwareMonitor")
 add("NVIDIA and AMD graphics cards", "Fans & cooling", "fan speed, temperatures", "LibreHardwareMonitor")
 add("CPUs (Intel and AMD)", "Fans & cooling", "temperatures", "LibreHardwareMonitor")
+add("Razer PWM PC Fan Controller", "Fans & cooling", "fan speed (8 fans)", "LibreHardwareMonitor")
 add("Razer Seiren V3 Chroma", "Lighting", "RGB lighting (built-in driver)", "RigControl")
 add("Logitech mice and keyboards (HID++ 2.0: wired, Lightspeed, Unifying, Bolt)", "Mouse", "DPI, report rate, battery", "Logitech HID++ 2.0")
 add("Logitech keyboards (HID++ 2.0: G and MX series, wired, Lightspeed, Unifying, Bolt)", "Keyboard", "Fn-key swap, Windows-key lock, backlight brightness, report rate, battery", "Logitech HID++ 2.0")
