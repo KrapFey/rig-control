@@ -54,15 +54,15 @@ def body(name):
     return m.group(0)
 
 
-def parse(fn):
-    """{pid name or 'default': (builder, transaction id)} for one handler's switch(usb_pid).
+def parse(fn, text=None):
+    """{pid name or 'default': (builder, transaction id)} for one handler's switch(usb_pid), or the one in `text`.
 
     A group is a run of `case X:` labels followed by statements; its first `request = razer_chroma_misc_*()`
     and first `transaction_id.id = 0x..` are what openrazer sends for those devices.
     """
     groups, labels, stmts = [], [], []
     outside = []  # lines not under any case label: where a shared builder lives
-    for line in body(fn).splitlines():
+    for line in (text or body(fn)).splitlines():
         s = line.strip()
         m = re.match(r'case USB_DEVICE_ID_RAZER_(\w+):', s)
         if m or s.startswith('default:'):
@@ -95,6 +95,13 @@ def parse(fn):
     return out
 
 features = {k: parse(v) for k, v in HANDLERS.items()}
+# 8 kHz (polling_rate2) mice with a receiver get the write twice: 0x00 sets the mouse, then a second switch
+# sends 0x01 for the receiver, sometimes with another transaction id.
+first, _, second = body(HANDLERS['poll_write']).partition('Razer sends each request once')
+if not second:
+    raise SystemExit('second polling-rate switch not found - openrazer changed; update the generator')
+features['poll_write'] = parse(None, first)
+receiver_poll = parse(None, second)
 
 # Names and max DPI from the daemon's device classes. A wireless model is often a subclass of its wired one
 # (class XWireless(XWired)) and inherits what it doesn't set.
@@ -130,11 +137,10 @@ for name, pid in sorted(pids.items(), key=lambda kv: kv[1]):
     entry = {}
     for feat, table in features.items():
         hit = table.get(name)
-        # 8 kHz (HyperPolling) writes need a second, per-device command: read-only until that's mapped too.
-        if feat == 'poll_write' and hit and hit[0] == 'set_polling_rate2':
-            continue
         if hit:
             entry[feat] = {'cmd': hit[0], 'tid': hit[1]}
+            if feat == 'poll_write' and name in receiver_poll:
+                entry[feat]['receiverTid'] = receiver_poll[name][1]
             if hit[2]:
                 entry[feat]['varstore'] = True
     if not entry:

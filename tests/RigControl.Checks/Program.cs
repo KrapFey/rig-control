@@ -501,6 +501,24 @@ Check(EffectMath.Animated(new EffectSettings { Kind = EffectKind.Rainbow }) && !
 var da2 = RazerMouse.Describe(0x0084);
 Check(da2 is { name: "Razer DeathAdder V2", dpiMax: 20000 } && da2.Value.features.Contains("dpi_write") && da2.Value.features.Contains("poll_read"), "Razer table: DeathAdder V2 with DPI and polling");
 Check(RazerMouse.Describe(0x056F) is null, "Razer table: the Seiren (a mic) isn't treated as a mouse");
+{
+    // 8 kHz polling: the mouse (0x00), then its receiver (0x01), each with the transaction id openrazer uses.
+    List<string> PollWrites(int pid, int hz)
+    {
+        var sent = new List<string>();
+        var m = new RazerMouse(pid, RazerMouse.Lookup(pid)!, (tid, cls, id, size, args) =>
+        {
+            if ((cls, id) == (0x00, 0x40)) sent.Add($"{tid:x2} {args[0]:x2} {args[1]:x2}");
+            return new byte[80];
+        });
+        m.Apply(new PeripheralSettings { PollRate = hz }, new PeripheralState());
+        return sent;
+    }
+    Check(PollWrites(0x00C1, 8000).SequenceEqual(["1f 00 01", "1f 01 01"]), "Razer mouse: Viper V3 Pro set to 8000 Hz, mouse then receiver");
+    Check(PollWrites(0x0091, 2000).SequenceEqual(["1f 00 04", "ff 01 04"]), "Razer mouse: Viper 8KHz 2000 Hz, receiver write with tid 0xff");
+    var pc2 = new RazerMouse(0x00D0, RazerMouse.Lookup(0x00D0)!, (_, _, _, _, _) => null);
+    Check(pc2.Caps.PollRates.SequenceEqual([125, 500, 1000]), "Razer mouse: Pro Click V2 isn't offered 250 Hz, which its polling command can't set");
+}
 
 // --- headsets, against HeadsetControl's simulated device (when build\headsetcontrol exists)
 var hsExe = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "build", "headsetcontrol", "headsetcontrol.exe"));

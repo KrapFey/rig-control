@@ -49,7 +49,7 @@ public sealed class RazerKeyboard : IPeripheral
     });
 
     // polling_rate2: one bit per rate
-    static readonly (int hz, byte code)[] Rates = [(8000, 0x01), (4000, 0x02), (2000, 0x04), (1000, 0x08), (500, 0x10), (250, 0x20), (125, 0x40)];
+    internal static readonly (int hz, byte code)[] Rates = [(8000, 0x01), (4000, 0x02), (2000, 0x04), (1000, 0x08), (500, 0x10), (250, 0x20), (125, 0x40)];
 
     readonly Entry _entry;
     readonly Transport _io;
@@ -103,7 +103,7 @@ public sealed class RazerKeyboard : IPeripheral
     }
 
     /// <summary>Razer's 90-byte report: status, transaction id, data size, class, command, 80 arguments, XOR checksum.</summary>
-    static Transport HidTransport(FeatureHandle stream)
+    internal static Transport HidTransport(FeatureHandle stream)
     {
         var gate = new object();
         return (tid, cls, id, size, args) =>

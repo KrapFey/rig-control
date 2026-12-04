@@ -2231,6 +2231,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0xff"
    }
   },
   "0094": {
@@ -2559,6 +2564,11 @@
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
    },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
+   },
    "idle_read": {
     "cmd": "get_idle_time",
     "tid": "0x1f"
@@ -2616,6 +2626,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
    },
    "idle_read": {
     "cmd": "get_idle_time",
@@ -3182,6 +3197,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
    }
   },
   "00B3": {
@@ -3216,6 +3236,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0xff"
    },
    "idle_read": {
     "cmd": "get_idle_time",
@@ -3538,6 +3563,11 @@
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
    },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
+   },
    "idle_read": {
     "cmd": "get_idle_time",
     "tid": "0x1f"
@@ -3595,6 +3625,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
    },
    "idle_read": {
     "cmd": "get_idle_time",
@@ -3713,6 +3748,11 @@
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
    },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
+   },
    "idle_read": {
     "cmd": "get_idle_time",
     "tid": "0x1f"
@@ -3825,6 +3865,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0xff"
    },
    "idle_read": {
     "cmd": "get_idle_time",
@@ -4870,6 +4915,11 @@
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
    },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
+   },
    "idle_read": {
     "cmd": "get_idle_time",
     "tid": "0x1f"
@@ -4927,6 +4977,11 @@
    "poll_read": {
     "cmd": "get_polling_rate2",
     "tid": "0x1f"
+   },
+   "poll_write": {
+    "cmd": "set_polling_rate2",
+    "tid": "0x1f",
+    "receiverTid": "0x1f"
    },
    "idle_read": {
     "cmd": "get_idle_time",

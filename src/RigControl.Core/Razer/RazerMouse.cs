@@ -4,33 +4,40 @@ using HidSharp;
 namespace RigControl.Core;
 
 /// <summary>
-/// Razer mice: DPI, DPI stages, polling rate, sleep timeout, low-battery warning and battery, over Razer's 90-byte
-/// feature-report protocol. Which command variant and transaction id each mouse needs comes from razer-mice.json,
-/// generated from openrazer (tools\gen-razer-devices.py); a setting missing there is never sent.
+/// Razer mice: DPI, DPI stages, polling rate (up to 8000 Hz), sleep timeout, low-battery warning and battery, over
+/// Razer's 90-byte feature-report protocol (the keyboards' transport). Which command variant and transaction id each
+/// mouse needs comes from razer-mice.json, generated from openrazer (tools\gen-razer-devices.py); a setting missing
+/// there is never sent.
 /// </summary>
 public sealed class RazerMouse : IPeripheral
 {
     const int ReportLength = 90;
     const byte NoStore = 0x00, VarStore = 0x01;
-    const byte StatusOk = 0x02, StatusBusy = 0x01, StatusNotSupported = 0x05;
 
-    sealed class Command { public string Cmd { get; set; } = ""; public string Tid { get; set; } = "0xff"; public bool VarStore { get; set; } }
-    sealed class Entry
+    internal sealed class Command
+    {
+        public string Cmd { get; set; } = "";
+        public string Tid { get; set; } = "0xff";
+        public bool VarStore { get; set; }
+        /// <summary>8 kHz mice with a receiver: the transaction id of the second polling-rate write, for the receiver.</summary>
+        public string? ReceiverTid { get; set; }
+    }
+    internal sealed class Entry
     {
         public string Name { get; set; } = "";
         public int? DpiMax { get; set; }
         public int[]? PollRates { get; set; }
         public Dictionary<string, JsonElement> Extra { get; set; } = [];
-        public Command? Get(string feature) =>
+        internal Command? Get(string feature) =>
             Extra.TryGetValue(feature, out var e) ? e.Deserialize<Command>(JsonOptions) : null;
     }
 
     static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     static readonly Lazy<Dictionary<int, Entry>> Table = new(LoadTable);
 
-    readonly FeatureHandle _stream;
     readonly Entry _entry;
-    readonly object _io = new();
+    readonly RazerKeyboard.Transport _io;
+    readonly IDisposable? _owner;
 
     public string Key { get; }
     public string Name => _entry.Name;
@@ -44,16 +51,23 @@ public sealed class RazerMouse : IPeripheral
     string? _stagesTid;
     bool _stagesDetected;
 
-    RazerMouse(int pid, FeatureHandle stream, Entry entry)
+    internal RazerMouse(int pid, Entry entry, RazerKeyboard.Transport io, IDisposable? owner = null)
     {
-        _stream = stream;
         _entry = entry;
+        _io = io;
+        _owner = owner;
         Key = $"razer/{pid:X4}";
         Caps = new PeripheralCaps
         {
             DpiMax = Has("dpi_write") && Get("dpi_write")!.Cmd == "set_dpi_xy" ? entry.DpiMax ?? 16000 : 0,
             MaxStages = Has("stages_write") ? 5 : 0,
-            PollRates = Get("poll_write")?.Cmd == "set_polling_rate" ? entry.PollRates ?? [125, 500, 1000] : [],
+            PollRates = Get("poll_write")?.Cmd switch
+            {
+                // The older command only has codes for these three (openrazer sends 500 for anything else).
+                "set_polling_rate" => [.. (entry.PollRates ?? [125, 500, 1000]).Intersect([125, 500, 1000])],
+                "set_polling_rate2" => entry.PollRates ?? [125, 500, 1000],
+                _ => [],
+            },
             SleepTimeout = Has("idle_write"),
             LowBatteryThreshold = Has("lowbat_write"),
             Battery = Has("battery"),
@@ -125,7 +139,7 @@ public sealed class RazerMouse : IPeripheral
                 if (dev.GetMaxFeatureReportLength() < ReportLength + 1) continue;
                 // The control interface is also the pointer interface Windows holds, so open it feature-only.
                 if (FeatureHandle.Open(dev.DevicePath) is not { } stream) continue;
-                var mouse = new RazerMouse(dev.ProductID, stream, entry);
+                var mouse = new RazerMouse(dev.ProductID, entry, RazerKeyboard.HidTransport(stream), stream);
                 mouse.DetectStages();
                 found.Add(mouse);
                 seen.Add(dev.ProductID);
@@ -135,40 +149,10 @@ public sealed class RazerMouse : IPeripheral
         return found;
     }
 
-    /// <summary>
-    /// Sends one request and returns the response's 80 argument bytes. Retries when the mouse is busy or answers a
-    /// different command (another app, e.g. the lighting engine, may be talking to it at the same time).
-    /// </summary>
-    byte[]? Transact(Command c, byte cls, byte id, byte size, ReadOnlySpan<byte> args)
-    {
-        var req = new byte[ReportLength + 1]; // [0] = report id 0
-        var r = req.AsSpan(1);
-        r[1] = Convert.ToByte(c.Tid, 16);
-        r[5] = size;
-        r[6] = cls;
-        r[7] = id;
-        args[..Math.Min(args.Length, 80)].CopyTo(r[8..]);
-        byte crc = 0;
-        for (int i = 2; i < 88; i++) crc ^= r[i];
-        r[88] = crc;
+    internal static Entry? Lookup(int pid) => Table.Value.GetValueOrDefault(pid);
 
-        lock (_io)
-        {
-            for (int attempt = 0; attempt < 5; attempt++)
-            {
-                _stream.SetFeature(req);
-                Thread.Sleep(attempt == 0 ? 5 : 20);
-                var resp = new byte[ReportLength + 1];
-                _stream.GetFeature(resp);
-                var p = resp.AsSpan(1);
-                if (p[0] == StatusBusy || p[6] != cls || p[7] != id) continue;
-                if (p[0] == StatusOk) return p.Slice(8, 80).ToArray();
-                if (p[0] == StatusNotSupported) return null;
-                return null;
-            }
-        }
-        return null;
-    }
+    /// <summary>One request → the reply's 80 argument bytes, or null (not supported, or no answer).</summary>
+    byte[]? Transact(Command c, byte cls, byte id, byte size, byte[] args) => _io(Convert.ToByte(c.Tid, 16), cls, id, size, args);
 
     /// <summary>
     /// Read-only probe for DPI stages on mice openrazer doesn't list them for: tries the stage-table read with the
@@ -206,7 +190,7 @@ public sealed class RazerMouse : IPeripheral
             if (pr.Cmd == "get_polling_rate" && Transact(pr, 0x00, 0x85, 0x01, []) is { } p)
                 poll = p[0] switch { 0x01 => 1000, 0x02 => 500, 0x08 => 125, _ => null };
             else if (pr.Cmd == "get_polling_rate2" && Transact(pr, 0x00, 0xC0, 0x01, []) is { } p2)
-                poll = p2[1] switch { 0x01 => 8000, 0x02 => 4000, 0x04 => 2000, 0x08 => 1000, 0x10 => 500, 0x20 => 250, 0x40 => 125, _ => null };
+                poll = RazerKeyboard.Rates.FirstOrDefault(r => r.code == p2[1]).hz is int hz and > 0 ? hz : null;
         }
         if (Get("idle_read") is { } ir && Transact(ir, 0x07, 0x83, 0x02, []) is { } t) idle = t[0] << 8 | t[1];
         if (Get("lowbat_read") is { } lr && Transact(lr, 0x07, 0x81, 0x01, []) is { } l) lowbat = (int)Math.Round(l[0] * 100 / 255.0);
@@ -237,8 +221,17 @@ public sealed class RazerMouse : IPeripheral
             dpi = Math.Clamp(dpi, Caps.DpiMin, Caps.DpiMax);
             Transact(dw, 0x04, 0x05, 0x07, [VarStore, (byte)(dpi >> 8), (byte)dpi, (byte)(dpi >> 8), (byte)dpi, 0, 0]);
         }
-        if (want.PollRate is int rate && rate != now.PollRate && Caps.PollRates.Contains(rate) && Get("poll_write") is { Cmd: "set_polling_rate" } pw)
-            Transact(pw, 0x00, 0x05, 0x01, [rate switch { 1000 => (byte)0x01, 125 => (byte)0x08, _ => (byte)0x02 }]);
+        if (want.PollRate is int rate && rate != now.PollRate && Caps.PollRates.Contains(rate) && Get("poll_write") is { } pw)
+        {
+            if (pw.Cmd == "set_polling_rate")
+                Transact(pw, 0x00, 0x05, 0x01, [rate switch { 1000 => (byte)0x01, 125 => (byte)0x08, _ => (byte)0x02 }]);
+            else if (pw.Cmd == "set_polling_rate2" && RazerKeyboard.Rates.FirstOrDefault(r => r.hz == rate).code is byte code and > 0)
+            {
+                // 0x00 sets the mouse; a mouse with a receiver keeps a copy there too, set with 0x01.
+                Transact(pw, 0x00, 0x40, 0x02, [0x00, code]);
+                if (pw.ReceiverTid is { } rt) Transact(new Command { Tid = rt }, 0x00, 0x40, 0x02, [0x01, code]);
+            }
+        }
         if (want.SleepSeconds is int idle && idle != now.SleepSeconds && Get("idle_write") is { } iw)
         {
             idle = Math.Clamp(idle, Caps.SleepMinSeconds, Caps.SleepMaxSeconds);
@@ -250,6 +243,6 @@ public sealed class RazerMouse : IPeripheral
 
     public void Dispose()
     {
-        try { _stream.Dispose(); } catch { }
+        try { _owner?.Dispose(); } catch { }
     }
 }
