@@ -3,7 +3,8 @@ using HidSharp;
 namespace RigControl.Core;
 
 /// <summary>
-/// Razer Seiren V3 Chroma (1532:056F), 10-LED ring. OpenRGB has no driver for it, so RigControl drives it directly.
+/// Razer Seiren V3 Chroma (1532:056F): 10 LEDs in two rings, 0-5 bottom and 6-9 top (checked on the mic; OpenRGB's
+/// MR 3492 says 12, but addresses 10 and 11 light nothing). OpenRGB has no driver for it, so RigControl drives it directly.
 /// Lighting goes through the vendor HID collection as 64-byte feature reports, report ID 0x07: bytes 1-62 hold a
 /// Razer report, byte 63 is the XOR of bytes 1-62. Protocol research: openrazer PR #2896.
 /// </summary>

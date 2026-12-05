@@ -186,9 +186,16 @@ sealed class SeirenTarget(SeirenV3 mic) : IRgbTarget
     public string Tag => "";
     public RgbDeviceType Type => RgbDeviceType.Microphone;
     public IReadOnlyList<RgbMode> Modes => ModeList;
-    public IReadOnlyList<RgbZone> Zones { get; } = [new RgbZone { Name = "Ring", Type = 1, LedsCount = SeirenV3.LedCount, LedsMin = SeirenV3.LedCount, LedsMax = SeirenV3.LedCount }];
+    // Two rings, checked on the mic (Checks --seiren): LEDs 0-5 go round the bottom ring, 6-9 round the top one.
+    const int Bottom = 6, Top = SeirenV3.LedCount - Bottom;
+    public IReadOnlyList<RgbZone> Zones { get; } =
+    [
+        new RgbZone { Name = "Bottom ring", Type = 1, StartLed = 0, LedsCount = Bottom, LedsMin = Bottom, LedsMax = Bottom },
+        new RgbZone { Name = "Top ring", Type = 1, StartLed = Bottom, LedsCount = Top, LedsMin = Top, LedsMax = Top },
+    ];
     public int LedCount => SeirenV3.LedCount;
-    public float[] LedX { get; } = [.. Enumerable.Range(0, SeirenV3.LedCount).Select(i => i / (float)SeirenV3.LedCount)];
+    // Each ring goes once round the effect, so both show it together instead of one running on into the other.
+    public float[] LedX { get; } = [.. Enumerable.Range(0, Bottom).Select(i => i / (float)Bottom), .. Enumerable.Range(0, Top).Select(i => i / (float)Top)];
     public int MaxFps => 30;
 
     public void EnterDirect() => mic.SetEffect(SeirenV3.Effect.Custom);
