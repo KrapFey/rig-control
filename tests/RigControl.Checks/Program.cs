@@ -15,6 +15,28 @@ if (args.Contains("--razer"))
     }
     return 0;
 }
+if (args.Contains("--seiren"))
+{
+    // Lights the Seiren V3 Chroma's LEDs one at a time (white, the rest off), to see where each sits on the ring.
+    // Only lighting is written; RigControl puts its own lighting back when it starts.
+    if (System.Diagnostics.Process.GetProcessesByName("RigControl").Length > 0)
+        Console.WriteLine("RigControl is running and will overwrite these frames: exit it first (tray icon -> Exit).");
+    using var mic = SeirenV3.Open();
+    if (mic is null) { Console.WriteLine("no Razer Seiren V3 Chroma found"); return 1; }
+    mic.SetEffect(SeirenV3.Effect.Custom);
+    mic.SetBrightness(255);
+    for (int i = 0; i < SeirenV3.LedCount; i++)
+    {
+        var frame = new Rgb[SeirenV3.LedCount];
+        frame[i] = new(255, 255, 255);
+        mic.SetFrame(frame);
+        Console.Write($"LED {i} is lit: note where it is on the ring (like a clock face: 12 = top), then press Enter ");
+        if (Console.IsInputRedirected) { Thread.Sleep(3000); Console.WriteLine(); } else Console.ReadLine();
+    }
+    mic.SetFrame(new Rgb[SeirenV3.LedCount]);
+    Console.WriteLine("done: all LEDs off. Start RigControl to get its lighting back.");
+    return 0;
+}
 if (args.Contains("--logitech"))
 {
     // Read-only: every HID++ 2.0 mouse or keyboard found and what it reports. Never writes a setting.

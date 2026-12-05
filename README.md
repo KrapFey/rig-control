@@ -150,6 +150,7 @@ tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --lqprobe # would the liquidctl helper start here?
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --logitech # Logitech mice found and their state
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --via      # VIA keyboards found and their lighting
+tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --seiren   # Seiren V3 Chroma: lights its LEDs one at a time (writes lighting; exit RigControl first)
 ```
 
 `-p:UiTest=true` builds a copy that runs without admin and never touches fans, for UI automation
