@@ -194,8 +194,15 @@ sealed class SeirenTarget(SeirenV3 mic) : IRgbTarget
         new RgbZone { Name = "Top ring", Type = 1, StartLed = Bottom, LedsCount = Top, LedsMin = Top, LedsMax = Top },
     ];
     public int LedCount => SeirenV3.LedCount;
-    // Each ring goes once round the effect, so both show it together instead of one running on into the other.
-    public float[] LedX { get; } = [.. Enumerable.Range(0, Bottom).Select(i => i / (float)Bottom), .. Enumerable.Range(0, Top).Select(i => i / (float)Top)];
+    // Where each LED sits round its ring, as a clock (0 = 12 o'clock, going clockwise), so both rings show an effect
+    // together: LEDs at the same spot get the same colour. Seen on the mic: LED 0 is at 6 o'clock (the front) and the
+    // bottom ring goes clockwise to LED 5 at 4 o'clock; LED 6 is at 12 o'clock. ponytail: the top ring is taken to go
+    // clockwise too (not yet checked); flip its sign if a wave turns the other way up there.
+    public float[] LedX { get; } =
+    [
+        .. Enumerable.Range(0, Bottom).Select(i => (0.5f + i / (float)Bottom) % 1),
+        .. Enumerable.Range(0, Top).Select(i => i / (float)Top),
+    ];
     public int MaxFps => 30;
 
     public void EnterDirect() => mic.SetEffect(SeirenV3.Effect.Custom);
