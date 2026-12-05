@@ -196,12 +196,12 @@ sealed class SeirenTarget(SeirenV3 mic) : IRgbTarget
     public int LedCount => SeirenV3.LedCount;
     // Where each LED sits round its ring, as a clock (0 = 12 o'clock, going clockwise), so both rings show an effect
     // together: LEDs at the same spot get the same colour. Seen on the mic: LED 0 is at 6 o'clock (the front) and the
-    // bottom ring goes clockwise to LED 5 at 4 o'clock; LED 6 is at 12 o'clock. ponytail: the top ring is taken to go
-    // clockwise too (not yet checked); flip its sign if a wave turns the other way up there.
+    // bottom ring goes clockwise to LED 5 at 4 o'clock; the top ring goes the other way, LED 6 at 12 o'clock and
+    // LED 7 at 9 o'clock.
     public float[] LedX { get; } =
     [
         .. Enumerable.Range(0, Bottom).Select(i => (0.5f + i / (float)Bottom) % 1),
-        .. Enumerable.Range(0, Top).Select(i => i / (float)Top),
+        .. Enumerable.Range(0, Top).Select(i => (1 - i / (float)Top) % 1),
     ];
     public int MaxFps => 30;
 
