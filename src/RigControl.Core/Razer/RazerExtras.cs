@@ -21,7 +21,9 @@ sealed record RazerExtra(ExtraSetting Setting, Func<int?> Read, Action<int> Writ
         {
             var s = e.Setting;
             int max = s.Choices.Length > 0 ? s.Choices.Length - 1 : s.Max > s.Min ? s.Max : 1;
-            if (wanted.TryGetValue(s.Id, out var v) && have.TryGetValue(s.Id, out var current) && v != current && v >= s.Min && v <= max) e.Write(v);
+            if (!wanted.TryGetValue(s.Id, out var v) || v < s.Min || v > max) continue;
+            // One written just before can bring out others (automatic exposure off: the exposure itself), so ask again.
+            if ((have.TryGetValue(s.Id, out var current) ? current : e.Read()) is int c && c != v) e.Write(v);
         }
     }
 
@@ -52,7 +54,7 @@ sealed record RazerExtra(ExtraSetting Setting, Func<int?> Read, Action<int> Writ
                     resp[0] = reportId;
                     get(resp);
                     // Lighting frames go to the same microphone at the same time: another command's reply is asked again.
-                    if (resp[1] is 0 or 1 || resp[7] != cls || resp[8] != id) continue;
+                    if (resp[1] is 0 or 1 || resp[2] != tid || resp[7] != cls || resp[8] != id) continue;
                     if (resp[1] != 2) return null;
                     var data = new byte[80];
                     Array.Copy(resp, 9, data, 0, crcAt - 9);
@@ -62,6 +64,26 @@ sealed record RazerExtra(ExtraSetting Setting, Func<int?> Read, Action<int> Writ
             }
             return null;
         };
+    }
+
+    /// <summary>The same transport with a transaction number that goes round, <paramref name="first"/> to <paramref name="last"/>, on top of <paramref name="target"/>.</summary>
+    public static RazerKeyboard.Transport Counting(RazerKeyboard.Transport io, byte target, byte first, byte last)
+    {
+        int n = 0;
+        return (_, cls, id, size, args) => io((byte)(target | (first + n++ % (last - first + 1))), cls, id, size, args);
+    }
+
+    public static bool OnInterface(HidDevice dev, int usbInterface) => dev.DevicePath.Contains($"mi_{usbInterface:x2}", StringComparison.OrdinalIgnoreCase)
+        || (usbInterface == 0 && !dev.DevicePath.Contains("mi_", StringComparison.OrdinalIgnoreCase)); // a device with one interface doesn't number it
+
+    /// <summary>Whether this is the part of a USB device that has the feature report asked for: its interface, the report's number and length.</summary>
+    public static bool HasFeature(HidDevice dev, int usbInterface, byte reportId, int length)
+    {
+        try
+        {
+            return OnInterface(dev, usbInterface) && dev.GetMaxFeatureReportLength() >= length && dev.GetReportDescriptor().FeatureReports.Any(r => r.ReportID == reportId);
+        }
+        catch { return false; }
     }
 
     /// <summary>The first usage page of a HID collection (0 when Windows doesn't say).</summary>

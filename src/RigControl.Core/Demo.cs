@@ -143,8 +143,14 @@ public static class Demo
                 FanRpmMin = 2200, FanRpmMax = 5000, FixedFanMode = 0, BatteryCare = true },
             new PeripheralState { Performance = 0, FanRpm = 3200, CpuBoost = 1, GpuBoost = 1, BatteryCare = true }),
         new DemoPeripheral("demo/mic", "Streaming microphone", "Microphone",
-            new PeripheralCaps { Extras = new RazerMicrophone(0x056F, (_, _, _, _, _) => null).Caps.Extras },
-            new PeripheralState { Extras = new() { ["gain"] = 2, ["dial"] = 0, ["peak"] = 1, ["muteLight"] = 1, ["dialHeadphones"] = 1, ["dialMic"] = 1 } }),
+            new PeripheralCaps { Extras = new RazerMicrophone(0x056F, (_, _, _, _, _) => null, sound: RazerMicrophone.Sound(0x056F)).Caps.Extras, InputMeter = (0, 0) },
+            new PeripheralState { Extras = new() { ["micMute"] = 0, ["micLevel"] = 86, ["headphoneLevel"] = 50, ["monitor"] = 1, ["monitorLevel"] = 70, ["sampleRate"] = 2, ["gain"] = 2, ["dial"] = 0, ["peak"] = 1, ["muteLight"] = 1, ["dialHeadphones"] = 1, ["dialMic"] = 1 } }),
+        new DemoPeripheral("demo/monitor", "27-inch monitor", "Monitor",
+            new PeripheralCaps { Extras = [new() { Id = "brightness", Group = "Picture", Label = "Brightness", Max = 100, Unit = " %", Live = true }, new() { Id = "contrast", Group = "Picture", Label = "Contrast", Max = 100, Unit = " %", Live = true }] },
+            new PeripheralState { Extras = new() { ["brightness"] = 70, ["contrast"] = 50 } }),
+        new DemoPeripheral("demo/gamepad", "Wireless gamepad", "Gamepad", RazerGamepad.Create(0x0A74, (_, _, _, _, _) => null).Caps,
+            new PeripheralState { BatteryPercent = 78, PollRate = 1000, Extras = new() { ["socd"] = 1, ["fourWay"] = 0, ["deadzone1"] = 2, ["clutch1"] = 0, ["circular1"] = 1, ["deadzone2"] = 2, ["clutch2"] = 3, ["circular2"] = 1, ["preventDouble"] = 1,
+                ["trigger1"] = 0, ["triggerStart1"] = 5, ["triggerEnd1"] = 90, ["trigger2"] = 1, ["triggerPoint2"] = 30, ["triggerRapid2"] = 1, ["motor5"] = 4, ["motor6"] = 4, ["motor7"] = 6, ["motor8"] = 6, ["sleep"] = 1 } }),
     ];
 
     // ---------------- RGB devices

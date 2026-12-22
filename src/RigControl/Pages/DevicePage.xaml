@@ -231,6 +231,21 @@
                                     <Slider Grid.Column="1" Header="{x:Bind LowBatteryText, Mode=OneWay}" Minimum="5" Maximum="25" StepFrequency="1" Value="{x:Bind LowBattery, Mode=OneWay}" Tag="lowbat" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind LowBatteryVisibility}" />
                                 </Grid>
 
+                                <!-- What the microphone picks up right now, to see what a setting does -->
+                                <StackPanel Spacing="8" Visibility="{x:Bind MeterVisibility}">
+                                    <TextBlock Text="LIVE INPUT · only while this page is open, nothing is recorded" Style="{StaticResource Caption}" />
+                                    <Grid ColumnSpacing="14" MaxWidth="620" HorizontalAlignment="Left">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="420" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Height="10" CornerRadius="5" Background="#1AFFFFFF" VerticalAlignment="Center">
+                                            <Border Width="{x:Bind LevelWidth, Mode=OneWay}" CornerRadius="5" Background="{x:Bind LevelBrush, Mode=OneWay}" HorizontalAlignment="Left" />
+                                        </Border>
+                                        <TextBlock Grid.Column="1" Text="{x:Bind LevelText, Mode=OneWay}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </StackPanel>
+
                                 <!-- Settings the device describes itself (sensor, buttons, microphone…) -->
                                 <ItemsControl ItemsSource="{x:Bind ExtraGroups, Mode=OneWay}">
                                     <ItemsControl.ItemTemplate>

@@ -51,6 +51,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   - **ARGB headers:** set how many LEDs hang off each addressable header (the board can't detect it); RigControl keeps
     the count and applies it whenever the lighting engine starts.
   - **Profiles,** live LED previews, and **Identify**, which pulses one device.
+  - **Philips Hue:** pair a bridge (Lighting → Philips Hue…) and its colour lamps join in, about twice a second.
   - RigControl steps aside while another OpenRGB is running.
 - **Devices:** a page per mouse, keyboard and headset, with live battery in the tray tooltip.
   - **Mice:** 137 Razer mice: DPI (type it, step it, presets or slider), on-device DPI stages that follow the
@@ -78,7 +79,18 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     (one depth for every key) with rapid trigger on the V3s.
   - **Razer headsets** (36 connections: BlackShark V2 HyperSpeed, V2 Pro (2023), V3, V3 Pro and V3 X, Kraken V4 family,
     Barracuda, Kraken Kitty V3): sidetone, auto-off, battery on most, EQ presets on the V3 X family.
-  - **Razer Seiren V3 Chroma:** gain control, what the front dial does and the indicator lights.
+  - **Older Razer headsets:** Nari family, the first BlackShark V2 Pro, wired Krakens (Kitty, X USB, V3, V3 X, V3
+    HyperSense, V4 X) and the Kraken V3 Pro: light brightness, haptics, sidetone and auto-off, where they have them.
+  - **Razer Seiren V3 Chroma:** a live input meter, microphone, headphone and monitoring levels, sample rate, gain
+    control, what the front dial does and the indicator lights.
+  - **Razer gamepads** (Wolverine V3 and V4, Raiju V3 Pro, Kitsune): stick deadzones, triggers as analog or button with
+    rapid trigger, vibration, opposite directions, polling rate up to 8000 Hz, sleep and battery.
+  - **Razer speakers, earbuds, chairs and more:** Leviathan V2, Nommo V2 and Pro, Clio, Hammerhead V3 HyperSpeed, Soma
+    and Freyja haptics, Stream Controllers: subwoofer, EQ, gestures, haptic zones, sleep, brightness.
+  - **Webcams** of any brand: picture, exposure, white balance, focus and zoom, as far as the camera has them, without
+    starting it; on Razer's Kiyos also HDR, field of view and noise reduction.
+  - **Monitors** of any brand that take commands over their video cable (DDC/CI): brightness and contrast; the picture
+    modes of Razer's Raptor 27.
   - **Keyboards with adjustable switches:** actuation depth for every analog key on the SteelSeries Apex Pro
     TKL (2023, wired) and Apex Pro Gen 3 (firmware 4.16.8), plus rapid trigger on the TKL (2023). Only live settings
     are written, never the keyboard's saved profiles.
@@ -187,7 +199,8 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 - Razer Blade laptop commands and model list: from
   [razer-laptop-control](https://github.com/Razer-Linux/razer-laptop-control-no-dkms) (GPL-2.0), checked against
   [razer-ctl](https://github.com/stvnksslr/razer-laptop-tools) (MIT).
-- Many Razer models and settings (headsets, Seiren, lift-off, buttons, actuation, Blade modes): from
+- Many Razer models and settings (headsets, Seiren, gamepads, speakers, earbuds, chairs,
+  Kiyo webcams, Raptor monitors, Stream Controllers, lift-off, buttons, actuation, Blade modes): from
   [UnSynapsed](https://github.com/remesis/UnSynapsed) (MIT, © 2026 UnSynapsed contributors). Most of them haven't been
   tried on the devices themselves, there or here.
 - Razer Seiren V3 Chroma lighting protocol: from [openrazer PR #2896](https://github.com/openrazer/openrazer/pull/2896).

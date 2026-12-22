@@ -96,9 +96,9 @@ public sealed class PeripheralCard : Observable
     {
         get
         {
+            if (_state.Connected == false) return "Off or out of range";
             if (_device.Kind == "Headset")
             {
-                if (_state.Connected == false) return "Off or out of range";
                 var parts = new List<string> { "On" };
                 if (_state.MicMuted == true) parts.Add("mic muted");
                 if (_state.Sidetone is int st) parts.Add($"sidetone {st * 100 / 128}%");
@@ -119,7 +119,7 @@ public sealed class PeripheralCard : Observable
     }
 
     public string Glyph => GlyphFor(_device.Kind);
-    public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", "Laptop" => "", "Microphone" => "", _ => "" };
+    public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", "Laptop" => "", "Microphone" => "", "Gamepad" => "", "Webcam" => "", "Monitor" => "", "Speakers" => "", "Earbuds" => "", "Chair" => "", "Stream controller" => "", _ => "" };
     PeripheralCaps Caps => _device.Caps;
 
     static AppConfig Cfg => App.Instance!.Config;
@@ -158,10 +158,25 @@ public sealed class PeripheralCard : Observable
     public int ExtraValue(string id) => Saved.Extras?.TryGetValue(id, out var v) == true ? v : _state.Extras?.GetValueOrDefault(id, -1) ?? -1;
     public void SetExtra(string id, int value)
     {
+        if (Caps.Extras.First(e => e.Id == id).Live)
+        {
+            _state = _state with { Extras = new(_state.Extras ?? []) { [id] = value } }; // show it at once; the next read confirms or corrects it
+            App.Instance!.Peripherals.SetOnce(Key, id, value);
+            return;
+        }
         (Edit().Extras ??= [])[id] = value;
         Changed();
     }
 
+
+    // ---------------- Microphone meter
+    public (int Vid, int Pid)? InputMeter => Caps.InputMeter;
+    public Visibility MeterVisibility => Show(Caps.InputMeter is not null);
+    double _level = Core.InputMeter.Floor;
+    public double Level { get => _level; set { if (Set(ref _level, value)) { Raise(nameof(LevelText)); Raise(nameof(LevelBrush)); Raise(nameof(LevelWidth)); } } }
+    public double LevelWidth => 420 * (1 - _level / Core.InputMeter.Floor);
+    public string LevelText => _level <= Core.InputMeter.Floor ? "quiet" : $"{_level:0} dB{(_level > -1 ? " · too loud, turn it down" : "")}";
+    public Microsoft.UI.Xaml.Media.Brush LevelBrush => new Microsoft.UI.Xaml.Media.SolidColorBrush(_level > -1 ? Microsoft.UI.Colors.OrangeRed : _level > -12 ? Microsoft.UI.Colors.Gold : Microsoft.UI.Colors.LimeGreen);
 
     // ---------------- Headsets
     public Visibility HeadsetVisibility => _device.Kind == "Headset" ? Visibility.Visible : Visibility.Collapsed;

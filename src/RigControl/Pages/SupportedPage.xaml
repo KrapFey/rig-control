@@ -38,6 +38,13 @@
                 <x:String>Headset</x:String>
                 <x:String>Laptop</x:String>
                 <x:String>Microphone</x:String>
+                <x:String>Gamepad</x:String>
+                <x:String>Webcam</x:String>
+                <x:String>Monitor</x:String>
+                <x:String>Speakers</x:String>
+                <x:String>Earbuds</x:String>
+                <x:String>Chair</x:String>
+                <x:String>Stream controller</x:String>
             </ComboBox>
         </Grid>
 

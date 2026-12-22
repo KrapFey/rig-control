@@ -154,23 +154,24 @@ public sealed class RazerHeadset : IPeripheral
     /// <summary>Output reports answered by input reports. Every program that has the headset open gets every answer.</summary>
     internal interface IReportIo : IDisposable
     {
-        /// <summary>Sends 64 bytes and gives the first report <paramref name="accept"/> takes, or null after <paramref name="ms"/>.</summary>
-        byte[]? Exchange(byte[] report, Func<byte[], bool> accept, int ms = 400);
+        /// <summary>Sends 64 bytes and gives the first report <paramref name="accept"/> takes, or null after <paramref name="ms"/>. (No accept: nothing answers.)</summary>
+        byte[]? Exchange(byte[] report, Func<byte[], bool>? accept, int ms = 400);
     }
 
-    sealed class ReportIo(HidStream stream) : IReportIo
+    internal sealed class ReportIo(HidStream stream) : IReportIo
     {
-        public byte[]? Exchange(byte[] report, Func<byte[], bool> accept, int ms)
+        public byte[]? Exchange(byte[] report, Func<byte[], bool>? accept, int ms)
         {
             Thread.Sleep(10);
             var padded = new byte[stream.Device.GetMaxOutputReportLength()];
             report.CopyTo(padded, 0);
             stream.Write(padded);
+            if (accept is null) return null;
             var clock = Stopwatch.StartNew();
             while (ms - (int)clock.ElapsedMilliseconds is > 0 and var left)
             {
                 stream.ReadTimeout = left;
-                try { if (stream.Read() is { Length: >= 64 } r && accept(r)) return r; }
+                try { var r = stream.Read(); if (r.Length < 64) Array.Resize(ref r, 64); if (accept(r)) return r; }
                 catch (TimeoutException) { return null; }
             }
             return null;

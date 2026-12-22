@@ -519,6 +519,43 @@ public sealed partial class LightingPage : Page
         RescanText.Text = "Rescan";
     }
 
+    /// <summary>Pairs a Hue bridge, or forgets it. Nothing is asked on the network until a button is chosen.</summary>
+    async void Hue_Click(object sender, RoutedEventArgs e)
+    {
+        string? paired = HueBridge.Paired(App.OpenRgbFolder);
+        var address = new TextBox { Header = "Address of the bridge", PlaceholderText = "192.168.1.20", Text = paired ?? "" };
+        var find = new Button { Content = "Find it" };
+        ToolTipService.SetToolTip(find, "Asks Philips (discovery.meethue.com) which bridge is on your network");
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = paired is null ? "1. Find the bridge, or type its address.\n2. Press the round button on the bridge.\n3. Choose Pair within 30 seconds." : $"Paired with the bridge at {paired}. Its colour lamps are among the devices." };
+        find.Click += async (_, _) =>
+        {
+            find.IsEnabled = false;
+            if (await HueBridge.FindAsync() is { } found) address.Text = found;
+            else status.Text = "Philips knows of no bridge on this network. The Hue app shows its address, under Settings, My Hue System.";
+            find.IsEnabled = true;
+        };
+        System.Text.Json.Nodes.JsonObject? bridge = null;
+        var dialog = new ContentDialog
+        {
+            XamlRoot = XamlRoot, Title = "Philips Hue", Content = new StackPanel { Spacing = 12, Children = { address, find, status } },
+            PrimaryButtonText = "Pair", SecondaryButtonText = paired is null ? "" : "Forget this bridge", CloseButtonText = "Close", DefaultButton = ContentDialogButton.Primary,
+        };
+        dialog.PrimaryButtonClick += async (_, args) =>
+        {
+            var wait = args.GetDeferral();
+            (bridge, var problem) = await HueBridge.PairAsync(address.Text.Trim());
+            if (problem is not null) { status.Text = problem; args.Cancel = true; }
+            wait.Complete();
+        };
+        var choice = await dialog.ShowAsync();
+        if (choice == ContentDialogResult.None) return;
+        RescanButton.IsEnabled = false;
+        RescanText.Text = "Scanning…";
+        await AppI.RescanLightingAsync(() => HueBridge.Save(App.OpenRgbFolder, choice == ContentDialogResult.Primary ? bridge : null));
+        RescanButton.IsEnabled = true;
+        RescanText.Text = "Rescan";
+    }
+
     void ProfileBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_loading || ProfileBox.SelectedItem is not string name || name == Cfg.Active) return;

@@ -134,6 +134,7 @@ sealed class OpenRgbTarget(OpenRgbClient client, RgbDevice dev) : IRgbTarget
     public int MaxFps =>
         dev.Vendor.Contains("NZXT", StringComparison.OrdinalIgnoreCase) ? 10 // shares its USB link with fan control
         : dev.Location.StartsWith("I2C", StringComparison.OrdinalIgnoreCase) ? 15 // RAM/GPU: slow SMBus/I2C, can't keep up with 30
+        : dev.Vendor.Contains("Philips", StringComparison.OrdinalIgnoreCase) ? 2 // a Hue bridge takes about ten commands a second, for all its lamps together
         : 30;
 
     public void EnterDirect()

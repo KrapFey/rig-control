@@ -20,6 +20,11 @@ public sealed record ExtraSetting
     public int Min { get; init; }
     public int Max { get; init; }
     public string Unit { get; init; } = "";
+    /// <summary>
+    /// Also changed elsewhere (Windows, a dial, a monitor's own buttons) and remembered there: set once, never saved, so an
+    /// old value doesn't come back over a newer one.
+    /// </summary>
+    public bool Live { get; init; }
 }
 
 /// <summary>What a device can do. Anything null/false isn't offered for that device.</summary>
@@ -30,6 +35,8 @@ public sealed class PeripheralCaps
     public int DpiStep { get; init; } = 50;
     public bool Dpi => DpiMax > 0;
     public int MaxStages { get; init; }
+    /// <summary>The USB ids of a microphone whose input can be shown live.</summary>
+    public (int Vid, int Pid)? InputMeter { get; init; }
     /// <summary>False when only the mouse's own DPI button can switch the active stage.</summary>
     public bool StageSelectable { get; init; } = true;
     public int[] PollRates { get; init; } = [];
@@ -281,6 +288,28 @@ public sealed class PeripheralHub : IDisposable
         _wake.Set();
     }
 
+    readonly Dictionary<(string key, string id), int> _once = [];
+    /// <summary>Sets a <see cref="ExtraSetting.Live"/> setting, without saving it. While a slider is dragged only the latest value is sent.</summary>
+    public void SetOnce(string key, string id, int value)
+    {
+        lock (_once) _once[(key, id)] = value;
+        _wake.Set();
+    }
+
+    /// <summary>Sends what's waiting for <see cref="SetOnce"/>; true if there was anything.</summary>
+    bool SendOnce()
+    {
+        KeyValuePair<(string key, string id), int>[] waiting;
+        lock (_once) { waiting = [.. _once]; _once.Clear(); }
+        foreach (var w in waiting)
+            if (Devices.FirstOrDefault(d => d.Key == w.Key.key) is { } device)
+                try { device.Apply(new() { Extras = new() { [w.Key.id] = w.Value } }, device.Read()); }
+                catch (Exception e) { AppConfig.Log?.Invoke($"peripheral {device.Name}: {e.Message}"); }
+        return waiting.Length > 0;
+    }
+
+    string _interfaces = "";
+
     void Loop()
     {
         double lastPoll = -1e9;
@@ -294,7 +323,9 @@ public sealed class PeripheralHub : IDisposable
                     Thread.Sleep(500); // let a newly plugged device settle
                     Discover();
                 }
-                bool poll = _clock.Elapsed.TotalSeconds - lastPoll > (Volatile.Read(ref _watchers) > 0 ? 1 : 30);
+                bool sent = SendOnce();
+                lock (_once) if (_once.Count > 0) continue; // still being dragged: reading now would show an older value
+                bool poll = sent || _clock.Elapsed.TotalSeconds - lastPoll > (Volatile.Read(ref _watchers) > 0 ? 1 : 30);
                 if (_reapply || poll)
                 {
                     bool apply = _reapply;
@@ -317,6 +348,11 @@ public sealed class PeripheralHub : IDisposable
         found.AddRange(RazerLaptop.FindAll());
         found.AddRange(RazerHeadset.FindAll());
         found.AddRange(RazerMicrophone.FindAll());
+        found.AddRange(RazerGamepad.FindAll());
+        found.AddRange(RazerGear.FindAll());
+        found.AddRange(RazerSerial.FindAll());
+        found.AddRange(Webcam.FindAll());
+        found.AddRange(DesktopMonitor.FindAll());
         found.AddRange(HeadsetControlDevice.FindAll());
         found.AddRange(LogitechDevice.FindAll());
         found.AddRange(SteelSeriesKeyboard.FindAll());
@@ -351,6 +387,12 @@ public sealed class PeripheralHub : IDisposable
 
     void Refresh(bool apply)
     {
+        // Cameras, monitors and serial ports come and go without HidSharp noticing.
+        if (!Demo.On && DeviceInterfaces.Snapshot() is var now && now != _interfaces)
+        {
+            if (_interfaces != "") _rescan = true;
+            _interfaces = now;
+        }
         var saved = _settings();
         var states = new Dictionary<string, PeripheralState>();
         foreach (var d in Devices)

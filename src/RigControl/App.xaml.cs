@@ -264,12 +264,14 @@ public partial class App : Application
         await StartRgbAsync();
     }
 
+    public static string OpenRgbFolder => Path.Combine(AppConfig.Folder, "openrgb");
+
     async Task StartRgbAsync()
     {
         try
         {
             _seiren ??= SeirenV3.Open();
-            var rgb = new RgbEngine(Path.Combine(AppConfig.Folder, "openrgb")) { WantedZoneSize = ZoneSize };
+            var rgb = new RgbEngine(OpenRgbFolder) { WantedZoneSize = ZoneSize };
             Rgb = rgb;
             rgb.DevicesChanged += RebuildTargets;
             rgb.ConnectionLost += () => Ui.TryEnqueue(() => _ = LightingLostAsync(rgb));
@@ -287,16 +289,19 @@ public partial class App : Application
 
     /// <summary>
     /// Looks for lighting devices again by starting the lighting engine afresh: the detection that runs at start.
+    /// <paramref name="whileStopped"/> can change the engine's settings in between.
     /// (OpenRGB 1.1's own rescan request leaves it unable to send device details, so it isn't used.)
     /// </summary>
-    public async Task RescanLightingAsync()
+    public async Task RescanLightingAsync(Action? whileStopped = null)
     {
         Log("rgb: rescan");
         if (Demo.On) { Lighting.SetTargets(Demo.RgbDevices(ZoneSize)); Ui.TryEnqueue(() => LightingStateChanged?.Invoke()); return; }
-        if (Rgb is not { } old) return; // not running (another OpenRGB, or the UI-test build): nothing to rescan
+        if (Rgb is not { } old) { whileStopped?.Invoke(); return; } // not running (another OpenRGB, or the UI-test build): nothing to rescan
         Rgb = null;
         Lighting.SetTargets([]);
         await Task.Run(old.Dispose); // ends our OpenRGB; the devices keep their last colours meanwhile
+        try { whileStopped?.Invoke(); }
+        catch (Exception e) { Log($"rgb: settings not saved: {e.Message}"); }
         await StartRgbAsync();
         if (Rgb is { } rgb) await rgb.SettledAsync(TimeSpan.FromSeconds(20)); // so the button stays busy until devices are back
         Log($"rgb: rescan done, {Rgb?.Devices.Count ?? 0} device(s)");

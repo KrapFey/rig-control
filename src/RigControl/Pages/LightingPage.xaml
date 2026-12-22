@@ -39,6 +39,7 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
+                <Button Click="Hue_Click" Content="Philips Hue…" ToolTipService.ToolTip="Pair a Philips Hue bridge, so its colour lamps show here too" />
                 <Button x:Name="RescanButton" Click="Rescan_Click" ToolTipService.ToolTip="Look for devices again (one plugged in or woken up since RigControl started)" AutomationProperties.Name="Rescan">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE72C;" FontSize="14" />

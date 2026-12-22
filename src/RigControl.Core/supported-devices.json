@@ -2,6 +2,60 @@
 "generated_by": "tools/gen-supported-devices.py",
 "devices": [
 {
+"name": "Razer Freyja",
+"kind": "Chair",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Soma Chroma",
+"kind": "Chair",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Soma Pro",
+"kind": "Chair",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Soma Sensa HD Haptics",
+"kind": "Chair",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Hammerhead V3 HyperSpeed",
+"kind": "Earbuds",
+"features": "gestures, auto-pause, prompts, sleep",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Hammerhead V3 X HyperSpeed",
+"kind": "Earbuds",
+"features": "gestures, auto-pause, prompts, sleep",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Hammerhead V3 X HyperSpeed (Kuromi)",
+"kind": "Earbuds",
+"features": "gestures, auto-pause, prompts, sleep",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Hammerhead V3 X HyperSpeed for PlayStation",
+"kind": "Earbuds",
+"features": "gestures, auto-pause, prompts, sleep",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Hammerhead V3 X HyperSpeed for Xbox",
+"kind": "Earbuds",
+"features": "gestures, auto-pause, prompts, sleep",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
 "name": "Aquacomputer D5 Next",
 "kind": "Fans & cooling",
 "features": "fan and pump speed",
@@ -494,6 +548,60 @@
 "source": "liquidctl · RigControl · OpenRGB 1.1"
 },
 {
+"name": "Razer Kitsune",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Raiju V3 Pro",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Raiju V3 Pro Signature Edition",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Wolverine V3 Pro",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Wolverine V3 Pro 8K PC",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Wolverine V3 Tournament Edition",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Wolverine V3 Tournament Edition 8K PC",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Wolverine V4 Pro",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Wolverine V4 Tournament Edition",
+"kind": "Gamepad",
+"features": "sticks, triggers, vibration, polling rate and more (per gamepad)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
 "name": "Audeze Maxwell",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
@@ -728,6 +836,12 @@
 "source": "Razer protocol (UnSynapsed data)"
 },
 {
+"name": "Razer BlackShark V2 Pro (2020)",
+"kind": "Headset",
+"features": "auto-off, lights or haptics (per headset)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
 "name": "Razer BlackShark V3",
 "kind": "Headset",
 "features": "battery, sidetone, auto-off",
@@ -848,6 +962,12 @@
 "source": "Razer protocol (UnSynapsed data)"
 },
 {
+"name": "Razer Kraken V3 Pro",
+"kind": "Headset",
+"features": "sidetone, haptics, light, auto-off, battery",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
 "name": "Razer Kraken V4",
 "kind": "Headset",
 "features": "battery, sidetone, auto-off",
@@ -869,6 +989,36 @@
 "name": "Razer Kraken V4 Pro (Receiver)",
 "kind": "Headset",
 "features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken V4 X",
+"kind": "Headset",
+"features": "light brightness, haptics (per headset)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken X USB",
+"kind": "Headset",
+"features": "light brightness, haptics (per headset)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Nari",
+"kind": "Headset",
+"features": "auto-off, lights or haptics (per headset)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Nari Essential",
+"kind": "Headset",
+"features": "auto-off, lights or haptics (per headset)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Nari Ultimate",
+"kind": "Headset",
+"features": "auto-off, lights or haptics (per headset)",
 "source": "Razer protocol (UnSynapsed data)"
 },
 {
@@ -966,6 +1116,36 @@
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
 "source": "HeadsetControl 4.2.0"
+},
+{
+"name": "Razer Kraken Kitty Edition",
+"kind": "Headset · Lighting",
+"features": "light brightness, haptics (per headset), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Kraken Kitty V2 Pro",
+"kind": "Headset · Lighting",
+"features": "light brightness, haptics (per headset), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Kraken V3",
+"kind": "Headset · Lighting",
+"features": "light brightness, haptics (per headset), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Kraken V3 HyperSense",
+"kind": "Headset · Lighting",
+"features": "light brightness, haptics (per headset), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Kraken V3 X",
+"kind": "Headset · Lighting",
+"features": "light brightness, haptics (per headset), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Arctis Nova 3",
@@ -10280,6 +10460,12 @@
 "source": "OpenRGB 1.1"
 },
 {
+"name": "Philips Hue colour lamps (with a bridge)",
+"kind": "Lighting",
+"features": "RGB lighting",
+"source": "OpenRGB 1.1"
+},
+{
 "name": "Philips Wiz",
 "kind": "Lighting",
 "features": "RGB lighting",
@@ -11054,18 +11240,6 @@
 "source": "OpenRGB 1.1"
 },
 {
-"name": "Razer Kraken Kitty Edition",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Kraken Kitty V2 Pro",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
 "name": "Razer Kraken Kitty V3 Pro (Wired)",
 "kind": "Lighting",
 "features": "RGB lighting",
@@ -11079,24 +11253,6 @@
 },
 {
 "name": "Razer Kraken Ultimate",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Kraken V3",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Kraken V3 HyperSense",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Kraken V3 X",
 "kind": "Lighting",
 "features": "RGB lighting",
 "source": "OpenRGB 1.1"
@@ -11145,18 +11301,6 @@
 },
 {
 "name": "Razer Laptop Stand Chroma V2",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Leviathan V2",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Leviathan V2 X",
 "kind": "Lighting",
 "features": "RGB lighting",
 "source": "OpenRGB 1.1"
@@ -11253,12 +11397,6 @@
 },
 {
 "name": "Razer Nommo Chroma",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
-"name": "Razer Nommo Pro",
 "kind": "Lighting",
 "features": "RGB lighting",
 "source": "OpenRGB 1.1"
@@ -12856,14 +12994,26 @@
 {
 "name": "Razer Seiren V3 Mini",
 "kind": "Microphone",
-"features": "mute",
+"features": "mute, levels, sample rate, live meter",
 "source": "Razer protocol (UnSynapsed data)"
 },
 {
 "name": "Razer Seiren V3 Chroma",
 "kind": "Microphone · Lighting",
-"features": "gain control, front dial, indicator lights, RGB lighting (built-in driver)",
+"features": "levels, monitoring, sample rate, live meter, gain control, front dial, indicator lights, RGB lighting (built-in driver)",
 "source": "Razer protocol (UnSynapsed data) · RigControl"
+},
+{
+"name": "Monitors with DDC/CI",
+"kind": "Monitor",
+"features": "brightness, contrast",
+"source": "DDC/CI"
+},
+{
+"name": "Razer Raptor 27",
+"kind": "Monitor",
+"features": "brightness, contrast, game mode, overdrive, gamma, colour",
+"source": "DDC/CI (UnSynapsed data)"
 },
 {
 "name": "ASUS ROG Chakram",
@@ -14292,6 +14442,108 @@
 "kind": "Mouse · Lighting",
 "features": "DPI presets, polling rate, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
+},
+{
+"name": "Razer Clio",
+"kind": "Speakers",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Clio X",
+"kind": "Speakers",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Leviathan V2 Pro",
+"kind": "Speakers",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Nommo V2",
+"kind": "Speakers",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Nommo V2 Pro",
+"kind": "Speakers",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Nommo V2 X",
+"kind": "Speakers",
+"features": "sound, haptics and sleep (per device)",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Leviathan V2",
+"kind": "Speakers · Lighting",
+"features": "sound, haptics and sleep (per device), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Leviathan V2 X",
+"kind": "Speakers · Lighting",
+"features": "sound, haptics and sleep (per device), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Nommo Pro",
+"kind": "Speakers · Lighting",
+"features": "sound, haptics and sleep (per device), RGB lighting",
+"source": "Razer protocol (UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Stream Controller",
+"kind": "Stream controller",
+"features": "screen brightness",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Stream Controller X",
+"kind": "Stream controller",
+"features": "screen brightness",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kiyo Pro",
+"kind": "Webcam",
+"features": "picture, exposure, focus, HDR and noise reduction (per camera)",
+"source": "Windows camera controls, Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kiyo Pro Ultra",
+"kind": "Webcam",
+"features": "picture, exposure, focus, HDR and noise reduction (per camera)",
+"source": "Windows camera controls, Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kiyo V2",
+"kind": "Webcam",
+"features": "picture, exposure, focus, HDR and noise reduction (per camera)",
+"source": "Windows camera controls, Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kiyo V2 Pro",
+"kind": "Webcam",
+"features": "picture, exposure, focus, HDR and noise reduction (per camera)",
+"source": "Windows camera controls, Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kiyo V2 X",
+"kind": "Webcam",
+"features": "picture, exposure, focus, HDR and noise reduction (per camera)",
+"source": "Windows camera controls, Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Webcams (any with Windows' standard camera controls)",
+"kind": "Webcam",
+"features": "picture, exposure, white balance, focus, zoom (what the camera has)",
+"source": "Windows camera controls"
 }
 ]
 }

@@ -37,7 +37,7 @@ if (args.Contains("--razer-try"))
             Try($"polling: {hz} -> {rate} Hz", new() { PollRate = rate }, new() { PollRate = hz }, s => s.PollRate == rate);
         foreach (var x in p.Caps.Extras)
         {
-            if (before.Extras?.TryGetValue(x.Id, out var was) != true || was < 0) continue;
+            if (x.Live || before.Extras?.TryGetValue(x.Id, out var was) != true || was < 0) continue; // live ones (mute, sample rate) would disturb a call
             bool button = x.Id.StartsWith("button");
             if (button && (was == 0 || x.Id is not ("button4" or "button5" or "button4shift" or "button5shift"))) continue;
             int to = button ? Array.IndexOf(x.Choices, "Key: F24") : x.Choices.Length > 0 ? (was + 1) % x.Choices.Length : x.Max > x.Min ? (was < x.Max ? was + 1 : was - 1) : 1 - was;
@@ -52,7 +52,7 @@ if (args.Contains("--razer-try"))
 if (args.Contains("--razer"))
 {
     // Read-only: what each Razer device reports. Never writes a setting.
-    foreach (var p in (IPeripheral[])[.. RazerMouse.FindAll(), .. RazerKeyboard.FindAll(), .. RazerLaptop.FindAll(), .. RazerHeadset.FindAll(), .. RazerMicrophone.FindAll()])
+    foreach (var p in (IPeripheral[])[.. RazerMouse.FindAll(), .. RazerKeyboard.FindAll(), .. RazerLaptop.FindAll(), .. RazerHeadset.FindAll(), .. RazerMicrophone.FindAll(), .. RazerGamepad.FindAll(), .. RazerGear.FindAll(), .. RazerSerial.FindAll(), .. Webcam.FindAll(), .. DesktopMonitor.FindAll()])
     {
         var st = p.Read();
         if (args.Contains("--stages") && p is RazerMouse rm)
@@ -1032,7 +1032,7 @@ else Console.WriteLine("skip rivalcfg checks (liquidctl runtime not fetched)");
     Check(writes.SequenceEqual(["1f 0816 3 010100", "1f 0816 3 010001"]) && mic.Read().Extras!["gain"] == 1, "Razer Seiren: one gain processor goes off before the other comes on; what's the same, or not offered, isn't sent");
     // The shortened report: bytes and checksum as the real microphone takes them, and another program's reply passed over.
     byte[]? sent = null; int asks = 0;
-    var short64 = RazerExtra.NumberedTransport(b => sent = b, r => { asks++; r[1] = 2; r[7] = 8; r[8] = (byte)(asks == 1 ? 0x03 : 0x96); r[9] = 7; }, 0x07, 64, 1, 63, 0);
+    var short64 = RazerExtra.NumberedTransport(b => sent = b, r => { asks++; r[1] = 2; r[2] = 0x1F; r[7] = 8; r[8] = (byte)(asks == 1 ? 0x03 : 0x96); r[9] = 7; }, 0x07, 64, 1, 63, 0);
     var answer = short64(0x1F, 8, 0x96, 3, [1, 2]);
     byte sum = 0; foreach (var b in sent![1..]) sum ^= b;
     Check(answer?[0] == 7 && asks == 2 && sent is { Length: 64 } && Convert.ToHexString(sent, 0, 11) == "07001F0000000308960102" && sum == 0, "Razer Seiren: the 64-byte report and its checksum; a lighting reply in between is passed over");
@@ -1126,6 +1126,260 @@ else Console.WriteLine("skip rivalcfg checks (liquidctl runtime not fetched)");
     var t = t3.Read();
     t3.Apply(new PeripheralSettings { Sidetone = 128, InactiveMinutes = 60, EqPreset = 2 }, t);
     Check(t is { BatteryPercent: 64, Charging: true, Sidetone: 0, InactiveMinutes: 15, EqPreset: 0 } && level == 15 && idle == 3600 && eq == 2 && t3.Caps.EqPresets[2] == "music", "Razer headset: BlackShark V3 X HyperSpeed: battery, sidetone, auto-off and the music preset");
+}
+
+// --- Devices that are only a list of settings: every value of each is set on a simulated device and read back
+{
+    // Remembers what's written by class, command and the bytes given; a read finds the latest that starts with what it asks for.
+    List<(byte cls, byte cmd, byte[] args)> Memory(params string[] start) => [.. start.Select(st => Convert.FromHexString(st.Replace(" ", ""))).Select(b => (b[0], b[1], b[2..]))];
+    byte[]? Recall(List<(byte cls, byte cmd, byte[] args)> m, List<string> log, byte cls, byte id, byte size, byte[] a)
+    {
+        var r = new byte[80];
+        if (id < 0x80)
+        {
+            log.Add($"{cls:x2}{id:x2} {Convert.ToHexString(a).ToLowerInvariant()}");
+            if (a.Length != size) return null;
+            m.Add((cls, id, a));
+            return r;
+        }
+        if (m.FindLastIndex(x => x.cls == cls && x.cmd == (id & 0x7F) && x.args.AsSpan().StartsWith(a)) is >= 0 and var i) { m[i].args.CopyTo(r, 0); return r; }
+        return null;
+    }
+    // What came back different, or nothing
+    string RoundTrip(IPeripheral p, int step = 1, params string[] skip)
+    {
+        var wrong = new List<string>();
+        foreach (var x in p.Caps.Extras.Where(x => !skip.Contains(x.Id)))
+        {
+            int last = x.Choices.Length > 0 ? x.Choices.Length - 1 : x.Max > x.Min ? x.Max : 1;
+            for (int v = x.Min; v <= last; v += last > 20 ? 7 * step : 1)
+            {
+                var st = p.Read();
+                if (st.Extras?.ContainsKey(x.Id) != true) break; // not in this mode
+                p.Apply(new() { Extras = new() { [x.Id] = v } }, st);
+                if (p.Read().Extras?.GetValueOrDefault(x.Id, -9) != v) wrong.Add($"{x.Id}={v}");
+            }
+        }
+        if (wrong.Count > 0) Console.WriteLine($"     {p.Name}: {string.Join(" ", wrong.Take(12))}");
+        return string.Join(" ", wrong);
+    }
+
+    // Gamepads: profile 2 is the active one
+    var log = new List<string>();
+    foreach (int pid in RazerGamepad.Models.Keys)
+    {
+        var m = Memory("05 04 02", "07 00 00 c8", "07 04 00 05", "00 40 02 08", "00 0e 02 01", "00 40 01 08", "0c 1b 02 00", "0c 1b 01 00", "0c 1c 01 00", "0c 17 02 00", "0c 05 02 01 00 05 64 11 22 33 01", "0c 05 02 02 00 00 64 11 22 33 00",
+            "0c 02 02 01 1e", "0c 02 02 02 00", "0c 12 02 01 00", "0c 12 02 02 01", "0c 15 02 01 00", "0c 15 02 02 01", "0c 13 02 01 05 50", "0c 13 02 02 05 50", "0c 16 02 01 1e 00", "0c 16 02 02 1e 01",
+            "0c 06 02 05 64", "0c 06 02 06 64", "0c 06 02 07 32", "0c 06 02 08 00", "07 03 03 84");
+        var seen = new List<byte>();
+        var pad = RazerGamepad.Create(pid, (tid, cls, id, size, a) => { seen.Add(tid); return Recall(m, log, cls, id, size, a); });
+        var st = pad.Read();
+        bool kitsune = pid == 0x1013;
+        Check(st.Extras!.Count >= (kitsune ? 2 : 5) && st.PollRate == (pid is 0x0A45 or 0x0A4C ? 1000 : kitsune ? 1000 : pid is 0x1027 or 0x1032 ? null : 1000) && (pad.Caps.Battery ? st is { BatteryPercent: 78, Charging: true } : st.BatteryPercent is null) && RoundTrip(pad) == "" && seen.All(t => t <= 30),
+            $"Gamepad: {pad.Name} ({pid:X4}): {st.Extras.Count} settings, each value kept");
+        if (pid != 0x0A74) continue;
+        m.AddRange(Memory("0c 05 02 01 00 05 64 11 22 33 01", "0c 13 02 01 05 50", "0c 15 02 01 00"));
+        log.Clear();
+        pad.Apply(new() { PollRate = 4000, Extras = new() { ["deadzone1"] = 4, ["triggerStart1"] = 90 } }, pad.Read());
+        Check(log.SequenceEqual(["0040 0202", "0c05 02010009641122330" + "1", "0c13 02015a5b"]), "Gamepad: 4000 Hz is code 2; a deadzone leaves the settings beside it alone; a trigger's end moves out of its start's way");
+    }
+
+    // Speakers and chairs
+    foreach (int pid in RazerGear.Numbered.Keys)
+    {
+        var m = Memory("08 07 00 03", "08 07 01 03", "08 02 00 03", "08 11 01 00", "08 10 00 02", "08 12 00 01", "08 0a 00 04", "16 25 01 03", "16 08 00 00 00 00 32", "16 09 00 01 54 00 64", "16 09 00 01 45 00 64", "16 09 00 00 e2 00 64", "16 09 00 00 7e 00 64",
+            "07 08 00 01", "07 03 07 08", "00 3f 01 01", "07 00 00 80", "07 04 00 01");
+        if (pid == 0x0F66 || pid is 0x0570 or 0x05A2) m.AddRange(Memory("07 08 00 01 00"));
+        var d = RazerGear.Create(pid, (tid, cls, id, size, a) => tid != RazerGear.Numbered[pid].Tid ? null : Recall(m, [], cls, id, size, a));
+        // (These write [0, on] with the size of three their firmware expects.)
+        Check(d.Read().Extras!.Count == d.Caps.Extras.Length && RoundTrip(d, 1, pid is 0x0570 or 0x05A2 or 0x0F66 ? ["autoSleep"] : []) == "", $"{d.Kind}: {d.Name} ({pid:X4}): {d.Caps.Extras.Length} settings, each value kept");
+    }
+    var numbered = new byte[91];
+    byte[]? wire = null;
+    RazerExtra.NumberedTransport(b => wire = b, r => { wire!.CopyTo(r, 0); r[1] = 2; }, 10, 91, 3, 89, 0)(5, 0x0C, 0x97, 2, [1]);
+    Check(Convert.ToHexString(wire!, 0, 10) == "0A000500000002" + "0C9701" && wire![89] == (2 ^ 0x0C ^ 0x97 ^ 1), "Gamepad: the report's number and transaction stay out of its checksum");
+
+    // Earbuds
+    {
+        var m = Memory("18 1a 01 01", "18 05 01 00", "18 1e 01 01", "18 22 01 00", "18 10 01 ff 01", "18 06 01 50 07", "07 08 01 01", "07 03 07 08");
+        byte[] sent = [], first = [];
+        var buds = RazerGear.CreateEarbuds(0x0A61, b => { sent = b; if (first.Length == 0) first = b; }, r =>
+        {
+            byte x = 0; foreach (var b in sent[3..62]) x ^= b;
+            if (x != sent[62]) return;
+            sent.CopyTo(r, 0);
+            var got = Recall(m, [], sent[7], sent[8], sent[8] < 0x80 ? sent[6] : (byte)0, sent[8] < 0x80 ? sent[9..(9 + sent[6])] : sent[7] == 7 && sent[8] == 0x83 ? [] : sent[8] == 0x90 ? sent[9..11] : sent[9..10]);
+            r[1] = (byte)(got is null ? 3 : 2);
+            got?[..53].CopyTo(r, 9);
+            r[62] = 0; x = 0; foreach (var b in r[3..62]) x ^= b; r[62] = x;
+        });
+        var st = buds.Read();
+        buds.Apply(new() { Extras = new() { ["anc"] = 1, ["gestures"] = 1, ["prompts"] = 0, ["sleep"] = 4 } }, st);
+        Check(first[0] == 2 && first[2] == 1 && st is { Connected: true } && st.Extras!["anc"] == 2 && st.Extras["sleep"] == 2 && buds.Read().Extras is { } after && after["anc"] == 1 && after["gestures"] == 1 && after["prompts"] == 0 && after["sleep"] == 4
+            && m.Last(x => x.cmd == 6).args is [1, 1, 7], "Earbuds: Hammerhead V3 HyperSpeed: settings kept, and the noise-cancelling strength with them");
+    }
+
+    // Nari and the first BlackShark V2 Pro
+    {
+        byte[] haptic = [1, 40, 0], power = [0, 0x84, 3], light = [128], sent = [];
+        bool on = true;
+        var nari = RazerGear.CreateAvnera(0x051A, b => { sent = b; if (b[3] != 0xFF) return; if (b[8] == 0x20) haptic = b[9..12]; if (b[8] == 0x71) light = [b[9]]; if (b[8] == 0x41) power = b[9..12]; }, r =>
+        {
+            byte[] a = Convert.ToHexString(sent, 3, 6) switch
+            {
+                "FD0400000581" => [0xFE, 0, 4, 0x0F, 5, 0x81, 0xAA, 0xC6, (byte)(on ? 1 : 0)], "FD0402F10320" => [0xFE, 2, 4, 0x1F, 6, 0x20, .. haptic],
+                "FD0412F10271" => [0xFE, 0x12, 4, 0x1F, 3, 0x71, .. light], "FD0412F10241" => [0xFE, 0x12, 4, 0x1F, 5, 0x41, .. power], _ => [],
+            };
+            a.CopyTo(r, 3);
+        });
+        var st = nari.Read();
+        nari.Apply(new() { Extras = new() { ["hapticLevel"] = 8, ["autoSleep"] = 1, ["sleep"] = 3, ["brightness"] = 100 } }, st);
+        Check(st.Extras!["haptics"] == 1 && st.Extras["hapticLevel"] == 2 && st.Extras["sleep"] == 0 && st.Extras["brightness"] == 50 && haptic is [1, 100, 0] && power is [1, 0x10, 0x0E] && light[0] == 255, "Older headsets: Nari Ultimate: haptics, light and switching off, each beside what it's stored with");
+        on = false;
+        Check(nari.Read() is { Connected: false }, "Older headsets: a Nari that's off says so");
+    }
+    // Wired Krakens
+    foreach (int pid in RazerGear.Kraken.Keys)
+    {
+        byte zone = RazerGear.Kraken[pid].Zone, light = 128, on = 1, level = 2;
+        bool sums = true;
+        var kraken = RazerGear.CreateKraken(pid, new FakeReports(b =>
+        {
+            var r = new byte[64];
+            if (b[0] == 96) { byte sum = 0; foreach (var x in b[1..]) sum += x; sums &= sum == 0; }
+            switch (b[0], b[1])
+            {
+                case (64, 2): light = zone == 0 ? b[3] : b[3] == zone ? b[4] : light; return null;
+                case (64, 130): (r[0], r[1], r[3], r[4]) = (65, 130, zone == 0 ? light : zone, light); return r;
+                case (96, 138): (on, level) = (b[3], b[4]); return null;
+                case (96, 139): (r[0], r[1], r[4], r[5]) = (97, 139, on, level); return r;
+            }
+            return null;
+        }));
+        Check(kraken.Read().Extras!.Count == (pid == 0x0533 ? 3 : 1) && RoundTrip(kraken) == "" && sums, $"Older headsets: {kraken.Name}: every value kept");
+    }
+
+    // Serial: Kraken V3 Pro, with another event before each answer
+    {
+        var values = new Dictionary<(byte, byte), byte[]> { [(36, 0)] = [5, 0, 0, 71], [(37, 0)] = [1, 2], [(38, 0)] = [1, 0x84, 3], [(64, 139)] = [1, 3], [(64, 143)] = [51] };
+        var link = new FakePort(b =>
+        {
+            byte[] noise = [4, 9, 2, 0, 0];
+            if (b.Length == 4) return [.. noise, 4, 14, 5, 1, 0x9A, 0xFC, 0, 1];
+            byte sum = 0; foreach (var x in b[7..]) sum += x;
+            if (sum != 0 || b.Length != 28 || b[3] != 24) return noise;
+            byte ext = b[6] == 64 ? b[7] : (byte)0;
+            var key = (b[6], b[5] == 0x21 && ext != 0 ? (byte)(ext + 1) : ext);
+            byte[] body = b[5] == 0x21 ? [] : values[key];
+            if (b[5] == 0x21) values[key] = b[(ext == 142 ? 10 : ext != 0 ? 9 : 7)..][..values[key].Length];
+            byte[] ack = ext == 0 ? [] : ext is 142 or 143 ? [ext, 1, 0, 0] : [ext, 1, 0];
+            return [.. noise, 4, 14, (byte)(7 + ack.Length + body.Length), 1, 0xF3, 0xFF, 0, 2, b[5], b[6], .. ack, .. body];
+        });
+        var pro = RazerSerial.CreateHeadset(0x052C, () => link);
+        var st = pro.Read();
+        Check(st is { Connected: true, BatteryPercent: 71, Charging: true } && st.Extras!["sidetoneLevel"] == 2 && st.Extras["hapticLevel"] == 2 && st.Extras["sleep"] == 0 && st.Extras["brightness"] == 20 && RoundTrip(pro) == "", "Serial: Kraken V3 Pro: battery, and every value kept");
+        Check(RazerSerial.CreateHeadset(0x052C, () => null).Read() is { Connected: false }, "Serial: a port in use elsewhere is a headset that's away, not an error");
+
+        byte[] shown = [];
+        var deck = RazerSerial.CreateController(0x0D06, () => new FakePort(b =>
+        {
+            if (b[0] == 'G') return [.. "HTTP/1.1 101 Switching Protocols\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n"u8];
+            if (b[0] != 0x82) return [];
+            shown = b;
+            return [0x82, 3, 3, 0, 0, 0x82, 3, 3, 9, 1];
+        }));
+        var before = deck.Read();
+        deck.Apply(new() { Extras = new() { ["brightness"] = 6 } }, before);
+        Check(before.Extras!["brightness"] == -1 && deck.Read().Extras!["brightness"] == 6 && Convert.ToHexString(shown) == "82840000000004090107", "Serial: Stream Controller: 70 % is step 7 in one masked frame");
+    }
+
+    // Webcams: a driver with brightness 0-255 in steps of 5, automatic focus and Razer's own unit
+    {
+        var p = new Dictionary<(byte set, int id), (int value, int flags, int can, int step, int min, int max)> { [(0x60, 0)] = (100, 2, 2, 5, 0, 255), [(0x70, 6)] = (30, 1, 3, 1, 0, 100), [(0x70, 19)] = (1, 2, 2, 0, 0, 0), [(0x60, 13)] = (1, 2, 2, 0, 0, 0) };
+        byte[] unit = new Guid("23E49ED0-1178-4F31-AE52-D2FB8A8D3B48").ToByteArray(), special = new Guid("941C7AC0-C559-11D0-8A2B-00A0C9255AC1").ToByteArray(), command = [];
+        byte[] noise = [1, 0];
+        int Driver(byte[] ask, byte[] data)
+        {
+            int id = BitConverter.ToInt32(ask, 16), flags = BitConverter.ToInt32(ask, 20);
+            if (ask[0] == 0xC0) { BitConverter.GetBytes(2).CopyTo(data, 4); special.CopyTo(data, 24); return 40; }
+            if (ask[0] == 0xD0)
+            {
+                if (ask.Length != 32 || BitConverter.ToInt32(ask, 24) != 1 || (flags & 0x10000000) == 0) return -1;
+                if (id == 0) { unit.CopyTo(data, 0); data[16] = 2; return 18; }
+                if (id == 1) { command = [.. data]; if (data[0] == 0x28) noise = data[2..4]; return 8; }
+                if (command[0] == 8) noise.CopyTo(data, 2);
+                return 8;
+            }
+            if (!p.TryGetValue((ask[0], id), out var v) || ask.Length != 36) return -1;
+            if ((flags & 0x200) != 0) { if (v.max == 0) return 40; foreach (var (at, n) in new[] { (40, 2), (44, 16), (48, 1), (56, v.step), (64, v.min), (68, v.max) }) BitConverter.GetBytes(n).CopyTo(data, at); return 72; }
+            if (flags == 2) { p[(ask[0], id)] = v with { value = BitConverter.ToInt32(data, 24), flags = BitConverter.ToInt32(data, 28) }; return 36; }
+            foreach (var (at, n) in new[] { (24, v.value), (28, v.flags), (32, v.can) }) BitConverter.GetBytes(n).CopyTo(data, at);
+            return 36;
+        }
+        var cam = Webcam.Create("camera/x", "Razer Kiyo V2 X", 0x0E0C, Driver, () => new MemoryStream())!;
+        var st = cam.Read();
+        cam.Apply(new() { Extras = new() { ["picture0"] = 203, ["lens6"] = 55, ["lens6auto"] = 0, ["flicker"] = 2, ["kiyoNoise3"] = 1 } }, st);
+        Check(st.Extras!["picture0"] == 100 && st.Extras["lens6auto"] == 1 && !st.Extras.ContainsKey("lens6") && st.Extras["lowLight"] == 1 && st.Extras["kiyoNoise2"] == 1, "Webcam: reads the picture, and hides the focus while it's automatic");
+        Check(p[(0x60, 0)].value == 205 && p[(0x70, 6)] is { value: 55, flags: 2 } && p[(0x60, 13)].value == 2 && noise is [1, 1], "Webcam: values land on the camera's steps; focus is set in the same go as switching automatic off; one noise filter leaves the other");
+        Check(Webcam.Create("camera/y", "Virtual", 0, (_, _) => -1, () => new MemoryStream()) is null, "Webcam: one with nothing to set isn't listed");
+        foreach (int pid in new[] { 0x0E05, 0x0E08, 0x0E0A, 0x0E0B, 0x0E0C })
+        {
+            var packets = new List<string>();
+            var list = Webcam.KiyoExtras(pid, q => { packets.Add(Convert.ToHexString(q)); return new byte[8]; });
+            foreach (var x in list) { x.Read(); x.Write(1); }
+            Check(list.Count == pid switch { 0x0E05 => 2, 0x0E08 => 11, 0x0E0A => 7, 0x0E0B => 10, _ => 5 } && packets.All(q => q.Length <= 16) && list.Select(x => x.Setting.Id).Distinct().Count() == list.Count, $"Webcam: Kiyo {pid:X4} has its {list.Count} own settings");
+        }
+    }
+
+    // Monitors
+    {
+        var v = new Dictionary<byte, (int now, int max)> { [0x10] = (40, 80), [0x12] = (50, 100), [0xDC] = (11, 16), [0xEC] = (0, 1), [0xEB] = (1, 2), [0x72] = (4, 8), [0x14] = (5, 12), [0xEE] = (0, 4) };
+        var raptor = DesktopMonitor.Create("monitor/x", "Razer Raptor", "RZR1401", () => new FakeVcp(v))!;
+        var st = raptor.Read();
+        Check(st.Extras!["brightness"] == 50 && !st.Extras.ContainsKey("gamma") && RoundTrip(raptor, 1, "brightness") == "" && raptor.Read().Extras!.ContainsKey("gamma"), "Monitor: brightness on the monitor's own scale; gamma and overdrive only in the custom mode");
+        raptor.Apply(new() { Extras = new() { ["brightness"] = 100 } }, raptor.Read());
+        v[0xEC] = (1, 1);
+        raptor.Apply(new() { Extras = new() { ["gameMode"] = 0 } }, st with { Extras = new(st.Extras) { ["gameMode"] = 3 } });
+        Check(v[0x10].now == 80 && v[0xDC].now == 16 && raptor.Caps.Extras.All(x => x.Live), "Monitor: nothing is sent to a picture that HDR has taken over");
+        Check(DesktopMonitor.Create("monitor/y", "Laptop screen", "BOE1234", () => new FakeVcp([])) is null, "Monitor: one that doesn't answer isn't listed");
+        var edid = new byte[128]; new byte[] { 0, 0, 0, 0xFC, 0 }.CopyTo(edid, 72); "27G2G4\n      "u8.CopyTo(edid.AsSpan(77));
+        Check(DesktopMonitor.EdidName(edid) == "27G2G4", "Monitor: its name comes from its own description");
+    }
+}
+
+// --- Philips Hue: pairing with a pretend bridge, and the lighting engine's own settings left alone
+{
+    using var web = new System.Net.HttpListener();
+    string url = $"http://127.0.0.1:{Random.Shared.Next(20000, 60000)}";
+    web.Prefixes.Add(url + "/");
+    web.Start();
+    int asked = 0;
+    _ = Task.Run(async () =>
+    {
+        while (true)
+        {
+            var c = await web.GetContextAsync();
+            string body = new StreamReader(c.Request.InputStream).ReadToEnd();
+            string reply = c.Request.Url!.AbsolutePath == "/api/0/config" ? """{"name":"Hue","mac":"00:17:88:01:02:03"}"""
+                : body.Contains("generateclientkey") && asked++ == 0 ? """[{"error":{"type":101,"description":"link button not pressed"}}]""" : """[{"success":{"username":"u-key","clientkey":"c-key"}}]""";
+            c.Response.OutputStream.Write(System.Text.Encoding.UTF8.GetBytes(reply));
+            c.Response.Close();
+        }
+    });
+    string dir = Path.Combine(Path.GetTempPath(), $"rigcontrol-hue-{Environment.ProcessId}");
+    Directory.CreateDirectory(dir);
+    File.WriteAllText(Path.Combine(dir, "OpenRGB.json"), """{"Server":{"all_controllers":false}}""");
+    var early = HueBridge.PairAsync(url, "192.168.1.20").GetAwaiter().GetResult();
+    var paired = HueBridge.PairAsync(url, "192.168.1.20").GetAwaiter().GetResult();
+    HueBridge.Save(dir, paired.bridge);
+    var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(dir, "OpenRGB.json")))!;
+    var lamp = saved["PhilipsHueDevices"]?["bridges"]?[0];
+    Check(early.bridge is null && early.problem!.Contains("button") && paired.problem is null && (string?)lamp?["username"] == "u-key" && (string?)lamp["clientkey"] == "c-key" && (string?)lamp["mac"] == "00:17:88:01:02:03"
+        && saved["Server"] is not null && HueBridge.Paired(dir) == "192.168.1.20", "Hue: pairs once the button is pressed, and keeps the engine's other settings");
+    HueBridge.Save(dir, null);
+    Check(HueBridge.Paired(dir) is null && File.ReadAllText(Path.Combine(dir, "OpenRGB.json")).Contains("all_controllers"), "Hue: a forgotten bridge is gone, the other settings aren't");
+    Check(new[] { "192.168.1.20", "10.0.0.5", "172.16.3.4" }.All(HueBridge.IsHome) && !new[] { "8.8.8.8", "172.32.0.1", "example.com", "192.168.1.20/x", "", "10.1" }.Any(HueBridge.IsHome), "Hue: only asks addresses inside a home network");
+    Directory.Delete(dir, true);
 }
 
 // --- Razer analog keyboards: actuation and rapid trigger
@@ -1415,7 +1669,26 @@ static void Probe()
 /// <summary>A headset's USB reports: the answer to one, if it's a question the headset takes.</summary>
 sealed class FakeReports(Func<byte[], byte[]?> answer) : RazerHeadset.IReportIo
 {
-    public byte[]? Exchange(byte[] report, Func<byte[], bool> accept, int ms) => answer(report) is { } r && accept(r) ? r : null;
+    public byte[]? Exchange(byte[] report, Func<byte[], bool>? accept, int ms) => answer(report) is { } r && accept?.Invoke(r) == true ? r : null;
+    public void Dispose() { }
+}
+
+/// <summary>A serial port with a device on it: what it says to each thing written.</summary>
+sealed class FakePort(Func<byte[], byte[]> answer) : MemoryStream
+{
+    readonly Queue<byte> _in = new();
+    public override void Write(ReadOnlySpan<byte> b) { foreach (var x in answer(b.ToArray())) _in.Enqueue(x); }
+    public override void Write(byte[] b, int offset, int count) => Write(b.AsSpan(offset, count));
+    public override int Read(Span<byte> b) { int n = 0; while (n < b.Length && _in.Count > 0) b[n++] = _in.Dequeue(); return n; }
+    public override int ReadByte() => _in.Count > 0 ? _in.Dequeue() : -1;
+    protected override void Dispose(bool disposing) { } // opened again for the next round
+}
+
+/// <summary>A monitor's numbered values.</summary>
+sealed class FakeVcp(Dictionary<byte, (int now, int max)> values) : DesktopMonitor.IVcp
+{
+    public (int now, int max)? Get(byte code) => values.TryGetValue(code, out var v) ? v : null;
+    public void Set(byte code, int value) => values[code] = (value, values[code].max);
     public void Dispose() { }
 }
 

@@ -118,8 +118,31 @@ for pid, d in headsets["devices"].items():
     feats += ["sidetone"] if pid != "05A4" else []
     feats += ["auto-off"] + (["EQ preset"] if d["link"] == "t3" else [])
     add(d["name"], "Headset", ", ".join(feats), "Razer protocol (UnSynapsed data)")
-add("Razer Seiren V3 Chroma", "Microphone", "gain control, front dial, indicator lights", "Razer protocol (UnSynapsed data)")
-add("Razer Seiren V3 Mini", "Microphone", "mute", "Razer protocol (UnSynapsed data)")
+add("Razer Seiren V3 Chroma", "Microphone", "levels, monitoring, sample rate, live meter, gain control, front dial, indicator lights", "Razer protocol (UnSynapsed data)")
+add("Razer Seiren V3 Mini", "Microphone", "mute, levels, sample rate, live meter", "Razer protocol (UnSynapsed data)")
+
+# --- Razer gamepads, speakers, chairs, earbuds, older headsets, serial devices: names from the C# tables
+def names(file, table):
+    text = (ROOT / "src" / "RigControl.Core" / "Razer" / file).read_text(encoding="utf-8")
+    body = text[text.index(f" {table} = new()"):]
+    return re.findall(r'\] = (?:new)?\(?((?:"[^"]*"(?:, )?)+)', body[:body.index("};")])
+UNSYNAPSED = "Razer protocol (UnSynapsed data)"
+for table, file, kind, features in (("Models", "RazerGamepad.cs", "Gamepad", "sticks, triggers, vibration, polling rate and more (per gamepad)"),
+                                    ("Numbered", "RazerGear.cs", "", "sound, haptics and sleep (per device)"), ("Earbuds", "RazerGear.cs", "Earbuds", "gestures, auto-pause, prompts, sleep"),
+                                    ("Avnera", "RazerGear.cs", "Headset", "auto-off, lights or haptics (per headset)"), ("Kraken", "RazerGear.cs", "Headset", "light brightness, haptics (per headset)"),
+                                    ("Names", "RazerSerial.cs", "", "")):
+    found = names(file, table)
+    assert found, table
+    for entry in found:
+        name, *more = re.findall(r'"([^"]*)"', entry)
+        serial = "Stream controller" if "Stream" in name else "Headset"
+        add(re.sub(r" \(Receiver\)", "", name), kind or (more[0] if more else serial), features or ("screen brightness" if serial != "Headset" else "sidetone, haptics, light, auto-off, battery"), UNSYNAPSED)
+for name in ("Kiyo Pro", "Kiyo Pro Ultra", "Kiyo V2 Pro", "Kiyo V2", "Kiyo V2 X"):
+    add(f"Razer {name}", "Webcam", "picture, exposure, focus, HDR and noise reduction (per camera)", "Windows camera controls, " + UNSYNAPSED)
+add("Webcams (any with Windows' standard camera controls)", "Webcam", "picture, exposure, white balance, focus, zoom (what the camera has)", "Windows camera controls")
+add("Monitors with DDC/CI", "Monitor", "brightness, contrast", "DDC/CI")
+add("Razer Raptor 27", "Monitor", "brightness, contrast, game mode, overdrive, gamma, colour", "DDC/CI (UnSynapsed data)")
+add("Philips Hue colour lamps (with a bridge)", "Lighting", "RGB lighting", "OpenRGB 1.1")
 
 # --- SteelSeries mice: rivalcfg profiles in the bundled runtime
 model = re.compile(r'"name":\s*"([^"]+)",\s*"vendor_id"')

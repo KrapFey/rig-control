@@ -19,12 +19,40 @@ public sealed partial class DevicePage : Page
             App.Instance!.Peripherals.Changed += OnChanged;
             App.Instance.Peripherals.Watch(true);
             Build();
+            StartMeter();
         };
         Unloaded += (_, _) =>
         {
+            _metering?.Cancel();
             App.Instance!.Peripherals.Changed -= OnChanged;
             App.Instance.Peripherals.Watch(false);
         };
+    }
+
+    CancellationTokenSource? _metering;
+    /// <summary>Shows the microphone's level while the page is open. Opening it can take a moment, so not on the UI thread.</summary>
+    async void StartMeter()
+    {
+        if (_card?.InputMeter is not { } device) return;
+        _metering = new();
+        var stop = _metering.Token;
+        InputMeter? meter = null;
+        try
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                try { meter = await Task.Run(() => InputMeter.Open(device)); } catch { } // not there yet, or in exclusive use
+                for (int i = 0; !stop.IsCancellationRequested; i++)
+                {
+                    await Task.Delay(50);
+                    if (_card is { } card) card.Level = meter?.Decibels ?? InputMeter.Floor;
+                    if ((meter is null && i > 40) || meter?.Stopped == true) break; // a replug or a new sample rate ends it: open it again
+                }
+                meter?.Dispose();
+                meter = null;
+            }
+        }
+        finally { meter?.Dispose(); }
     }
 
     protected override void OnNavigatedTo(NavigationEventArgs e) => _key = e.Parameter as string;
