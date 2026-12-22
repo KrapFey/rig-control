@@ -60,8 +60,9 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     rotation, and what each button does, kept in the mouse itself: another button, a key or shortcut, media, DPI, or a
     second layer while a HyperShift button is held. Settings go to the profile the mouse is on.
   - **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu: about 75 models, through
-    [rivalcfg](https://github.com/flozz/rivalcfg) in the bundled Python): DPI presets, polling rate, sleep timer and
-    battery. Settings are sent live, never saved to the mouse's flash, and sent again when the mouse appears.
+    [rivalcfg](https://github.com/flozz/rivalcfg) in the bundled Python): DPI presets, polling rate, sleep timer,
+    battery, and on most what each button does (the Aerox 9's twelve side keys too). Settings are sent live, never saved
+    to the mouse's flash, and sent again when the mouse appears.
   - **ASUS ROG and TUF mice** (21 models: Chakram, Gladius, Keris, Harpe, Spatha, Strix Impact, Pugio, TUF M3/M4…):
     DPI presets and polling rate, read back from the mouse; protocol and model data from libratbag.
   - **Logitech mice** (wired, Lightspeed, Unifying, Bolt) over HID++ 2.0: DPI, report rate, battery. The mouse stays
@@ -69,6 +70,10 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     G700/G700s, G9/G9x): current DPI, from libratbag's protocol; their onboard profiles are left alone.
   - **Headsets:** about 50 headsets through a bundled [HeadsetControl](https://github.com/Sapd/HeadsetControl):
     battery, sidetone, mic volume, auto-off, EQ preset, noise cancelling, lights, voice prompts, rotate to mute.
+    RigControl itself adds the SteelSeries Arctis Nova Elite, Nova 4 and 4X, newer Nova 5X and Pro Wireless X versions, the wired
+    Nova Pro and GameBuds X (so far only tried against simulated ones).
+  - **SteelSeries Alias and Alias Pro microphones:** levels, monitoring, sample rate, a live meter and the lights (so far
+    only tried against a simulated one).
   - **VIA keyboards** (QMK firmware with VIA, protocol 12+: Keychron and many others): lighting brightness,
     effect, speed and colour, asked from the keyboard itself, set live.
   - **Logitech keyboards** (HID++ 2.0): F-key/media-key swap, Windows-key lock, backlight brightness, report rate
@@ -91,9 +96,12 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     starting it; on Razer's Kiyos also HDR, field of view and noise reduction.
   - **Monitors** of any brand that take commands over their video cable (DDC/CI): brightness and contrast; the picture
     modes of Razer's Raptor 27.
-  - **Keyboards with adjustable switches:** actuation depth for every analog key on the SteelSeries Apex Pro
-    TKL (2023, wired) and Apex Pro Gen 3 (firmware 4.16.8), plus rapid trigger on the TKL (2023). Only live settings
-    are written, never the keyboard's saved profiles.
+  - **Keyboards with adjustable switches:** actuation depth for every analog key and rapid trigger on the wired SteelSeries
+    Apex Pro keyboards: the original, TKL (2019), Gen 3 (all firmware 4.16.8), TKL (2023), TKL Gen 3 and Mini (both 1.19.7).
+    The first three also get rapid tap, key remapping, a second action when W is pressed deep, and switching between the
+    five configs kept in the keyboard. The screen, on those that have one, can show temperatures or the time. Settings are
+    live; a config in the keyboard is only overwritten when you pick "Save the settings in use to" and confirm. Tried on an
+    original Apex Pro.
 - **Razer Blade laptops** (48 models, 2016–2026): performance mode (Balanced, Custom with CPU and GPU boost, and Silent,
   Gaming, Performance and others where the model has them), a fixed fan speed in Balanced, and battery care (stop
   charging at 80%) where it's known. A fixed fan speed goes back to the laptop's control when RigControl stops. Quit
@@ -187,8 +195,13 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
   [libratbag](https://github.com/libratbag/libratbag) (MIT).
 - SteelSeries Apex Pro keyboard protocols: TKL (2023) frames as documented by
   [OpenMouse keyboard-protocol](https://github.com/OpenMouse-Project/keyboard-protocol) (reimplemented, no code
-  copied) and confirmed by [steelseriesgg-rs](https://github.com/Ven0m0/steelseriesgg-rs); Gen 3 commands and
-  actuation tables from [apex-analog](https://github.com/milescoviello/apex-analog) (MIT).
+  copied) and confirmed by [steelseriesgg-rs](https://github.com/Ven0m0/steelseriesgg-rs), which also has the screens'
+  layout; original, TKL (2019) and Gen 3 commands and actuation tables from
+  [steelmc](https://github.com/milescoviello/steelmc) (MIT), as are the Alias Pro microphone's; TKL Gen 3 from [omni](https://github.com/FujiwaraChoki/omni) (MIT) and Mini
+  from [websteel](https://github.com/riotw/websteel-pages) (0BSD).
+- SteelSeries headsets HeadsetControl doesn't have: commands from [Arctis Sound Manager](https://github.com/loteran/Arctis-Sound-Manager) (GPL-3.0), partly derived from
+  [Linux Arctis Manager](https://github.com/elegos/Linux-Arctis-Manager) (GPL-3.0). Alias microphone: commands documented by
+  [AliasMic](https://github.com/Sebastianbrg/AliasMic). Aerox 9 side keys: from [MouseForge](https://github.com/WilliamWinterDev/mouseforge) (MIT).
 - VIA protocol: [QMK firmware](https://github.com/qmk/qmk_firmware) `quantum/via.h` (GPL-2.0-or-later).
 - [rivalcfg](https://github.com/flozz/rivalcfg) (WTFPL): bundled in the Python runtime for SteelSeries mice.
 - ASUS and Logitech HID++ 1.0 mouse protocols and model data: from [libratbag](https://github.com/libratbag/libratbag) (MIT).

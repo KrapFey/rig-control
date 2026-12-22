@@ -876,6 +876,24 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
     Check(sent is ["003304"] && alias.Caps.InputMeter == (0x1038, 0x1B04) && alias.Read().Connected is null, "Alias microphone: monitoring level, as AliasMic sends it");
 }
 
+// --- Another config picked in the keyboard: what was saved for the last one isn't put over it
+{
+    Demo.On = true;
+    var saved = new Dictionary<string, PeripheralSettings> { ["demo/keyboard"] = new() { ActuationMm = 3.0 } };
+    string? switched = null;
+    using (var hub = new PeripheralHub(() => saved))
+    {
+        hub.ConfigSwitched += key => { switched = key; saved = []; };
+        double? Depth() => hub.States.TryGetValue("demo/keyboard", out var s) ? s.ActuationMm : null;
+        SpinWait.SpinUntil(() => Depth() == 3.0, 5000);
+        Check(Depth() == 3.0 && switched is null, "device configs: saved settings applied, no switch seen at the start");
+        hub.SetOnce("demo/keyboard", "config", 2);
+        SpinWait.SpinUntil(() => switched is not null, 5000);
+        Check(switched == "demo/keyboard", "device configs: picking another one tells the app to forget the last one's settings");
+    }
+    Demo.On = false;
+}
+
 // --- VIA keyboards, against a simulated QMK board
 {
     int protocol = 12;

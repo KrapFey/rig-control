@@ -43,6 +43,7 @@ public sealed class ExtraVm(PeripheralCard card, ExtraSetting setting) : Observa
     public string Label => setting.Label;
     public string[] Choices => setting.Choices;
     public string? Confirm => setting.Confirm;
+    public string Placeholder => Confirm is null ? "Not set" : "Choose one…";
     bool IsSlider => setting.Choices.Length == 0 && setting.Max > setting.Min;
     public Visibility ChoiceVisibility => Show(setting.Choices.Length > 0);
     public Visibility SliderVisibility => Show(IsSlider);

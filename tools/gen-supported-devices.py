@@ -8,7 +8,7 @@ Sources (read as text, nothing from them is run):
   - razer-mice.json (generated from openrazer by gen-razer-devices.py)
   - rivalcfg device profiles from the bundled runtime: SteelSeries mice
   - libratbag-mice.json (generated from libratbag by gen-libratbag-devices.py): ASUS and older Logitech mice
-  - RigControl's own drivers (NZXT HUE 2, SteelSeries, Seiren) and families matched by protocol, listed by hand
+  - RigControl's own drivers (NZXT HUE 2, SteelSeries keyboards, headsets and microphones, Seiren) and families matched by protocol, listed by hand
 
 Run: python -I tools/gen-supported-devices.py   (needs build\\liquidctl from tools\\fetch-liquidctl.ps1)
 """
@@ -151,9 +151,10 @@ for py in sorted(next((ROOT / "build" / "liquidctl").rglob("rivalcfg/devices")).
     feats = ["DPI presets"] if "sensitivity" in src else []
     feats += ["polling rate"] if "polling_rate" in src else []
     feats += ["sleep timer"] if "sleep_timer" in src else []
+    feats += ["buttons"] if "buttons_mapping" in src or py.stem.startswith("aerox9") else []
     feats += ["battery"] if "battery_level" in src else []
     for name in model.findall(src):
-        add(re.sub(r"\s*\((wired|wireless) mode\)", "", name), "Mouse", ", ".join(feats), "rivalcfg")
+        add(re.sub(r"\s*\((wired|wireless|2\.4 GHz|2\.4 GHz wireless) mode\)", "", name), "Mouse", ", ".join(feats), "rivalcfg")
 
 # --- mice ported from libratbag (libratbag-mice.json, tools/gen-libratbag-devices.py)
 for m in json.loads((ROOT / "src" / "RigControl.Core" / "libratbag-mice.json").read_text(encoding="utf-8"))["mice"]:
@@ -173,8 +174,22 @@ add("Razer PWM PC Fan Controller", "Fans & cooling", "fan speed (8 fans)", "Libr
 add("Razer Seiren V3 Chroma", "Lighting", "RGB lighting (built-in driver)", "RigControl")
 add("Logitech mice and keyboards (HID++ 2.0: wired, Lightspeed, Unifying, Bolt)", "Mouse", "DPI, report rate, battery", "Logitech HID++ 2.0")
 add("Logitech keyboards (HID++ 2.0: G and MX series, wired, Lightspeed, Unifying, Bolt)", "Keyboard", "Fn-key swap, Windows-key lock, backlight brightness, report rate, battery", "Logitech HID++ 2.0")
-add("SteelSeries Apex Pro TKL (2023, wired)", "Keyboard", "actuation depth, rapid trigger", "SteelSeries protocol")
-add("SteelSeries Apex Pro Gen 3 (firmware 4.16.8)", "Keyboard", "actuation depth", "SteelSeries protocol")
+APEX = "actuation depth, rapid trigger, rapid tap, key remapping, onboard configs, screen"
+for name in ("Apex Pro", "Apex Pro TKL (2019)", "Apex Pro Gen 3"):
+    add(f"SteelSeries {name} (firmware 4.16.8)", "Keyboard", APEX, "SteelSeries protocol (steelmc data)")
+add("SteelSeries Apex Pro TKL (2023, wired)", "Keyboard", "actuation depth, rapid trigger, screen", "SteelSeries protocol")
+add("SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)", "Keyboard", "actuation depth, rapid trigger, screen", "SteelSeries protocol (omni data)")
+add("SteelSeries Apex Pro Mini (wired, firmware 1.19.7)", "Keyboard", "actuation depth, rapid trigger, rapid tap, onboard configs", "SteelSeries protocol (websteel data)")
+gear = "SteelSeries protocol (Arctis Sound Manager data)"
+for name in ("Nova Elite", "Nova Pro Wireless X"):
+    add(f"SteelSeries Arctis {name}", "Headset", "battery, microphone, sidetone, noise cancelling, gain, Bluetooth, auto-off", gear)
+for name in ("Nova 4", "Nova 4X", "Nova 5X"):
+    add(f"SteelSeries Arctis {name}", "Headset", "battery, microphone, sidetone, mute light, volume limiter, auto-off", gear)
+for name in ("Nova Pro", "Nova Pro for Xbox"):
+    add(f"SteelSeries Arctis {name}", "Headset", "microphone, sidetone, gain, line out, screen saver", gear)
+add("SteelSeries Arctis GameBuds X", "Earbuds", "battery, microphone, sidetone, noise cancelling, volume limiter, auto-off", gear)
+add("SteelSeries Alias", "Microphone", "levels, monitoring, sample rate, live meter, lights", "SteelSeries protocol (AliasMic data)")
+add("SteelSeries Alias Pro", "Microphone", "levels, monitoring, sample rate, live meter, lights", "SteelSeries protocol (steelmc data)")
 add("QMK keyboards with VIA (protocol 12+): Keychron and many others", "Keyboard", "lighting brightness, effect, speed, colour", "VIA")
 
 # --- lighting: OpenRGB detectors

@@ -56,6 +56,12 @@
 "source": "Razer protocol (UnSynapsed data)"
 },
 {
+"name": "SteelSeries Arctis GameBuds X",
+"kind": "Earbuds",
+"features": "battery, microphone, sidetone, noise cancelling, volume limiter, auto-off",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
+},
+{
 "name": "Aquacomputer D5 Next",
 "kind": "Fans & cooling",
 "features": "fan and pump speed",
@@ -605,175 +611,247 @@
 "name": "Audeze Maxwell",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Audeze Maxwell 2",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Corsair Headset Device",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Corsair Virtuoso XT/SE",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Corsair Wireless V2 Headset Device",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Device does not support notification sounds",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Device does not support sidetone",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "EPOS H3PRO Hybrid",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "FIFINE HT6 Wireless",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "HyperX Cloud 3",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "HyperX Cloud Alpha 2 Wireless",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "HyperX Cloud Alpha S",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "HyperX Cloud Alpha Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "HyperX Cloud Flight Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "HyperX Cloud II Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "HyperX Cloud II Wireless (Kingston)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "HyperX Cloud III S Wireless",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Jabra Evolve2 65 Flex (USB)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Jabra Evolve3 75 (USB)",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Jabra Link 380 (paired headset)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Jabra Link 390 (paired headset)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Lenovo Wireless VoIP Headset",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Logitech ASTRO A20 X",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Logitech ASTRO A20 X (USB wired)",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech ASTRO A50 Gen 4",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech ASTRO A50 Gen 5",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G PRO Series",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G PRO X 2 LIGHTSPEED",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Logitech G PRO X 3 LIGHTSPEED",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G431/G432/G433",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G522 LIGHTSPEED",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G533",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G535",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G633/G635/G733/G933/G935",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech G930",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Logitech Zone Wired/Zone 750",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "MCHOSE V9 Pro Wireless",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "MCHOSE X9 Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Moondrop GM01 Pro",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Plantronics Voyager 8200 UC (BT600)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Poly Voyager Focus 2 (BT700)",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Razer Barracuda",
@@ -840,6 +918,12 @@
 "kind": "Headset",
 "features": "auto-off, lights or haptics (per headset)",
 "source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V2 Pro (PlayStation)",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Razer BlackShark V3",
@@ -1025,97 +1109,157 @@
 "name": "ROCCAT Elo 7.1 Air",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "ROCCAT Elo 7.1 USB",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Sennheiser GSP 370",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Sony INZONE Buds",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Sony INZONE H5",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Sony INZONE H9 II",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "Sony PULSE 3D",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis (1/7X/7P) Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis (7/Pro)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis 7+",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis 9",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis GameBuds",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis Nova (5/5X)",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis Nova 3P Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "SteelSeries Arctis Nova 4",
+"kind": "Headset",
+"features": "battery, microphone, sidetone, mute light, volume limiter, auto-off",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
+},
+{
+"name": "SteelSeries Arctis Nova 4X",
+"kind": "Headset",
+"features": "battery, microphone, sidetone, mute light, volume limiter, auto-off",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
+},
+{
+"name": "SteelSeries Arctis Nova 5X",
+"kind": "Headset",
+"features": "battery, microphone, sidetone, mute light, volume limiter, auto-off",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
 },
 {
 "name": "SteelSeries Arctis Nova 7",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis Nova 7P",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "SteelSeries Arctis Nova Elite",
+"kind": "Headset",
+"features": "battery, microphone, sidetone, noise cancelling, gain, Bluetooth, auto-off",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
+},
+{
+"name": "SteelSeries Arctis Nova Pro",
+"kind": "Headset",
+"features": "microphone, sidetone, gain, line out, screen saver",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
+},
+{
+"name": "SteelSeries Arctis Nova Pro for Xbox",
+"kind": "Headset",
+"features": "microphone, sidetone, gain, line out, screen saver",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
+},
+{
+"name": "SteelSeries Arctis Nova Pro Omni",
+"kind": "Headset",
+"features": "battery, sidetone and more (per headset)",
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "SteelSeries Arctis Nova Pro Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
+},
+{
+"name": "SteelSeries Arctis Nova Pro Wireless X",
+"kind": "Headset",
+"features": "battery, microphone, sidetone, noise cancelling, gain, Bluetooth, auto-off",
+"source": "SteelSeries protocol (Arctis Sound Manager data)"
 },
 {
 "name": "SteelSeries Arctis Pro Wireless",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
-"source": "HeadsetControl 4.2.0"
+"source": "HeadsetControl 4.4.0"
 },
 {
 "name": "Razer Kraken Kitty Edition",
@@ -1151,7 +1295,7 @@
 "name": "SteelSeries Arctis Nova 3",
 "kind": "Headset · Lighting",
 "features": "battery, sidetone and more (per headset), RGB lighting",
-"source": "HeadsetControl 4.2.0 · OpenRGB 1.1"
+"source": "HeadsetControl 4.4.0 · OpenRGB 1.1"
 },
 {
 "name": "BlackWidow Chroma V2",
@@ -1580,16 +1724,40 @@
 "source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
+"name": "SteelSeries Apex Pro (firmware 4.16.8)",
+"kind": "Keyboard",
+"features": "actuation depth, rapid trigger, rapid tap, key remapping, onboard configs, screen",
+"source": "SteelSeries protocol (steelmc data)"
+},
+{
 "name": "SteelSeries Apex Pro Gen 3 (firmware 4.16.8)",
 "kind": "Keyboard",
-"features": "actuation depth",
-"source": "SteelSeries protocol"
+"features": "actuation depth, rapid trigger, rapid tap, key remapping, onboard configs, screen",
+"source": "SteelSeries protocol (steelmc data)"
+},
+{
+"name": "SteelSeries Apex Pro Mini (wired, firmware 1.19.7)",
+"kind": "Keyboard",
+"features": "actuation depth, rapid trigger, rapid tap, onboard configs",
+"source": "SteelSeries protocol (websteel data)"
+},
+{
+"name": "SteelSeries Apex Pro TKL (2019) (firmware 4.16.8)",
+"kind": "Keyboard",
+"features": "actuation depth, rapid trigger, rapid tap, key remapping, onboard configs, screen",
+"source": "SteelSeries protocol (steelmc data)"
 },
 {
 "name": "SteelSeries Apex Pro TKL (2023, wired)",
 "kind": "Keyboard",
-"features": "actuation depth, rapid trigger",
+"features": "actuation depth, rapid trigger, screen",
 "source": "SteelSeries protocol"
+},
+{
+"name": "SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)",
+"kind": "Keyboard",
+"features": "actuation depth, rapid trigger, screen",
+"source": "SteelSeries protocol (omni data)"
 },
 {
 "name": "Razer BlackWidow 2019",
@@ -12998,6 +13166,18 @@
 "source": "Razer protocol (UnSynapsed data)"
 },
 {
+"name": "SteelSeries Alias",
+"kind": "Microphone",
+"features": "levels, monitoring, sample rate, live meter, lights",
+"source": "SteelSeries protocol (AliasMic data)"
+},
+{
+"name": "SteelSeries Alias Pro",
+"kind": "Microphone",
+"features": "levels, monitoring, sample rate, live meter, lights",
+"source": "SteelSeries protocol (steelmc data)"
+},
+{
 "name": "Razer Seiren V3 Chroma",
 "kind": "Microphone · Lighting",
 "features": "levels, monitoring, sample rate, live meter, gain control, front dial, indicator lights, RGB lighting (built-in driver)",
@@ -13726,7 +13906,7 @@
 {
 "name": "SteelSeries Aerox 3",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
@@ -13738,7 +13918,7 @@
 {
 "name": "SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13750,7 +13930,7 @@
 {
 "name": "SteelSeries Aerox 5",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
@@ -13762,7 +13942,7 @@
 {
 "name": "SteelSeries Aerox 5 Wireless Destiny 2 Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13774,7 +13954,7 @@
 {
 "name": "SteelSeries Aerox 5 Wireless Diablo IV Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13786,19 +13966,19 @@
 {
 "name": "SteelSeries Aerox 9 Wireless (2.4 GHz wireless mode)",
 "kind": "Mouse",
-"features": "battery",
+"features": "buttons, battery",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Aerox 9 Wireless WOW Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Aerox 9 Wireless WOW Edition (2.4 GHz wireless mode)",
 "kind": "Mouse",
-"features": "battery",
+"features": "buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13816,25 +13996,25 @@
 {
 "name": "SteelSeries Prime",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Prime CS:GO Neo Noir Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Prime Mini",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Prime Mini Wireless",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13846,13 +14026,13 @@
 {
 "name": "SteelSeries Prime Rainbow 6 Siege Black Ice Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Prime Wireless",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13864,13 +14044,13 @@
 {
 "name": "SteelSeries Prime+",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
@@ -13900,49 +14080,49 @@
 {
 "name": "SteelSeries Rival 3 (firmware v0.37.0.0)",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 3 Gen 2",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 3 Wireless (2.4 GHz mode)",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, battery",
+"features": "DPI presets, polling rate, buttons, battery",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 3 Wireless Gen 2 (2.4 GHz mode)",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, battery",
+"features": "DPI presets, polling rate, buttons, battery",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 300 Acer Predator Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 300 CS:GO Hyper Beast Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 300 Evil Geniuses Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 300 Fallout 4 Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
@@ -13954,19 +14134,19 @@
 {
 "name": "SteelSeries Rival 5 Destiny Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 500",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Rival 650 Wireless (2.4 GHz wireless mode)",
 "kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, battery",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -13990,43 +14170,43 @@
 {
 "name": "SteelSeries Rival Dota 2 Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Sensei [RAW]",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Sensei [RAW] CoD Black Ops II Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Sensei [RAW] Diablo III Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Sensei [RAW] Guild Wars 2 Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Sensei [RAW] Heroes of the Storm Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
 "name": "SteelSeries Sensei [RAW] World of Tanks Edition",
 "kind": "Mouse",
-"features": "DPI presets, polling rate",
+"features": "DPI presets, polling rate, buttons",
 "source": "rivalcfg"
 },
 {
@@ -14302,19 +14482,19 @@
 {
 "name": "SteelSeries Aerox 3 Wireless",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, sleep timer, battery, RGB lighting",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Aerox 5 Wireless",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, sleep timer, battery, RGB lighting",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Aerox 9 Wireless",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, sleep timer, battery, RGB lighting",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
@@ -14344,73 +14524,73 @@
 {
 "name": "SteelSeries Rival 3",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 300",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 300 CS:GO Fade Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 300 CS:GO Fade Edition (stm32)",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 300 HP OMEN Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 310",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 310 CS:GO Howl Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 310 PUBG Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 5",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 600",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 600 Dota 2 Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Rival 650 Wireless",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, sleep timer, battery, RGB lighting",
+"features": "DPI presets, polling rate, sleep timer, buttons, battery, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
@@ -14428,19 +14608,19 @@
 {
 "name": "SteelSeries Sensei 310",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Sensei TEN",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Sensei TEN CS:GO Neon Rider Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI presets, polling rate, RGB lighting",
+"features": "DPI presets, polling rate, buttons, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {

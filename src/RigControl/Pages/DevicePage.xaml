@@ -259,7 +259,7 @@
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="p:ExtraVm">
                                                             <Grid Margin="0,0,16,0">
-                                                                <ComboBox Header="{x:Bind Label}" ItemsSource="{x:Bind Choices}" SelectedIndex="{x:Bind Index, Mode=OneWay}" PlaceholderText="Not set" HorizontalAlignment="Stretch"
+                                                                <ComboBox Header="{x:Bind Label}" ItemsSource="{x:Bind Choices}" SelectedIndex="{x:Bind Index, Mode=OneWay}" PlaceholderText="{x:Bind Placeholder}" HorizontalAlignment="Stretch"
                                                                           SelectionChanged="Extra_SelectionChanged" Visibility="{x:Bind ChoiceVisibility}" />
                                                                 <ToggleSwitch Header="{x:Bind Label}" IsOn="{x:Bind On, Mode=OneWay}" Toggled="Extra_Toggled" Visibility="{x:Bind SwitchVisibility}" />
                                                                 <Slider Header="{x:Bind SliderText, Mode=OneWay}" Minimum="{x:Bind Min}" Maximum="{x:Bind Max}" StepFrequency="1" Value="{x:Bind Value, Mode=OneWay}"
