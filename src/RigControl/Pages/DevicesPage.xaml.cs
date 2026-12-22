@@ -43,6 +43,7 @@ public sealed class ExtraVm(ExtraSetting setting, Func<int> now, Action<int> set
     public string Label => setting.Label;
     public string[] Choices => setting.Choices;
     public string? Confirm => setting.Confirm;
+    public bool Loads => setting.Loads;
     public string Placeholder => Confirm is null ? placeholder : "Choose one…";
     bool IsSlider => setting.Choices.Length == 0 && setting.Max > setting.Min;
     public Visibility ChoiceVisibility => Show(setting.Choices.Length > 0);
@@ -148,6 +149,9 @@ public sealed class PeripheralCard : Observable
 
     // ---------------- Extra settings: the ones the device answers for just now
     public List<ExtraGroup> ExtraGroups { get; private set; } = [];
+    public List<ExtraGroup> ConfigGroups { get; private set; } = [];
+    public List<ExtraGroup> OtherGroups { get; private set; } = [];
+    public Visibility ConfigVisibility => Show(Caps.Extras.Any(e => e.Loads));
     string _extraIds = "";
     string ExtraIds() => string.Join(",", Caps.Extras.Where(e => _state.Extras?.ContainsKey(e.Id) == true).Select(e => e.Id));
     void BuildExtras()
@@ -155,7 +159,10 @@ public sealed class PeripheralCard : Observable
         _extraIds = ExtraIds();
         ExtraGroups = [.. Caps.Extras.Where(e => e.Key is null && _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group)
             .Select(g => new ExtraGroup(g.Key.ToUpperInvariant(), [.. g.Select(e => new ExtraVm(e, () => ExtraValue(e.Id), v => SetExtra(e.Id, v)))]))];
-        Raise(nameof(ExtraGroups));
+        ConfigGroups = [.. ExtraGroups.Where(g => g.Items.Any(e => e.Loads))];
+        OtherGroups = [.. ExtraGroups.Except(ConfigGroups)];
+        Raise(nameof(ConfigGroups));
+        Raise(nameof(OtherGroups));
         PickKeys(PickedKeys); // what single keys can have may have changed too
     }
     public int ExtraValue(string id) => Saved.Extras?.TryGetValue(id, out var v) == true ? v : _state.Extras?.GetValueOrDefault(id, -1) ?? -1;

@@ -53,6 +53,9 @@
                                 </Grid>
                                 <Rectangle Height="1" Fill="#14FFFFFF" />
 
+                                <!-- Configs kept in the device: everything below belongs to the one in use -->
+                                <ItemsControl ItemsSource="{x:Bind ConfigGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" Visibility="{x:Bind ConfigVisibility}" />
+
                                 <!-- Headset -->
                                 <StackPanel Spacing="12" Visibility="{x:Bind HeadsetVisibility}">
                                     <InfoBar IsOpen="{x:Bind HeadsetOff, Mode=OneWay}" IsClosable="False" Severity="Informational"
@@ -278,7 +281,7 @@
                                 </StackPanel>
 
                                 <!-- Settings the device describes itself (sensor, buttons, microphone…) -->
-                                <ItemsControl ItemsSource="{x:Bind ExtraGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
+                                <ItemsControl ItemsSource="{x:Bind OtherGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
                             </StackPanel>
         </DataTemplate>
     </Page.Resources>
