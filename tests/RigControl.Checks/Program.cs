@@ -827,6 +827,55 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
     Check(SteelSeriesKeyboard.Pack(dot, false)[9 * 16 + 1] == 0x20 && SteelSeriesKeyboard.Pack(dot, true)[128 + 10] == 2, "Apex Pro: screen packed in rows or columns");
 }
 
+// --- SteelSeries headsets and microphones, against simulated ones
+{
+    var sent = new List<string>();
+    var replies = new Dictionary<byte, byte[]>();
+    byte[]? Answer(byte[] r, bool answered)
+    {
+        if (!answered) { sent.Add(Convert.ToHexString(r)); return null; }
+        var full = new byte[64];
+        if (!replies.TryGetValue(r[1], out var known)) return null;
+        known.CopyTo(full, 0);
+        return full;
+    }
+    void Set(ExtrasDevice d, string id, int v) { sent.Clear(); d.Apply(new() { Extras = new() { [id] = v } }, d.Read()); }
+
+    replies[0xB0] = [0xB0, 3, 3, 1];
+    var nova4 = SteelSeriesGear.Create(0x12F6, Answer);
+    Check(nova4.Read() is { Connected: true, BatteryPercent: 75, Charging: true } && nova4.Read().Extras!["micLevel"] == -1, "Arctis Nova 4X: on, battery and charging; a level it can't tell isn't made up");
+    Set(nova4, "muteLight", 2); var light = sent.ToList(); Set(nova4, "autoOff", 5);
+    Check(light is ["00AE020114"] && sent is ["00A31E"] && nova4.Read().Extras!["autoOff"] == 5, "Arctis Nova 4X: mute light and auto-off frames");
+    Set(nova4, "autoOff", 5);
+    Check(sent.Count == 0, "Arctis Nova 4X: nothing sent again when it's already set");
+    replies[0xB0] = [0xB0, 2, 3, 1];
+    nova4 = SteelSeriesGear.Create(0x12F6, Answer);
+    Set(nova4, "sidetone", 1);
+    Check(nova4.Read() is { Connected: false, BatteryPercent: null } && sent.Count == 0, "Arctis Nova 4X: off, so nothing is sent to it");
+
+    replies[0xB0] = [0xB0, 0, 0, 3, 2, 80, 10, 5, 2, 1, 0, 30];
+    var buds = SteelSeriesGear.Create(0x2317, Answer).Read();
+    Check(buds is { BatteryPercent: 80 } && buds.Extras is { } b && b["anc"] == 1 && b["autoOff"] == 5 && b["ancLevel"] == 2, "GameBuds X: the battery of the bud that's out of the case, noise cancelling and auto-off read");
+
+    replies[0xB0] = [1, 0xB0, 1, 0, 0, 0, 55, 90, 4, 0, 2, 7, 5, 0, 8, 8, 3];
+    replies[0x80] = [1, 0x80, 2, 6];
+    var elite = SteelSeriesGear.Create(0x2244, Answer);
+    var es = elite.Read();
+    Set(elite, "sidetone", 0); var quiet = sent.ToList(); Set(elite, "sidetone", 7);
+    Check(es is { Connected: true, BatteryPercent: 55, Charging: false } && es.Extras!["anc"] == 2 && es.Extras["ancLevel"] == 2 && es.Extras["screenLight"] == 6 && es.Extras["autoOff"] == 5
+        && quiet is ["01380001"] && sent is ["01380107"], "Arctis Nova Elite: status, screen and its two-part sidetone");
+
+    replies[0xB0] = [6, 0xB0, 1, 0, 0, 0, 4, 8, 3, 0, 1, 10, 3, 1, 0, 8]; replies[0x20] = [6, 0x20, 0, 0, 2, .. new byte[12], 9, 2];
+    var pro = SteelSeriesGear.Create(0x225D, Answer);
+    var ps = pro.Read();
+    Set(pro, "gain", 0);
+    Check(ps is { BatteryPercent: 50 } && ps.Extras!["gain"] == 1 && ps.Extras["micLevel"] == 9 && ps.Extras["sidetone"] == 2 && sent is ["062701"], "Arctis Nova Pro Wireless X: battery in eighths, gain, microphone and sidetone");
+
+    var alias = SteelSeriesGear.Create(0x1B04, Answer);
+    Set(alias, "monitorLevel", 4);
+    Check(sent is ["003304"] && alias.Caps.InputMeter == (0x1038, 0x1B04) && alias.Read().Connected is null, "Alias microphone: monitoring level, as AliasMic sends it");
+}
+
 // --- VIA keyboards, against a simulated QMK board
 {
     int protocol = 12;

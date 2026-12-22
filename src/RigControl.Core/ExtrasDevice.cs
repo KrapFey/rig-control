@@ -14,6 +14,7 @@ sealed class ExtrasDevice(string key, string name, string kind, string source, R
     public Func<IDisposable?>? Session { get; init; }
     public Func<int?>? Battery { get; init; }
     public Func<bool?>? Charging { get; init; }
+    public (int Vid, int Pid)? InputMeter { get; init; }
     public (int[] Rates, Func<int?> Read, Action<int> Write)? Poll { get; init; }
     /// <summary>Seconds a reading is kept; asking some devices takes long or shows on their screen.</summary>
     public double Fresh { get; init; } = 5;
@@ -27,7 +28,7 @@ sealed class ExtrasDevice(string key, string name, string kind, string source, R
     public string Source => source;
     public PeripheralCaps Caps => field ??= new PeripheralCaps
     {
-        Extras = [.. extras.Select(e => e.Setting)], Battery = Battery is not null, Charging = Charging is not null, PollRates = Poll?.Rates ?? [],
+        Extras = [.. extras.Select(e => e.Setting)], Battery = Battery is not null, Charging = Charging is not null, InputMeter = InputMeter, PollRates = Poll?.Rates ?? [],
     };
 
     public PeripheralState Read()

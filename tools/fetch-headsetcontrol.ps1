@@ -5,9 +5,9 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $out = Join-Path $root 'build\headsetcontrol'
 
-$version = '4.2.0'
+$version = '4.4.0'
 $url = "https://github.com/Sapd/HeadsetControl/releases/download/$version/headsetcontrol-windows-x86_64.exe"
-$sha256 = '81acae4c083aaa40a2e9c1bce7b3dd9625e74b9d9ee96384bb43b2dff7ff0fa5'
+$sha256 = '7655c4f43206a7e53891e86134d5f5b54009c00ec98fd6d6d7095ed218399c96'
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force $out | Out-Null

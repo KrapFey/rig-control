@@ -4,7 +4,7 @@ searchable Supported devices page.
 Sources (read as text, nothing from them is run):
   - OpenRGB 1.1 source at the exact commit RigControl bundles: its device detector names (lighting)
   - liquidctl drivers from the bundled runtime (build\\liquidctl): fan/pump devices the bridge uses
-  - HeadsetControl 4.2.0 source: headset names
+  - HeadsetControl 4.4.0 source: headset names
   - razer-mice.json (generated from openrazer by gen-razer-devices.py)
   - rivalcfg device profiles from the bundled runtime: SteelSeries mice
   - libratbag-mice.json (generated from libratbag by gen-libratbag-devices.py): ASUS and older Logitech mice
@@ -23,7 +23,7 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = ROOT / "src" / "RigControl.Core" / "supported-devices.json"
 OPENRGB = "https://codeberg.org/OpenRGB/OpenRGB/archive/8e16de27858cf2be6af54a33ce003df74cb9fd3e.tar.gz"
-HEADSETCONTROL = "https://codeload.github.com/Sapd/HeadsetControl/tar.gz/refs/tags/4.2.0"
+HEADSETCONTROL = "https://codeload.github.com/Sapd/HeadsetControl/tar.gz/refs/tags/4.4.0"
 
 # Must match FAN_MODULES in src/RigControl.Core/liquidctl/bridge.py.
 FAN_MODULES = {
@@ -78,7 +78,7 @@ for py in sorted(drivers.glob("*.py")):
 name_after = re.compile(r'getDeviceName[^{]*\{[^"]*"([^"]+)"', re.S)
 for src in text_files(fetch_tar(HEADSETCONTROL), "/lib/devices/", (".hpp", ".h")):
     for name in name_after.findall(src):
-        add(name, "Headset", "battery, sidetone and more (per headset)", "HeadsetControl 4.2.0")
+        add(name, "Headset", "battery, sidetone and more (per headset)", "HeadsetControl 4.4.0")
 
 # --- mice: Razer table
 razer = json.loads((ROOT / "src" / "RigControl.Core" / "Razer" / "razer-mice.json").read_text(encoding="utf-8"))

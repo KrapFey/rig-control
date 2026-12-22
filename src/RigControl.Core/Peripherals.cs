@@ -363,6 +363,7 @@ public sealed class PeripheralHub : IDisposable
         found.AddRange(HeadsetControlDevice.FindAll());
         found.AddRange(LogitechDevice.FindAll());
         found.AddRange(SteelSeriesKeyboard.FindAll());
+        found.AddRange(SteelSeriesGear.FindAll());
         found.AddRange(ViaKeyboard.FindAll());
         found.AddRange(SteelSeriesMouse.FindAll());
         found.AddRange(AsusMouse.FindAll());

@@ -151,7 +151,7 @@ Needs the .NET 10 SDK, and Python 3.13 x64 to build the bundled liquidctl runtim
 ```powershell
 tools\fetch-liquidctl.ps1                                    # build\liquidctl: Python + liquidctl, SHA-256 pinned (optional)
 tools\fetch-openrgb.ps1                                      # build\openrgb: OpenRGB 1.1 engine, SHA-256 pinned (optional)
-tools\fetch-headsetcontrol.ps1                               # build\headsetcontrol: HeadsetControl 4.2.0, SHA-256 pinned (optional)
+tools\fetch-headsetcontrol.ps1                               # build\headsetcontrol: HeadsetControl 4.4.0, SHA-256 pinned (optional)
 dotnet run --project tests\RigControl.Checks                 # self-checks
 dotnet build src\RigControl                                  # app (asks for admin when started)
 tools\build-release.ps1                                      # build\release: app folder, zip and installer (needs Inno Setup 6)
@@ -181,7 +181,7 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 
 - [OpenRGB](https://codeberg.org/OpenRGB/OpenRGB) 1.1 (GPL-2.0): bundled unmodified as a separate program; its
   licence and source link ship beside it (`openrgb\SOURCE.txt`).
-- [HeadsetControl](https://github.com/Sapd/HeadsetControl) 4.2.0 (GPL-3.0): bundled unmodified as a separate
+- [HeadsetControl](https://github.com/Sapd/HeadsetControl) 4.4.0 (GPL-3.0): bundled unmodified as a separate
   program, with its licence and source link (`headsetcontrol\SOURCE.txt`).
 - Logitech HID++ 2.0 protocol details: from [Solaar](https://github.com/pwr-Solaar/Solaar) (GPL-2.0-or-later) and
   [libratbag](https://github.com/libratbag/libratbag) (MIT).
