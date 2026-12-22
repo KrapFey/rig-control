@@ -96,8 +96,10 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     starting it; on Razer's Kiyos also HDR, field of view and noise reduction.
   - **Monitors** of any brand that take commands over their video cable (DDC/CI): brightness and contrast; the picture
     modes of Razer's Raptor 27.
-  - **Keyboards with adjustable switches:** actuation depth for every analog key and rapid trigger on the wired SteelSeries
-    Apex Pro keyboards: the original, TKL (2019), Gen 3 (all firmware 4.16.8), TKL (2023), TKL Gen 3 and Mini (both 1.19.7).
+  - **Keyboards with adjustable switches:** actuation depth for every analog key and rapid trigger on the SteelSeries
+    Apex Pro keyboards: the original, TKL (2019), Gen 3 (all firmware 4.16.8), TKL (2023), TKL Gen 3 and Mini (both 1.19.7),
+    and the TKL Wireless (2023), TKL Wireless Gen 3 and Mini Wireless (both 3.24.1) through their receiver or cable, with
+    rapid tap, their configs and battery. Bluetooth isn't supported, and the cable and the receiver keep their own settings.
     Click a key in the drawing of the keyboard (Ctrl + click for more) to give it its own depth and rapid trigger. The first
     three also get rapid tap between any two keys, what each key does, a second action when it's pressed deep, and switching
     between the five configs kept in the keyboard. The screen, on those that have one, can show temperatures, the time,
@@ -200,7 +202,8 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
   copied) and confirmed by [steelseriesgg-rs](https://github.com/Ven0m0/steelseriesgg-rs), which also has the screens'
   layout; original, TKL (2019) and Gen 3 commands and actuation tables from
   [steelmc](https://github.com/milescoviello/steelmc) (MIT), as are the Alias Pro microphone's; TKL Gen 3 from [omni](https://github.com/FujiwaraChoki/omni) (MIT) and Mini
-  from [websteel](https://github.com/riotw/websteel-pages) (0BSD).
+  from [websteel](https://github.com/riotw/websteel-pages) (0BSD); wireless ones as documented by
+  [OpenGG](https://github.com/GUHPY/SteelSeries-OpenGG) (reimplemented, no code copied) and steelseriesgg-rs, with SteelSeries GG's own depth tables.
 - SteelSeries headsets HeadsetControl doesn't have: commands from [Arctis Sound Manager](https://github.com/loteran/Arctis-Sound-Manager) (GPL-3.0), partly derived from
   [Linux Arctis Manager](https://github.com/elegos/Linux-Arctis-Manager) (GPL-3.0). Alias microphone: commands documented by
   [AliasMic](https://github.com/Sebastianbrg/AliasMic). Aerox 9 side keys: from [MouseForge](https://github.com/WilliamWinterDev/mouseforge) (MIT).

@@ -445,6 +445,10 @@ public sealed class LightingEngine : IDisposable
         _wake.Set();
     }
 
+    /// <summary>Sends every device its colours again: something else changed them for a moment.</summary>
+    public void Resend() { _resend = true; _wake.Set(); }
+    volatile bool _resend;
+
     public void Apply(LightingConfig config)
     {
         var profile = Clone(config.Current);
@@ -460,6 +464,7 @@ public sealed class LightingEngine : IDisposable
     /// <summary>Takes the changes other threads handed over since the last pass (lighting thread only).</summary>
     void TakeChanges()
     {
+        if (_resend) { _resend = false; _sent.Clear(); }
         if (Interlocked.Exchange(ref _newTargets, null) is { } targets)
         {
             _targets = targets;

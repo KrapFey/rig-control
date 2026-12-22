@@ -848,7 +848,7 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
         var sent = new List<byte[]>();
         var mini = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == 0x161E), (req, v) => { if (v is null) sent.Add(req[1..]); return null; });
         mini.Apply(new() { ActuationMm = 1.8, Extras = new() { ["rapidTap"] = 1, ["config"] = 0 } }, mini.Read());
-        Check(sent[0] is [0x38, 0x61, 68, 0, 0x35, 50, 46, ..] && sent[1] is [0x38, 0x66, 1] && sent[2] is [0xB2, 0] && sent[3] is [0x34] && mini.Caps.Extras.All(e => e.Id is not ("screen" or "saveConfig")), "Apex Pro Mini: depth, rapid tap and config frames as websteel sends them");
+        Check(sent[0] is [0x38, 0x61, 68, 0, 0x29, 50, 46, ..] && sent[1] is [0x38, 0x66, 1] && sent[2] is [0xB2, 0] && sent[3] is [0x34] && mini.Caps.Extras.All(e => e.Id is not ("screen" or "saveConfig")), "Apex Pro Mini: depth, rapid tap and config frames as websteel sends them");
         byte[] table = [];
         var g3tkl = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == 0x1642), (req, v) =>
         {
@@ -862,6 +862,48 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
         var before = g3tkl.Read();
         g3tkl.Apply(new() { ActuationMm = 0.6 }, before);
         Check(before is { ActuationMm: 1.8, RapidTrigger: true } && before.Extras!["rapidDistance"] == 1 && g3tkl.Read().ActuationMm == 0.6, "Apex Pro TKL Gen 3: depth, rapid trigger and distance read back");
+    }
+    // The wireless ones: a TKL Gen 3 behind its receiver, with OpenGG's frames, that ignores commands while it's lit, and gets switched off.
+    {
+        var sent = new List<byte[]>();
+        bool on = true, lit = false;
+        int released = 0;
+        byte status = 0;
+        void Count() => released++;
+        SteelSeriesKeyboard.LightingReleased += Count;
+        SteelSeriesKeyboard Make(int pid) => new(SteelSeriesKeyboard.Models.Single(m => m.Pid == pid), (req, v) =>
+        {
+            if (v is null) { if (req[1] is 0x62 or 0x22) lit = false; return null; }
+            var r = new byte[64];
+            r[0] = req[1];
+            if (req[1] == 0xBC) r[1] = (byte)(on ? 1 : 0);
+            else if ((req[1] & 0xBF) == 0x92) r[1] = 0x80 | 17;
+            else if (lit) return null;
+            else { sent.Add(req[1..]); r[1] = status; }
+            return v(r) ? r : null;
+        });
+        var air = Make(0x1644);
+        Check(air.Read() is { Connected: true, BatteryPercent: 80, Charging: true, ActuationMm: null }, "Apex Pro TKL Wireless: on, with its battery");
+        air.Apply(new() { ActuationMm = 1.5, RapidTrigger = true, Extras = new() { ["rapidDistance"] = 4, ["rapidTap"] = 1, ["tap04"] = 7, ["config"] = 1, ["depth1A"] = 39 } }, air.Read());
+        Check(sent[0] is [0x6F, 0, 68, 0x35, 31, 28, ..] && sent[0].Length == 3 + 68 * 3 && sent[0].AsSpan(3 + 16 * 3, 3).SequenceEqual(new byte[] { 0x1A, 216, 210 }) && sent[1] is [0x76, 68, 0x35, 1, ..] && sent[2] is [0x77, 68, 0x35, 5, ..]
+            && sent.Any(s => s is [0x57, 1]) && sent.Any(s => s is [0x58, 10, 0, 4, 7, 0, 0, 0, 1, 0, ..] && s.Length == 62) && sent.Any(s => s is [0x53, 1]) && sent.Any(s => s is [0x68, 0]), "Apex Pro TKL Wireless: depth, rapid trigger, rapid tap and config as OpenGG sends them");
+        sent.Clear(); lit = true;
+        air.Apply(new() { ActuationMm = 0.2 }, air.Read());
+        Check(sent is [[0x6F, 0, 68, 0x35, 4, 3, ..]] && released == 1, "Apex Pro TKL Wireless: lit, so its lighting is released first and sent again after");
+        status = 5; air.Apply(new() { ActuationMm = 3.0 }, air.Read()); status = 0;
+        Check(air.Read().Extras!["depth04"] == 1, "Apex Pro TKL Wireless: a refused depth isn't taken for set");
+        on = false; sent.Clear();
+        air.Apply(new() { ActuationMm = 1.0 }, air.Read());
+        Check(air.Read() is { Connected: false, BatteryPercent: null } && sent.Count == 0, "Apex Pro TKL Wireless: off, so nothing is sent");
+        on = true;
+        Check(!air.Read().Extras!.ContainsKey("depth04"), "Apex Pro TKL Wireless: back on, what was set isn't assumed");
+        sent.Clear();
+        var cable = Make(0x1626);
+        cable.Apply(new() { ActuationMm = 4.0, RapidTrigger = false }, cable.Read());
+        Check(sent is [[0x2F, 0, 68, 0x29, 217, 212, ..], [0x36, 68, 0x29, 0, ..]] && cable.Caps.Keys.Any(k => k.Hid == 0x29), "Apex Pro Mini Wireless on its cable: the same commands without 40, from Esc on");
+        var older = Make(0x1630);
+        Check(older.Level(1.8) == (47, 42) && air.Level(1.8) == (41, 38) && cable.Level(1.8) == (50, 46), "wireless Apex Pros: each its own depths");
+        SteelSeriesKeyboard.LightingReleased -= Count;
     }
     Check(SteelSeriesKeyboard.FirmwareOf((_, v) => { var r = new byte[64]; "X"u8.CopyTo(r); r[0] = 0x90; r[1] = 0; "4.16.8"u8.CopyTo(r.AsSpan(2)); return v!(r) ? r : null; }) == "4.16.8"
         && SteelSeriesKeyboard.FirmwareOf((_, v) => { var r = new byte[64]; "4.16.8"u8.CopyTo(r); return v!(r) ? r : null; }) == "4.16.8", "Apex Pro: firmware version in both forms");

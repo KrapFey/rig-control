@@ -180,6 +180,10 @@ for name in ("Apex Pro", "Apex Pro TKL (2019)", "Apex Pro Gen 3"):
 add("SteelSeries Apex Pro TKL (2023, wired)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol")
 add("SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol (omni data)")
 add("SteelSeries Apex Pro Mini (wired, firmware 1.19.7)", "Keyboard", "actuation depth and rapid trigger per key, rapid tap, onboard configs", "SteelSeries protocol (websteel data)")
+air = "actuation depth and rapid trigger per key, rapid tap, onboard configs, battery"
+add("SteelSeries Apex Pro TKL Wireless (2023, receiver or cable)", "Keyboard", air + ", screen", "SteelSeries protocol (OpenGG data)")
+add("SteelSeries Apex Pro TKL Wireless Gen 3 (receiver or cable, firmware 3.24.1)", "Keyboard", air + ", screen", "SteelSeries protocol (OpenGG data)")
+add("SteelSeries Apex Pro Mini Wireless (receiver or cable, firmware 3.24.1)", "Keyboard", air, "SteelSeries protocol (OpenGG data)")
 gear = "SteelSeries protocol (Arctis Sound Manager data)"
 for name in ("Nova Elite", "Nova Pro Wireless X"):
     add(f"SteelSeries Arctis {name}", "Headset", "battery, microphone, sidetone, noise cancelling, gain, Bluetooth, auto-off", gear)

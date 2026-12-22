@@ -184,6 +184,7 @@ public partial class App : Application
 
         Lighting = new LightingEngine(id => Hub.Temps.FirstOrDefault(t => t.Id == id)?.Value);
         Lighting.Apply(Config.Lighting);
+        SteelSeriesKeyboard.LightingReleased += Lighting.Resend;
         // Locked: the lights go dark, when that's switched on in Settings.
         Microsoft.Win32.SystemEvents.SessionSwitch += (_, e) =>
         {

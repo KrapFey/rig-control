@@ -11,6 +11,8 @@ namespace RigControl.Core;
 /// the firmware says the three run the same code. Every command here was tried on an original Apex Pro.</item>
 /// <item>Apex Pro TKL (2023), TKL Gen 3 and Mini, wired: from the OpenMouse keyboard-protocol project, steelseriesgg-rs,
 /// omni (tried on a TKL Gen 3) and websteel (tried on a Mini).</item>
+/// <item>The wireless TKLs and Mini, on their cable or 2.4 GHz receiver: from OpenGG's notes (tried on a TKL Wireless Gen 3)
+/// and steelseriesgg-rs. The receiver takes the cable's commands with 40 added; the keyboard answers each with a status.</item>
 /// </list>
 /// A model whose commands were read from one firmware is left alone on any other. Settings live in the keyboard's memory: a
 /// replug restores its own config, and RigControl applies its settings again when the keyboard appears. Only "save to a
@@ -34,6 +36,9 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         public bool Reads { get; init; }
         /// <summary>Its configs can be switched and rapid tap set, though not read back.</summary>
         public bool Tap { get; init; }
+        /// <summary>A wireless keyboard: what's added to its commands, 40 through the receiver and 0 on the cable (null: a wired one).</summary>
+        public byte? Radio { get; init; }
+        public bool Mini => Pid is 0x161E or 0x1624 or 0x1626;
     }
 
     internal static readonly Model[] Models =
@@ -41,7 +46,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         new(0x1610, "SteelSeries Apex Pro", true, "4.16.8", OldLevels(), false) { Reads = true },
         new(0x1614, "SteelSeries Apex Pro TKL", true, "4.16.8", OldLevels(), false) { Reads = true },
         new(0x1640, "SteelSeries Apex Pro Gen 3", true, "4.16.8", OldLevels(), true) { Reads = true },
-        new(0x1628, "SteelSeries Apex Pro TKL (2023)", false, null, [.. TklLevels().Select((l, i) => (i + 1, l.press, l.release))], false),
+        new(0x1628, "SteelSeries Apex Pro TKL (2023)", false, null, Tenths(TklLevels()), false),
         new(0x1642, "SteelSeries Apex Pro TKL Gen 3", false, "1.19.7",
         [
             (1, 4, 4), (2, 4, 3), (4, 7, 5), (6, 10, 8), (8, 13, 11), (10, 17, 15), (12, 22, 19), (14, 27, 24), (16, 34, 30), (18, 40, 37),
@@ -54,7 +59,15 @@ public sealed class SteelSeriesKeyboard : IPeripheral
             (21, 64, 59), (22, 70, 64), (23, 76, 70), (24, 83, 76), (25, 90, 83), (26, 97, 90), (27, 105, 97), (28, 114, 105), (29, 123, 114), (30, 133, 123),
             (31, 145, 133), (32, 157, 145), (33, 171, 157), (34, 185, 171), (35, 193, 185), (36, 201, 193), (37, 209, 201), (38, 218, 209), (39, 218, 211), (40, 218, 213),
         ], null) { Tap = true },
+        new(0x1632, "SteelSeries Apex Pro TKL Wireless (2023), on its cable", false, null, Tenths(TklLevels()), false) { Tap = true, Radio = 0 },
+        new(0x1630, "SteelSeries Apex Pro TKL Wireless (2023)", false, null, Tenths(TklLevels()), false) { Tap = true, Radio = 0x40 },
+        new(0x1646, "SteelSeries Apex Pro TKL Wireless Gen 3, on its cable", false, "3.24.1", Tenths(TklWirelessLevels()), true) { Tap = true, Radio = 0 },
+        new(0x1644, "SteelSeries Apex Pro TKL Wireless Gen 3", false, "3.24.1", Tenths(TklWirelessLevels()), true) { Tap = true, Radio = 0x40 },
+        new(0x1626, "SteelSeries Apex Pro Mini Wireless, on its cable", false, "3.24.1", Tenths(MiniWirelessLevels()), null) { Tap = true, Radio = 0 },
+        new(0x1624, "SteelSeries Apex Pro Mini Wireless", false, "3.24.1", Tenths(MiniWirelessLevels()), null) { Tap = true, Radio = 0x40 },
     ];
+
+    static (int, byte, byte)[] Tenths((byte press, byte release)[] levels) => [.. levels.Select((l, i) => (i + 1, l.press, l.release))];
 
     /// <summary>The 68 analog keys by HID usage, in GG's table order.</summary>
     internal static readonly byte[] TklKeys =
@@ -65,7 +78,9 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         0xe1, 0x64, 0x1d, 0x1b, 0x06, 0x19, 0x05, 0x11, 0x10, 0x36, 0x37, 0x38, 0x87, 0xe5,
         0xe0, 0xe3, 0xe2, 0x8b, 0x2c, 0x8a, 0x88, 0xe6, 0xe7, 0xf0, 0xe4, 0x2a,
     ];
-    /// <summary>GG's (actuation, reset) raw pair for 0.1 … 4.0 mm in 0.1 mm steps on the TKL (2023).</summary>
+    /// <summary>The Mini's: its first key is Esc.</summary>
+    internal static readonly byte[] MiniKeys = [0x29, .. TklKeys.Skip(1)];
+    /// <summary>GG's (actuation, reset) raw pair for 0.1 … 4.0 mm in 0.1 mm steps on the TKL (2023), wired and wireless.</summary>
     static (byte press, byte release)[] TklLevels() =>
     [
         (5, 5), (5, 4), (6, 5), (8, 6), (10, 8), (12, 10), (14, 12), (16, 14), (18, 16), (21, 18),
@@ -73,6 +88,20 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         (62, 57), (68, 62), (74, 68), (81, 74), (88, 81), (95, 87), (104, 95), (114, 104), (124, 114), (134, 123),
         (147, 134), (161, 147), (175, 161), (189, 174), (197, 189), (206, 197), (215, 206), (224, 215), (224, 217), (224, 219),
     ];
+
+    /// <summary>The same for the wireless ones, where a key is released at the step before's depth, but for the last two.</summary>
+    static (byte press, byte release)[] Steps(byte[] press, byte next, byte last) =>
+        [.. press.Select((p, i) => (p, i switch { 0 => p, 1 => (byte)(p - 1), 38 => next, 39 => last, _ => press[i - 1] }))];
+    static (byte press, byte release)[] TklWirelessLevels() => Steps(
+    [
+        4, 4, 5, 7, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 31, 34, 38, 41, 45, 49,
+        54, 59, 65, 71, 78, 85, 93, 102, 112, 122, 134, 147, 162, 177, 186, 196, 206, 216, 216, 216,
+    ], 208, 210);
+    static (byte press, byte release)[] MiniWirelessLevels() => Steps(
+    [
+        6, 6, 7, 9, 11, 13, 15, 18, 20, 23, 25, 28, 31, 34, 38, 42, 46, 50, 54, 59,
+        64, 70, 76, 82, 89, 96, 104, 113, 123, 133, 145, 157, 171, 184, 192, 200, 208, 217, 217, 217,
+    ], 210, 212);
 
     /// <summary>Keys with a sensor, by HID usage (LGUI can't be changed this way, so it isn't here).</summary>
     static readonly byte[] OldKeys =
@@ -94,7 +123,8 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         return [.. tenths.Select((mm, i) => i == 0 ? (mm, t[1], t[1]) : i == tenths.Length - 1 ? (mm, t[^1], t[^2]) : (mm, t[2 * i + 2], t[2 * i + 1]))];
     }
 
-    const byte Rapid = 2, Normal = 0;
+    const byte Normal = 0;
+    byte Rapid => (byte)(_m.Radio is null ? 2 : 1);
     static readonly double[] Distances = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.5, 2.0];
 
     readonly Model _m;
@@ -116,7 +146,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
     public string Key { get; }
     public string Name => _m.Name;
     public string Kind => "Keyboard";
-    public string Source => _m.Old ? "SteelSeries protocol · from steelmc" : "SteelSeries protocol · from OpenMouse, omni and websteel";
+    public string Source => _m.Radio is not null ? "SteelSeries protocol · from OpenGG" : _m.Old ? "SteelSeries protocol · from steelmc" : "SteelSeries protocol · from OpenMouse, omni and websteel";
     public PeripheralCaps Caps { get; }
 
     internal SteelSeriesKeyboard(Model model, Transport io, IDisposable? owner = null)
@@ -125,8 +155,8 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         _io = io;
         _owner = owner;
         Key = $"steelseries/{model.Pid:X4}";
-        _keys = model.Old ? FittedOldKeys() : TklKeys;
-        _caps = KeyCap.Layout(navigation: model.Pid != 0x161E, numpad: model.Pid is 0x1610 or 0x1640);
+        _keys = model.Old ? FittedOldKeys() : model.Mini ? MiniKeys : TklKeys;
+        _caps = KeyCap.Layout(navigation: !model.Mini, numpad: model.Pid is 0x1610 or 0x1640);
         _drawn = [.. _caps.Select(c => c.Hid).Distinct()];
         _extras = [.. Extras()];
         Caps = new PeripheralCaps { ActuationMm = [.. model.Levels.Select(l => l.tenths / 10.0)], RapidTrigger = true, Keys = _caps, Extras = [.. _extras.Select(e => e.Setting)] };
@@ -142,7 +172,8 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         {
             yield return new(new() { Id = "rapidTap", Group = rapid, Label = "Rapid tap (of two keys, one counts)" }, () => _tapOn, on =>
             {
-                Send(_m.Old ? [0x1A, (byte)on] : [0x38, 0x66, (byte)on]);
+                if (_m.Radio is not null) { if (!Radio(0x17, (byte)on)) return; }
+                else Send(_m.Old ? [0x1A, (byte)on] : [0x38, 0x66, (byte)on]);
                 _tapOn = on;
             });
             yield return new(new() { Id = "rapidTapMode", Group = rapid, Label = "With both keys held", Choices = ["The last pressed counts", "The first of the pair counts", "The second of the pair counts", "Neither counts"] },
@@ -157,8 +188,9 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         if (_m.Old || _m.Tap)
             yield return new(new() { Id = "config", Group = kept, Label = "Config in use", Choices = five, Live = true, Loads = true }, () => _config, i =>
             {
-                Send(_m.Old ? [0x89, (byte)(i + 1)] : [0xB2, (byte)i]);
-                if (!_m.Old) { Thread.Sleep(100); Send([0x34]); } // as GG does after a switch
+                if (_m.Radio is not null) { if (!Radio(0x13, (byte)i) || !Radio(0x28, 0)) return; }
+                else Send(_m.Old ? [0x89, (byte)(i + 1)] : [0xB2, (byte)i]);
+                if (!_m.Old && _m.Radio is null) { Thread.Sleep(100); Send([0x34]); } // as GG does after a switch
                 _config = i;
                 Array.Clear(_now); // where they can't be read, the new config's values aren't known
                 _pairs = null;
@@ -188,7 +220,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
             {
                 if (Models.FirstOrDefault(m => m.Pid == dev.ProductID) is not { } model || !IsVendorCollection(dev) || dev.GetMaxOutputReportLength() != 65
                     || dev.GetMaxFeatureReportLength() < 513 || found.Any(f => f.Key == $"steelseries/{model.Pid:X4}") || !dev.TryOpen(out HidStream s)) continue;
-                var io = HidTransport(s, dev.GetMaxFeatureReportLength());
+                var io = HidTransport(s, dev.GetMaxFeatureReportLength(), model.Radio is not null);
                 if (model.Firmware is { } known && FirmwareOf(io) is var fw && fw != known)
                 {
                     AppConfig.Log?.Invoke($"steelseries: {model.Name} firmware {fw ?? "unknown"} isn't the one its commands were checked on ({known}); left alone");
@@ -216,10 +248,12 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         return d.Length >= 3 && d[0] == 0x06 && d[1] == 0xC0 && d[2] == 0xFF;
     }
 
-    static Transport HidTransport(HidStream s, int featureLength)
+    /// <param name="radio">A wireless keyboard: it answers features with an input report too, and later.</param>
+    static Transport HidTransport(HidStream s, int featureLength, bool radio)
     {
         var gate = new object(); // the screen is drawn from its own thread
-        s.ReadTimeout = 30;
+        int patience = radio ? 300 : 30;
+        s.ReadTimeout = patience;
         return (report, valid) =>
         {
             lock (gate)
@@ -228,11 +262,11 @@ public sealed class SteelSeriesKeyboard : IPeripheral
                 var buf = new byte[feature ? featureLength : 65];
                 report.AsSpan(0, Math.Min(report.Length, buf.Length)).CopyTo(buf);
                 // Replies carry no number: retry a few times, as a reply right after a write can get lost.
-                for (int attempt = 0; attempt < (valid is null ? 1 : 10); attempt++)
+                for (int attempt = 0; attempt < (valid is null || radio ? 1 : 10); attempt++)
                 {
                     if (feature) s.SetFeature(buf); else s.Write(buf);
                     if (valid is null) { Thread.Sleep(feature ? 13 : 5); return null; } // a write that arrives straight after another replaces it
-                    if (feature)
+                    if (feature && !radio)
                     {
                         Thread.Sleep(13);
                         var got = new byte[featureLength];
@@ -242,7 +276,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
                     }
                     var clock = Stopwatch.StartNew();
                     var r = new byte[65];
-                    while (clock.ElapsedMilliseconds < 30)
+                    while (clock.ElapsedMilliseconds < patience)
                     {
                         int n;
                         try { n = s.Read(r, 0, r.Length); } catch (TimeoutException) { break; }
@@ -256,6 +290,50 @@ public sealed class SteelSeriesKeyboard : IPeripheral
     }
 
     void Send(byte[] command) => _io([0, .. command], null);
+
+    // ---- the wireless ones
+
+    /// <summary>A wireless keyboard's own lighting was brought back for a moment, so what it was shown has to be sent again.</summary>
+    public static event Action? LightingReleased;
+    bool _linked = true; // the receiver has its keyboard
+    (int percent, bool charging)? _battery;
+
+    /// <summary>
+    /// Sends a command to a wireless keyboard and waits for its status. While it's shown lighting live it ignores commands,
+    /// so without an answer that's ended first (OpenGG found this).
+    /// </summary>
+    bool Radio(byte command, params byte[] body)
+    {
+        if (!_linked) return false;
+        command |= _m.Radio!.Value;
+        byte[]? reply = null;
+        for (int attempt = 0; attempt < 4 && reply is null; attempt++)
+        {
+            if (attempt > 0) { Send([(byte)(0x22 | _m.Radio.Value)]); Thread.Sleep(31); }
+            reply = _io([0, command, .. body], r => r.Length > 1 && r[0] == command);
+            if (reply is not null && attempt > 0) LightingReleased?.Invoke();
+        }
+        Thread.Sleep(31); // the shortest time between two commands that OpenGG found to work
+        if (reply is [_, 0, ..]) return true;
+        AppConfig.Log?.Invoke($"steelseries: {Name} {(reply is null ? "didn't answer" : $"refused ({reply[1]:X2})")} command {command:X2}");
+        return false;
+    }
+
+    /// <summary>Whether the keyboard is on, and its battery.</summary>
+    void ReadLink(byte radio)
+    {
+        if (radio != 0 && _io([0, 0xBC], r => r.Length > 1 && r[0] == 0xBC) is { } link) _linked = link[1] == 1; // no answer: as it was
+        if (!_linked)
+        {
+            // it comes back with its own config, so nothing that was set is known any more
+            Array.Clear(_now);
+            (_tapOn, _config, _pairs, _battery) = (-1, -1, null, null);
+            return;
+        }
+        // ponytail: 5 % steps from 1, as SteelSeries' wireless mice; nobody has compared it with GG on a keyboard
+        byte ask = (byte)(0x92 | radio);
+        if (_io([0, ask], r => r.Length > 1 && r[0] == ask) is { } b && (b[1] & 0x7F) is > 0 and var level) _battery = (Math.Min((level - 1) * 5, 100), (b[1] & 0x80) != 0);
+    }
 
     // ---- the 2019 command set
 
@@ -380,8 +458,13 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         {
             // Always the whole table, so every key's value has to be known.
             if (_keys.Any(k => !change.ContainsKey(k) && !now.ContainsKey(k))) return;
-            byte[] head = t == 0 ? [0x38, table, (byte)_keys.Length, 0] : [0x38, table, (byte)_keys.Length];
-            SendFeature([.. head, .. _keys.SelectMany(k => (change.GetValueOrDefault(k) ?? now[k]).Prepend(k))]);
+            byte count = (byte)_keys.Length;
+            var rows = _keys.SelectMany(k => (change.GetValueOrDefault(k) ?? now[k]).Prepend(k));
+            if (_m.Radio is not null)
+            {
+                if (!(t == 0 ? Radio(0x2F, [0, count, .. rows]) : Radio(t == 1 ? (byte)0x36 : (byte)0x37, [count, .. rows]))) return;
+            }
+            else SendFeature(t == 0 ? [0x38, table, count, 0, .. rows] : [0x38, table, count, .. rows]);
         }
         foreach (var (k, v) in change) now[k] = v;
         _now[t] = now;
@@ -430,9 +513,10 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     void SetPairs(List<(byte a, byte b, byte mode)> pairs)
     {
-        _pairs = pairs;
         var slots = Enumerable.Range(0, 10).SelectMany(i => i < pairs.Count ? new byte[] { (byte)i, pairs[i].a, pairs[i].b, pairs[i].mode, 0, 0 } : [(byte)i, 0, 0, 0, 0, 0]);
-        Send(_m.Old ? [0x1B, 10, .. slots] : [0x38, 0x67, 10, .. slots]);
+        if (_m.Radio is not null) { if (!Radio(0x18, [10, .. slots])) return; }
+        else Send(_m.Old ? [0x1B, 10, .. slots] : [0x38, 0x67, 10, .. slots]);
+        _pairs = pairs;
     }
 
     void SendFeature(byte[] command) => _io([0, .. command], null);
@@ -458,6 +542,12 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     public PeripheralState Read()
     {
+        if (_m.Radio is { } radio)
+        {
+            ReadLink(radio);
+            return !_linked ? new() { Connected = false }
+                : new() { Connected = true, BatteryPercent = _battery?.percent, Charging = _battery?.charging, Extras = RazerExtra.ReadAll(_extras) };
+        }
         if (_m.Old)
         {
             _config = ReadConfig() ?? _config;
@@ -484,6 +574,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     public void Apply(PeripheralSettings want, PeripheralState now)
     {
+        if (!_linked) return; // the device list applies them when it's back
         for (int t = 0; t < (HasDistance ? 3 : 2); t++) ApplyKeys(t, want);
         RazerExtra.ApplyAll(_extras, want, now);
     }
@@ -504,11 +595,13 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         {
             _screen = what;
             _shown = [];
-            if (what == 0) { _redraw?.Dispose(); _redraw = null; Send(_m.Old ? [0x69] : [0x1F, 0x82]); }
+            if (what == 0) { _redraw?.Dispose(); _redraw = null; if (_m.Radio is not null) Radio(0x0B, new byte[640]); else Send(_m.Old ? [0x69] : [0x1F, 0x82]); }
             else
             {
                 _redraw ??= new Timer(_ => Redraw());
-                _redraw.Change(0, what > 2 ? 100 : 1000); // what moves, ten times a second
+                // What moves, ten times a second. ponytail: once a second on the wireless ones, for the battery and because
+                // each picture can interrupt live lighting; faster if someone with one says it's fine.
+                _redraw.Change(0, what > 2 && _m.Radio is null ? 100 : 1000);
             }
         }
     }
@@ -518,10 +611,12 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         if (!Monitor.TryEnter(_screenLock)) return;
         try
         {
-            if (_screen == 0 || DrawScreen?.Invoke(_screen) is not { } pixels) return;
+            if (_screen == 0 || !_linked || DrawScreen?.Invoke(_screen) is not { } pixels) return;
             // The same picture again only once a second, so the keyboard doesn't go back to its own.
-            if (pixels.AsSpan().SequenceEqual(_shown) && Environment.TickCount64 - _shownAt < 950) return;
-            SendFeature([.. _m.Old ? new byte[] { 0x61 } : [0x1F, 0x81], .. Pack(pixels, _m.ScreenColumns == true)]);
+            if (pixels.AsSpan().SequenceEqual(_shown) && Environment.TickCount64 - _shownAt < (_m.Radio is null ? 950 : 9950)) return;
+            var picture = Pack(pixels, _m.ScreenColumns == true);
+            if (_m.Radio is not null) { if (!Radio(0x0A, picture)) return; }
+            else SendFeature([.. _m.Old ? new byte[] { 0x61 } : [0x1F, 0x81], .. picture]);
             (_shown, _shownAt) = (pixels, Environment.TickCount64);
         }
         catch { } // unplugged: the device list notices

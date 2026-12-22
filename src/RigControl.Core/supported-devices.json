@@ -1742,6 +1742,12 @@
 "source": "SteelSeries protocol (websteel data)"
 },
 {
+"name": "SteelSeries Apex Pro Mini Wireless (receiver or cable, firmware 3.24.1)",
+"kind": "Keyboard",
+"features": "actuation depth and rapid trigger per key, rapid tap, onboard configs, battery",
+"source": "SteelSeries protocol (OpenGG data)"
+},
+{
 "name": "SteelSeries Apex Pro TKL (2019) (firmware 4.16.8)",
 "kind": "Keyboard",
 "features": "actuation depth and rapid trigger per key, rapid tap, key remapping, onboard configs, screen",
@@ -1758,6 +1764,18 @@
 "kind": "Keyboard",
 "features": "actuation depth and rapid trigger per key, screen",
 "source": "SteelSeries protocol (omni data)"
+},
+{
+"name": "SteelSeries Apex Pro TKL Wireless (2023, receiver or cable)",
+"kind": "Keyboard",
+"features": "actuation depth and rapid trigger per key, rapid tap, onboard configs, battery, screen",
+"source": "SteelSeries protocol (OpenGG data)"
+},
+{
+"name": "SteelSeries Apex Pro TKL Wireless Gen 3 (receiver or cable, firmware 3.24.1)",
+"kind": "Keyboard",
+"features": "actuation depth and rapid trigger per key, rapid tap, onboard configs, battery, screen",
+"source": "SteelSeries protocol (OpenGG data)"
 },
 {
 "name": "Razer BlackWidow 2019",
