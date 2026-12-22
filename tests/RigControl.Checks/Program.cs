@@ -1,6 +1,54 @@
 using RigControl.Core;
 
 if (args.Contains("--probe")) { Probe(); return 0; }
+if (args.Contains("--razer-try"))
+{
+    // Changes settings on the Razer mice and microphones plugged in, one at a time: change, read back, put back, read again.
+    // Only ones it can put back exactly: nothing that isn't set, and of the buttons only the two side ones.
+    AppConfig.Log = m => Console.WriteLine($"      {m}");
+    int bad = 0;
+    foreach (var p in (IPeripheral[])[.. RazerMouse.FindAll(), .. RazerMicrophone.FindAll()])
+    {
+        var before = p.Read();
+        Console.WriteLine($"{p.Key} {p.Name}");
+        void Try(string what, PeripheralSettings change, PeripheralSettings restore, Func<PeripheralState, bool> changed)
+        {
+            bool took = false, back = false;
+            try { p.Apply(change, p.Read()); took = changed(p.Read()); }
+            catch (Exception e) { Console.WriteLine($"      {e.Message}"); }
+            finally
+            {
+                // A busy moment (another program talking to the device) mustn't leave it changed.
+                for (int i = 0; i < 5 && !back; i++)
+                    try { if (i > 0) Thread.Sleep(100); p.Apply(restore, p.Read()); back = p.Read().SameAs(before); } catch { }
+            }
+            if (!took || !back) bad++;
+            Console.WriteLine($"   {(took ? "ok  " : "FAIL")} {what}{(back ? ", put back" : "  -- NOT PUT BACK")}");
+        }
+        if (before is { Stages: { Count: > 1 } st, ActiveStage: int active, Dpi: int dpi })
+        {
+            int other = active == 1 ? 1 : 0; // a stage that isn't in use
+            List<int> moved = [.. st];
+            moved[other] += 100;
+            Try($"DPI stage {other + 1}: {st[other]} -> {moved[other]}", new() { Stages = moved, ActiveStage = active, Dpi = dpi }, new() { Stages = st, ActiveStage = active, Dpi = dpi }, s => s.Stages?.SequenceEqual(moved) == true);
+            Try($"DPI: {dpi} -> {dpi - 100}", new() { Dpi = dpi - 100 }, new() { Stages = st, ActiveStage = active, Dpi = dpi }, s => s.Dpi == dpi - 100);
+        }
+        if (before.PollRate is int hz && p.Caps.PollRates.FirstOrDefault(r => r != hz) is > 0 and var rate)
+            Try($"polling: {hz} -> {rate} Hz", new() { PollRate = rate }, new() { PollRate = hz }, s => s.PollRate == rate);
+        foreach (var x in p.Caps.Extras)
+        {
+            if (before.Extras?.TryGetValue(x.Id, out var was) != true || was < 0) continue;
+            bool button = x.Id.StartsWith("button");
+            if (button && (was == 0 || x.Id is not ("button4" or "button5" or "button4shift" or "button5shift"))) continue;
+            int to = button ? Array.IndexOf(x.Choices, "Key: F24") : x.Choices.Length > 0 ? (was + 1) % x.Choices.Length : x.Max > x.Min ? (was < x.Max ? was + 1 : was - 1) : 1 - was;
+            string Say(int v) => x.Choices.Length > 0 ? x.Choices[v] : x.Max > x.Min ? v + x.Unit : v == 1 ? "on" : "off";
+            Try($"{x.Group}: {x.Label}: {Say(was)} -> {Say(to)}", new() { Extras = new() { [x.Id] = to } }, new() { Extras = new() { [x.Id] = was } }, s => s.Extras?.GetValueOrDefault(x.Id, -1) == to);
+        }
+        Console.WriteLine($"   everything as it was: {(p.Read().SameAs(before) ? "yes" : "NO")}");
+        p.Dispose();
+    }
+    return bad;
+}
 if (args.Contains("--razer"))
 {
     // Read-only: what each Razer device reports. Never writes a setting.
@@ -979,9 +1027,9 @@ else Console.WriteLine("skip rivalcfg checks (liquidctl runtime not fetched)");
         return r;
     });
     var ms = mic.Read();
-    Check(mic.Kind == "Microphone" && ms.Extras is { Count: 7 } x && x["gain"] == 2 && x["gate"] == 0 && x["dial"] == 0 && x["peak"] == 1 && x["dialMic"] == 1, "Razer Seiren: automatic gain, no gate, dial on the microphone, indicators on");
+    Check(mic.Kind == "Microphone" && ms.Extras is { Count: 6 } x && x["gain"] == 2 && !x.ContainsKey("gate") && x["dial"] == 0 && x["peak"] == 1 && x["dialMic"] == 1, "Razer Seiren: automatic gain, no noise gate (it doesn't keep it), dial on the microphone, indicators on");
     mic.Apply(new PeripheralSettings { Extras = new() { ["gain"] = 1, ["gate"] = 1, ["peak"] = 1 } }, ms);
-    Check(writes.SequenceEqual(["1f 0816 3 010100", "1f 0816 3 010001", "1f 0816 3 010201"]) && mic.Read().Extras!["gain"] == 1, "Razer Seiren: one gain processor goes off before the other comes on; what's the same isn't sent");
+    Check(writes.SequenceEqual(["1f 0816 3 010100", "1f 0816 3 010001"]) && mic.Read().Extras!["gain"] == 1, "Razer Seiren: one gain processor goes off before the other comes on; what's the same, or not offered, isn't sent");
     // The shortened report: bytes and checksum as the real microphone takes them, and another program's reply passed over.
     byte[]? sent = null; int asks = 0;
     var short64 = RazerExtra.NumberedTransport(b => sent = b, r => { asks++; r[1] = 2; r[7] = 8; r[8] = (byte)(asks == 1 ? 0x03 : 0x96); r[9] = 7; }, 0x07, 64, 1, 63, 0);

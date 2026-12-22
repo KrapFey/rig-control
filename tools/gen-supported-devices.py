@@ -118,7 +118,7 @@ for pid, d in headsets["devices"].items():
     feats += ["sidetone"] if pid != "05A4" else []
     feats += ["auto-off"] + (["EQ preset"] if d["link"] == "t3" else [])
     add(d["name"], "Headset", ", ".join(feats), "Razer protocol (UnSynapsed data)")
-add("Razer Seiren V3 Chroma", "Microphone", "gain control, noise gate, front dial, indicator lights", "Razer protocol (UnSynapsed data)")
+add("Razer Seiren V3 Chroma", "Microphone", "gain control, front dial, indicator lights", "Razer protocol (UnSynapsed data)")
 add("Razer Seiren V3 Mini", "Microphone", "mute", "Razer protocol (UnSynapsed data)")
 
 # --- SteelSeries mice: rivalcfg profiles in the bundled runtime

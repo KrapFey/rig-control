@@ -144,7 +144,7 @@ public static class Demo
             new PeripheralState { Performance = 0, FanRpm = 3200, CpuBoost = 1, GpuBoost = 1, BatteryCare = true }),
         new DemoPeripheral("demo/mic", "Streaming microphone", "Microphone",
             new PeripheralCaps { Extras = new RazerMicrophone(0x056F, (_, _, _, _, _) => null).Caps.Extras },
-            new PeripheralState { Extras = new() { ["gain"] = 2, ["gate"] = 0, ["dial"] = 0, ["peak"] = 1, ["muteLight"] = 1, ["dialHeadphones"] = 1, ["dialMic"] = 1 } }),
+            new PeripheralState { Extras = new() { ["gain"] = 2, ["dial"] = 0, ["peak"] = 1, ["muteLight"] = 1, ["dialHeadphones"] = 1, ["dialMic"] = 1 } }),
     ];
 
     // ---------------- RGB devices

@@ -3,10 +3,11 @@ using HidSharp;
 namespace RigControl.Core;
 
 /// <summary>
-/// The settings a Razer Seiren keeps itself: gain control, noise gate, front dial and indicator lights on the V3 Chroma,
-/// mute on the V3 Mini. Its lighting is on the Lighting page (Seiren.cs). Commands from UnSynapsed (MIT); reading them
-/// was checked on a V3 Chroma (firmware 1.0), which answers all but the radio voice EQ and, in the form expected, the
-/// mute button's mode, so those two aren't offered.
+/// The settings a Razer Seiren keeps itself: gain control, front dial and indicator lights on the V3 Chroma,
+/// mute on the V3 Mini. Its lighting is on the Lighting page (Seiren.cs). Commands from UnSynapsed (MIT); all
+/// offered here were changed and read back on a V3 Chroma (firmware 1.0). Not offered: the noise gate (08/16, input 2),
+/// which it acknowledges but leaves off, the radio voice EQ, which it refuses, and the mute button's mode, whose answer
+/// isn't in the form expected.
 /// </summary>
 public sealed class RazerMicrophone : IPeripheral
 {
@@ -34,7 +35,6 @@ public sealed class RazerMicrophone : IPeripheral
             :
             [
                 new(new() { Id = "gain", Group = "Microphone", Label = "Gain control", Choices = ["Off", "Limiter", "Automatic gain"] }, ReadGain, WriteGain),
-                Input("gate", "Noise gate", 2),
                 new(new() { Id = "dial", Group = "Microphone", Label = "Front dial", Choices = ["Microphone volume", "Headphone volume"] },
                     () => Flag(8, 0x98, 2, [Profile], 1), v => _io(Tid, 8, 0x18, 2, [Profile, (byte)v])),
                 new(new() { Id = "peak", Group = "Indicator lights", Label = "Light up when too loud" },
@@ -45,9 +45,6 @@ public sealed class RazerMicrophone : IPeripheral
             ];
         Caps = new PeripheralCaps { Extras = [.. _extras.Select(e => e.Setting)] };
     }
-
-    RazerExtra Input(string id, string label, byte n) => new(new() { Id = id, Group = "Microphone", Label = label },
-        () => Flag(8, 0x96, 3, [Profile, n], 2), v => _io(Tid, 8, 0x16, 3, [Profile, n, (byte)v]));
 
     RazerExtra Indicator(string id, string label, byte n) => new(new() { Id = id, Group = "Indicator lights", Label = label },
         () => Flag(0x0F, 0x92, 3, [Profile, n], 2), v => _io(Tid, 0x0F, 0x12, 3, [Profile, n, (byte)v]));

@@ -12862,7 +12862,7 @@
 {
 "name": "Razer Seiren V3 Chroma",
 "kind": "Microphone · Lighting",
-"features": "gain control, noise gate, front dial, indicator lights, RGB lighting (built-in driver)",
+"features": "gain control, front dial, indicator lights, RGB lighting (built-in driver)",
 "source": "Razer protocol (UnSynapsed data) · RigControl"
 },
 {

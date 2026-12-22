@@ -78,7 +78,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     (one depth for every key) with rapid trigger on the V3s.
   - **Razer headsets** (36 connections: BlackShark V2 HyperSpeed, V2 Pro (2023), V3, V3 Pro and V3 X, Kraken V4 family,
     Barracuda, Kraken Kitty V3): sidetone, auto-off, battery on most, EQ presets on the V3 X family.
-  - **Razer Seiren V3 Chroma:** gain control, noise gate, what the front dial does and the indicator lights.
+  - **Razer Seiren V3 Chroma:** gain control, what the front dial does and the indicator lights.
   - **Keyboards with adjustable switches:** actuation depth for every analog key on the SteelSeries Apex Pro
     TKL (2023, wired) and Apex Pro Gen 3 (firmware 4.16.8), plus rapid trigger on the TKL (2023). Only live settings
     are written, never the keyboard's saved profiles.
@@ -157,6 +157,7 @@ tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --logitech # Logitech mice found and their state
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --via      # VIA keyboards found and their lighting
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --seiren   # Seiren V3 Chroma: lights its LEDs one at a time (writes lighting; exit RigControl first)
+tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --razer-try   # Razer mice and Seiren: changes each setting, reads it back and puts it back (exit RigControl first)
 ```
 
 `-p:UiTest=true` builds a copy that runs without admin and never touches fans, for UI automation
