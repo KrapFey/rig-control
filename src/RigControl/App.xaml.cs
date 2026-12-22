@@ -169,6 +169,18 @@ public partial class App : Application
             ConfigChanged();
         });
 
+        Peripherals.ConfigSwitched += key => Ui.TryEnqueue(() =>
+        {
+            if (!Config.Peripherals.TryGetValue(key, out var s)) return;
+            var host = Peripherals.Devices.FirstOrDefault(d => d.Key == key)?.Caps.Extras.Where(e => e.Host).Select(e => e.Id).ToHashSet() ?? [];
+            Config.Peripherals[key] = new() { Extras = s.Extras?.Where(e => host.Contains(e.Key)).ToDictionary() };
+            Log($"peripheral {key}: another of its own configs is in use, settings saved for the last one forgotten");
+            PeripheralSettingsChanged();
+        });
+        SteelSeriesKeyboard.DrawScreen = what => what == 2
+            ? TrayArt.Screen(DateTime.Now.ToShortTimeString(), DateTime.Now.ToString("ddd d MMM"))
+            : TrayArt.Screen($"CPU {Live.CpuSensor(Hub.Temps)?.Value ?? double.NaN:0}°", $"GPU {Live.GpuSensor(Hub.Temps)?.Value ?? double.NaN:0}°");
+
         Lighting = new LightingEngine(id => Hub.Temps.FirstOrDefault(t => t.Id == id)?.Value);
         Lighting.Apply(Config.Lighting);
         // Locked: the lights go dark, when that's switched on in Settings.

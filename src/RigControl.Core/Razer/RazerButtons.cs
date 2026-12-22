@@ -20,7 +20,7 @@ sealed class RazerButtons(byte tid, bool manyProfiles, RazerKeyboard.Transport i
     ];
 
     const string Kept = "Something else (kept)"; // a macro, say: shown, and never written
-    static readonly (string label, byte[] binding)[] Actions = Build();
+    internal static readonly (string label, byte[] binding)[] Actions = Build();
 
     static (string, byte[])[] Build()
     {

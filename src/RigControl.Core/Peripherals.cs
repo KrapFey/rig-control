@@ -25,6 +25,12 @@ public sealed record ExtraSetting
     /// old value doesn't come back over a newer one.
     /// </summary>
     public bool Live { get; init; }
+    /// <summary>What to ask before a choice is sent, when it can't be taken back (null: nothing).</summary>
+    public string? Confirm { get; init; }
+    /// <summary>Picking one brings up settings kept in the device, so what RigControl saved for it is forgotten, except <see cref="Host"/> ones.</summary>
+    public bool Loads { get; init; }
+    /// <summary>Done by RigControl itself, not kept in the device.</summary>
+    public bool Host { get; init; }
 }
 
 /// <summary>What a device can do. Anything null/false isn't offered for that device.</summary>
@@ -250,6 +256,12 @@ public sealed class PeripheralHub : IDisposable
     /// take it into the saved settings, or the next re-apply would undo the button press. Raised on the hub thread.
     /// </summary>
     public event Action<string, PeripheralState>? ChangedOnDevice;
+
+    /// <summary>
+    /// A device now uses another of the configs kept in it (see <see cref="ExtraSetting.Loads"/>): the app forgets what it saved
+    /// for the last one. Raised on the hub thread.
+    /// </summary>
+    public event Action<string>? ConfigSwitched;
     int _watchers;
     readonly Dictionary<string, PeripheralState> _lastRead = [];
 
@@ -392,7 +404,11 @@ public sealed class PeripheralHub : IDisposable
                 var state = d.Read();
                 // A headset that was off gets what was changed meanwhile when it's back.
                 bool back = state.Connected == true && _lastRead.TryGetValue(d.Key, out var was) && was.Connected == false;
-                if ((apply || back) && saved.TryGetValue(d.Key, out var s))
+                // Another of the configs kept in the device came up: what was saved for the last one doesn't belong to it.
+                if (d.Caps.Extras.FirstOrDefault(e => e.Loads)?.Id is { } loads && state.Extras is { } x && x.GetValueOrDefault(loads, -1) is >= 0 and var config
+                    && _lastRead.TryGetValue(d.Key, out var before) && before.Extras?.GetValueOrDefault(loads, config) is int old && old != config)
+                    ConfigSwitched?.Invoke(d.Key);
+                else if ((apply || back) && saved.TryGetValue(d.Key, out var s))
                 {
                     d.Apply(s, state);
                     state = d.Read();

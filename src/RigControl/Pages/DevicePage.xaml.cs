@@ -129,9 +129,20 @@ public sealed partial class DevicePage : Page
         if (sender is ComboBox { DataContext: PeripheralCard card } box && Picked(box)) card.PollIndex = box.SelectedIndex;
     }
 
-    void Extra_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    async void Extra_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (sender is ComboBox { DataContext: ExtraVm x, SelectedIndex: >= 0 } box && Picked(box)) x.Pick(box.SelectedIndex);
+        if (sender is not ComboBox { DataContext: ExtraVm x, SelectedIndex: >= 0 and var picked } box || !Picked(box)) return;
+        if (x.Confirm is { } text)
+        {
+            box.SelectedIndex = -1; // it's done once, not a setting that stays
+            var ask = new ContentDialog
+            {
+                XamlRoot = XamlRoot, Title = $"{x.Label} {x.Choices[picked]}?", Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap },
+                PrimaryButtonText = "Save", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
+            };
+            if (await ask.ShowAsync() != ContentDialogResult.Primary) return;
+        }
+        x.Pick(picked);
     }
 
     void Extra_Toggled(object sender, RoutedEventArgs e)

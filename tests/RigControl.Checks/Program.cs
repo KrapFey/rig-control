@@ -101,6 +101,35 @@ if (args.Contains("--logitech"))
     }
     return 0;
 }
+if (args.Contains("--apex")) // the Apex Pro plugged in: what it reads; with --try, temporary changes, each put back
+{
+    foreach (var kb in SteelSeriesKeyboard.FindAll())
+    {
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        var was = kb.Read();
+        long first = time.ElapsedMilliseconds; time.Restart(); kb.Read();
+        string Show(PeripheralState s) => $"{s.ActuationMm} mm, rapid trigger {s.RapidTrigger}, {string.Join(" ", s.Extras!.Select(e => $"{e.Key}={e.Value}"))}";
+        Console.WriteLine($"{kb.Name}: {Show(was)}\n  first reading {first} ms, next {time.ElapsedMilliseconds} ms");
+        if (args.Contains("--try"))
+        {
+            void Try(string what, int value)
+            {
+                int old = was.Extras!.GetValueOrDefault(what, -99);
+                kb.Apply(new() { Extras = new() { [what] = value } }, kb.Read());
+                int got = kb.Read().Extras!.GetValueOrDefault(what, -99);
+                if (old >= 0) kb.Apply(new() { Extras = new() { [what] = old } }, kb.Read());
+                Console.WriteLine($"  {what}: {old} -> {value}, reads {got}, {(got == value ? "ok" : "NOT TAKEN")}; back to {kb.Read().Extras!.GetValueOrDefault(what, -99)}");
+            }
+            foreach (var (what, value) in new[] { ("rapidDistance", 4), ("rapidTap", 1), ("rapidTapKeys", 2), ("rapidTapMode", 3), ("key39", 2), ("key47", 9), ("keyE3", 2), ("deepW", 1), ("screen", 2) }) Try(what, value);
+            // The config in use loaded again from the keyboard's flash is the surest way back.
+            int config = was.Extras!["config"];
+            Try("config", config == 1 ? 2 : 1);
+            Console.WriteLine($"  now {Show(kb.Read())}\n  as before: {kb.Read().SameAs(was)}");
+        }
+        kb.Dispose();
+    }
+    return 0;
+}
 if (args.Contains("--via"))
 {
     // Read-only: VIA keyboards found and their lighting. Never writes a setting.
@@ -681,6 +710,7 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
     byte[] notFitted = [0x89, 0x64, 0x32, 0x87, 0x88, 0x8A, 0x8B];
     SteelSeriesKeyboard.Transport gen3 = (req, valid) =>
     {
+        req = [.. req, .. new byte[65]]; // sent padded
         int cmd = req[1], n = req[2];
         if (cmd == 0x31) { for (int i = 0; i < n; i++) points[req[3 + i * 3]] = (req[4 + i * 3], req[5 + i * 3]); writes++; return null; }
         int stride = cmd == 0xDA ? 5 : 3;
@@ -699,10 +729,10 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
         }
         return valid is null || valid(reply) ? reply : null;
     };
-    var g3 = new SteelSeriesKeyboard(SteelSeriesKeyboard.Family.Gen3, gen3);
-    Check(g3.Caps.ActuationMm.Length == 20 && !g3.Caps.RapidTrigger, "Apex Pro Gen 3: 20 firmware actuation levels, no rapid trigger claimed");
+    var g3 = new SteelSeriesKeyboard(Array.Find(SteelSeriesKeyboard.Models, m => m.Pid == 0x1640)!, gen3);
+    Check(g3.Caps.ActuationMm.Length == 20 && g3.Caps.RapidTrigger, "Apex Pro Gen 3: 20 firmware actuation levels and rapid trigger");
     Check(g3.Read().ActuationMm == 1.8, "Apex Pro Gen 3: actuation read back as the nearest firmware level (raw 50 -> 1.8 mm)");
-    Check(SteelSeriesKeyboard.Gen3Level(0.1) == (5, 5) && SteelSeriesKeyboard.Gen3Level(4.0) == (215, 210) && SteelSeriesKeyboard.Gen3Level(1.0) == (23, 21),
+    Check(g3.Level(0.1) == (5, 5) && g3.Level(4.0) == (215, 210) && g3.Level(1.0) == (23, 21),
         "Apex Pro Gen 3: mm -> press/release points match apex-analog's table");
     g3.Apply(new PeripheralSettings { ActuationMm = 1.0 }, g3.Read());
     Check(writes == 3 && points.Count == 60 && points.Values.All(p => p == (23, 21)) && !points.ContainsKey(0xE3) && notFitted.All(h => !points.ContainsKey(h)),
@@ -713,13 +743,88 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
 
     // TKL (2023): write-only feature frames.
     var frames = new List<byte[]>();
-    var tkl = new SteelSeriesKeyboard(SteelSeriesKeyboard.Family.Tkl2023, (req, _) => { frames.Add(req); return null; });
+    var tkl = new SteelSeriesKeyboard(Array.Find(SteelSeriesKeyboard.Models, m => m.Pid == 0x1628)!, (req, _) => { frames.Add(req); return null; });
     tkl.Apply(new PeripheralSettings { ActuationMm = 0.5, RapidTrigger = true }, tkl.Read());
     Check(frames.Count == 2, "Apex Pro TKL 2023: one actuation frame and one rapid-trigger frame");
     var f = frames[0];
     Check(f[0] == 0 && f[1] == 0x38 && f[2] == 0x61 && f[3] == 68 && f[4] == 0 && f[5] == 0x35 && f[6] == 10 && f[7] == 8 && f.Length == 5 + 68 * 3,
         "Apex Pro TKL 2023: 00 38 61 44 00 {hid, 10, 8}×68 for 0.5 mm");
     Check(frames[1][1] == 0x38 && frames[1][2] == 0x62 && frames[1][3] == 68 && frames[1][5] == 2 && frames[1].Length == 4 + 68 * 2, "Apex Pro TKL 2023: rapid trigger as release mode 2 on all 68 keys");
+
+    // The original Apex Pro: the frames that worked on a real one, on a board that keeps what it's sent, with a second config.
+    {
+        var sent = new List<string>();
+        byte config = 1;
+        var bound = new Dictionary<(byte, byte), byte[]>();
+        byte[] tap = [0], pairs = new byte[60], deep = [255, 255];
+        byte distance = 2;
+        var apex = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models[0], (req, valid) =>
+        {
+            var r = new byte[64];
+            if (valid is null) sent.Add(Convert.ToHexString(req.AsSpan(1)));
+            req = [.. req, .. new byte[65]]; // sent padded
+            byte cmd = req[1];
+            switch (cmd)
+            {
+                case 0x1A: tap = [req[2]]; break;
+                case 0x1B: Array.Clear(pairs); req.AsSpan(3, 60).CopyTo(pairs); break;
+                case 0x34: distance = req[4]; break;
+                case 0x33: deep = req[5..7]; break;
+                case 0x63: bound[(req[2], req[4])] = req[5..10]; break;
+                case 0x89: config = req[2]; bound.Clear(); break;
+                case 0xE2: r[0] = config; break;
+                case 0x9A: r[0] = tap[0]; break;
+                case 0x9B: r[0] = 0x9B; r[2] = 10; pairs.CopyTo(r, 3); break;
+                case 0xE3: for (int i = 0; i < req[3]; i++) { byte h = req[4 + i * 6]; r[i * 6] = h; (bound.TryGetValue((req[2], h), out var b) ? b : [0x51, h, 0, 0, 0]).CopyTo(r, i * 6 + 1); } break;
+                case 0xB3: r[0] = req[4]; deep.CopyTo(r, 1); break;
+                default:
+                    int stride = cmd == 0xDA ? 5 : cmd == 0xB1 ? 3 : 2;
+                    for (int i = 0; i < req[2]; i++) { r[i * stride] = req[3 + i * stride]; r[i * stride + 1] = cmd switch { 0xB1 => 50, 0xB4 => distance, _ => 0 }; }
+                    break;
+            }
+            return valid is null || valid(r) ? r : null;
+        });
+        void Set(string id, int v) { sent.Clear(); apex.Apply(new() { Extras = new() { [id] = v } }, apex.Read()); }
+        int Now(string id) => apex.Read().Extras!.GetValueOrDefault(id, -99);
+        Check(apex.Read() is { ActuationMm: 1.8, RapidTrigger: false } && Now("rapidDistance") == 1 && Now("config") == 0 && Now("key39") == 1 && Now("deepW") == 0 && Now("rapidTapKeys") == -1, "Apex Pro: depth, distance, config and keys read");
+        Set("rapidTapKeys", 2); Set("rapidTapMode", 1); Set("rapidTap", 1); Set("rapidDistance", 4);
+        Check(Now("rapidTapKeys") == 2 && Now("rapidTapMode") == 1 && Now("rapidTap") == 1 && Now("rapidDistance") == 4 && Convert.ToHexString(pairs).StartsWith("000407010000011A1601"), "Apex Pro: rapid tap's keys, winner and distance set and read back");
+        int escape = Array.IndexOf(apex.Caps.Extras.First(e => e.Id == "key39").Choices, "Key: Esc"), copy = Array.IndexOf(apex.Caps.Extras.First(e => e.Id == "key39").Choices, "Key: Ctrl + C");
+        Set("key39", escape);
+        Check(sent is ["630001395129000000"] && Now("key39") == escape, "Apex Pro: Caps Lock sends Esc, as steelmc writes it");
+        Set("key47", copy); Set("deepW", 1);
+        Check(bound[(0, 0x47)] is [0x51, 0xE0, 6, 0, 0] && bound[(2, 0x1A)] is [0x51, 0xE1, 0, 0, 0] && deep is [201, 180] && Now("deepW") == 1, "Apex Pro: a key combination, and Shift on a deep W");
+        Set("key39", 0);
+        Check(sent.Count == 0, "Apex Pro: \"kept\" writes nothing");
+        Set("saveConfig", 4);
+        Check(sent is ["0905"] && Now("saveConfig") == -1, "Apex Pro: saving is one command, sent only when picked");
+        Set("config", 1);
+        Check(sent[0] == "8902" && Now("config") == 1 && Now("key39") == 1, "Apex Pro: another config, and its keys read again");
+    }
+    // The Mini's and TKL Gen 3's frames.
+    {
+        var sent = new List<byte[]>();
+        var mini = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == 0x161E), (req, v) => { if (v is null) sent.Add(req[1..]); return null; });
+        mini.Apply(new() { ActuationMm = 1.8, Extras = new() { ["rapidTap"] = 1, ["config"] = 0 } }, mini.Read());
+        Check(sent[0] is [0x38, 0x61, 68, 0, 0x35, 50, 46, ..] && sent[1] is [0x38, 0x66, 1] && sent[2] is [0xB2, 0] && sent[3] is [0x34] && mini.Caps.Extras.All(e => e.Id is not ("screen" or "saveConfig")), "Apex Pro Mini: depth, rapid tap and config frames as websteel sends them");
+        byte[] table = [];
+        var g3tkl = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == 0x1642), (req, v) =>
+        {
+            int stride = req[2] == 0x61 ? 3 : 2, head = req[2] == 0x61 ? 5 : 4;
+            if (v is null) { if (req[2] == 0x61) table = req[5..]; return null; }
+            var r = new byte[644];
+            (r[0], r[2], r[3]) = (0xB8, req[2], 68);
+            for (int i = 0; i < 68; i++) { r[head + i * stride] = 4; r[head + i * stride + 1] = req[2] switch { 0x61 => table.Length > 0 ? table[i * 3 + 1] : (byte)40, 0x62 => 2, _ => 2 }; }
+            return v(r) ? r : null;
+        });
+        var before = g3tkl.Read();
+        g3tkl.Apply(new() { ActuationMm = 0.6 }, before);
+        Check(before is { ActuationMm: 1.8, RapidTrigger: true } && before.Extras!["rapidDistance"] == 1 && g3tkl.Read().ActuationMm == 0.6, "Apex Pro TKL Gen 3: depth, rapid trigger and distance read back");
+    }
+    Check(SteelSeriesKeyboard.FirmwareOf((_, v) => { var r = new byte[64]; "X"u8.CopyTo(r); r[0] = 0x90; r[1] = 0; "4.16.8"u8.CopyTo(r.AsSpan(2)); return v!(r) ? r : null; }) == "4.16.8"
+        && SteelSeriesKeyboard.FirmwareOf((_, v) => { var r = new byte[64]; "4.16.8"u8.CopyTo(r); return v!(r) ? r : null; }) == "4.16.8", "Apex Pro: firmware version in both forms");
+    var dot = new bool[128 * 40]; dot[9 * 128 + 10] = true;
+    Check(SteelSeriesKeyboard.Pack(dot, false)[9 * 16 + 1] == 0x20 && SteelSeriesKeyboard.Pack(dot, true)[128 + 10] == 2, "Apex Pro: screen packed in rows or columns");
 }
 
 // --- VIA keyboards, against a simulated QMK board

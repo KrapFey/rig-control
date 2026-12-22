@@ -53,6 +53,24 @@ static class TrayArt
         return icon;
     }
 
+    /// <summary>Two lines of text on a keyboard's 128 × 40 screen: row by row, true for a lit pixel.</summary>
+    public static bool[] Screen(string top, string bottom)
+    {
+        using var bmp = new Bitmap(128, 40);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
+            g.Clear(Color.Black);
+            using var font = new Font("Segoe UI", 17, FontStyle.Bold, GraphicsUnit.Pixel);
+            using var fmt = new StringFormat(StringFormatFlags.NoWrap) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString(top, font, Brushes.White, new RectangleF(0, 0, 128, 21), fmt);
+            g.DrawString(bottom, font, Brushes.White, new RectangleF(0, 20, 128, 21), fmt);
+        }
+        var lit = new bool[128 * 40];
+        for (int i = 0; i < lit.Length; i++) lit[i] = bmp.GetPixel(i % 128, i / 128).R > 127;
+        return lit;
+    }
+
     static GraphicsPath RoundedRect(RectangleF b, float r)
     {
         var p = new GraphicsPath();
