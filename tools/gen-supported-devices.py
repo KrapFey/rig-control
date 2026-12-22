@@ -154,7 +154,7 @@ for py in sorted(next((ROOT / "build" / "liquidctl").rglob("rivalcfg/devices")).
     feats += ["buttons"] if "buttons_mapping" in src or py.stem.startswith("aerox9") else []
     feats += ["battery"] if "battery_level" in src else []
     for name in model.findall(src):
-        add(re.sub(r"\s*\((wired|wireless|2\.4 GHz|2\.4 GHz wireless) mode\)", "", name), "Mouse", ", ".join(feats), "rivalcfg")
+        add(re.sub(r"\s*\((wired|(2\.4\s*GHz\s*)?(wireless)?)\s*mode\)", "", name), "Mouse", ", ".join(feats), "rivalcfg")
 
 # --- mice ported from libratbag (libratbag-mice.json, tools/gen-libratbag-devices.py)
 for m in json.loads((ROOT / "src" / "RigControl.Core" / "libratbag-mice.json").read_text(encoding="utf-8"))["mice"]:

@@ -12398,12 +12398,6 @@
 "source": "OpenRGB 1.1"
 },
 {
-"name": "SteelSeries Rival 3 Wireless",
-"kind": "Lighting",
-"features": "RGB lighting",
-"source": "OpenRGB 1.1"
-},
-{
 "name": "SteelSeries Rival 300 Black Ops Edition",
 "kind": "Lighting",
 "features": "RGB lighting",
@@ -13910,21 +13904,9 @@
 "source": "rivalcfg"
 },
 {
-"name": "SteelSeries Aerox 3 Wireless (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
-"source": "rivalcfg"
-},
-{
 "name": "SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, sleep timer, buttons, battery",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Aerox 3 Wireless CS2 Dragon Lore Edition (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
 "source": "rivalcfg"
 },
 {
@@ -13934,21 +13916,9 @@
 "source": "rivalcfg"
 },
 {
-"name": "SteelSeries Aerox 5 Wireless (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
-"source": "rivalcfg"
-},
-{
 "name": "SteelSeries Aerox 5 Wireless Destiny 2 Edition",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, sleep timer, buttons, battery",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Aerox 5 Wireless Destiny 2 Edition (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
 "source": "rivalcfg"
 },
 {
@@ -13958,27 +13928,9 @@
 "source": "rivalcfg"
 },
 {
-"name": "SteelSeries Aerox 5 Wireless Diablo IV Edition (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Aerox 9 Wireless (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "buttons, battery",
-"source": "rivalcfg"
-},
-{
 "name": "SteelSeries Aerox 9 Wireless WOW Edition",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, sleep timer, buttons, battery",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Aerox 9 Wireless WOW Edition (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -14018,12 +13970,6 @@
 "source": "rivalcfg"
 },
 {
-"name": "SteelSeries Prime Mini Wireless (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
-"source": "rivalcfg"
-},
-{
 "name": "SteelSeries Prime Rainbow 6 Siege Black Ice Edition",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, buttons",
@@ -14033,12 +13979,6 @@
 "name": "SteelSeries Prime Wireless",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, sleep timer, buttons, battery",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Prime Wireless (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "battery",
 "source": "rivalcfg"
 },
 {
@@ -14090,13 +14030,7 @@
 "source": "rivalcfg"
 },
 {
-"name": "SteelSeries Rival 3 Wireless (2.4 GHz mode)",
-"kind": "Mouse",
-"features": "DPI presets, polling rate, buttons, battery",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Rival 3 Wireless Gen 2 (2.4 GHz mode)",
+"name": "SteelSeries Rival 3 Wireless Gen 2",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, buttons, battery",
 "source": "rivalcfg"
@@ -14141,12 +14075,6 @@
 "name": "SteelSeries Rival 500",
 "kind": "Mouse",
 "features": "DPI presets, polling rate, buttons",
-"source": "rivalcfg"
-},
-{
-"name": "SteelSeries Rival 650 Wireless (2.4 GHz wireless mode)",
-"kind": "Mouse",
-"features": "DPI presets, polling rate, sleep timer, buttons, battery",
 "source": "rivalcfg"
 },
 {
@@ -14525,6 +14453,12 @@
 "name": "SteelSeries Rival 3",
 "kind": "Mouse · Lighting",
 "features": "DPI presets, polling rate, buttons, RGB lighting",
+"source": "rivalcfg · OpenRGB 1.1"
+},
+{
+"name": "SteelSeries Rival 3 Wireless",
+"kind": "Mouse · Lighting",
+"features": "DPI presets, polling rate, buttons, battery, RGB lighting",
 "source": "rivalcfg · OpenRGB 1.1"
 },
 {
