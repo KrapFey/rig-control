@@ -1742,6 +1742,12 @@
 "source": "SteelSeries protocol (websteel data)"
 },
 {
+"name": "SteelSeries Apex Pro Mini Gen 3 (wired)",
+"kind": "Keyboard",
+"features": "actuation depth and rapid trigger per key, rapid tap, onboard configs",
+"source": "SteelSeries protocol (GG data)"
+},
+{
 "name": "SteelSeries Apex Pro Mini Wireless (receiver or cable, firmware 3.24.1)",
 "kind": "Keyboard",
 "features": "actuation depth and rapid trigger per key, rapid tap, onboard configs, battery",
@@ -1760,10 +1766,22 @@
 "source": "SteelSeries protocol"
 },
 {
+"name": "SteelSeries Apex Pro TKL Cyber (wired)",
+"kind": "Keyboard",
+"features": "actuation depth and rapid trigger per key, screen",
+"source": "SteelSeries protocol (GG data)"
+},
+{
 "name": "SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)",
 "kind": "Keyboard",
 "features": "actuation depth and rapid trigger per key, screen",
 "source": "SteelSeries protocol (omni data)"
+},
+{
+"name": "SteelSeries Apex Pro TKL Steel (wired)",
+"kind": "Keyboard",
+"features": "actuation depth and rapid trigger per key, screen",
+"source": "SteelSeries protocol (GG data)"
 },
 {
 "name": "SteelSeries Apex Pro TKL Wireless (2023, receiver or cable)",

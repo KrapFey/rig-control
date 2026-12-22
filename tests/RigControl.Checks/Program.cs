@@ -849,6 +849,14 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
         var mini = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == 0x161E), (req, v) => { if (v is null) sent.Add(req[1..]); return null; });
         mini.Apply(new() { ActuationMm = 1.8, Extras = new() { ["rapidTap"] = 1, ["config"] = 0 } }, mini.Read());
         Check(sent[0] is [0x38, 0x61, 68, 0, 0x29, 50, 46, ..] && sent[1] is [0x38, 0x66, 1] && sent[2] is [0xB2, 0] && sent[3] is [0x34] && mini.Caps.Extras.All(e => e.Id is not ("screen" or "saveConfig")), "Apex Pro Mini: depth, rapid tap and config frames as websteel sends them");
+        sent.Clear();
+        foreach (int pid in new[] { 0x1660, 0x1662, 0x1648 })
+        {
+            var k = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == pid), (req, v) => { if (v is null) sent.Add(req[1..]); return null; });
+            k.Apply(new() { ActuationMm = 1.8, RapidTrigger = true }, k.Read());
+            Check(k.Caps.ActuationMm.Length == 40 && k.Level(0.2).release == k.Level(0.1).press - 1, $"{k.Name}: 40 depths");
+        }
+        Check(sent is [[0x38, 0x61, 68, 0, 0x35, 53, 48, ..], [0x38, 0x62, 68, 0x35, 2, ..], [0x38, 0x61, 68, 0, 0x35, 52, 47, ..], _, [0x38, 0x61, 68, 0, 0x29, 46, 42, ..], _], "Apex Pro TKL Cyber, Steel and Mini Gen 3: the wired frames with each one's own depths");
         byte[] table = [];
         var g3tkl = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models.Single(m => m.Pid == 0x1642), (req, v) =>
         {

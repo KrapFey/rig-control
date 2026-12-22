@@ -38,7 +38,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         public bool Tap { get; init; }
         /// <summary>A wireless keyboard: what's added to its commands, 40 through the receiver and 0 on the cable (null: a wired one).</summary>
         public byte? Radio { get; init; }
-        public bool Mini => Pid is 0x161E or 0x1624 or 0x1626;
+        public bool Mini => Pid is 0x161E or 0x1624 or 0x1626 or 0x1648;
     }
 
     internal static readonly Model[] Models =
@@ -59,6 +59,10 @@ public sealed class SteelSeriesKeyboard : IPeripheral
             (21, 64, 59), (22, 70, 64), (23, 76, 70), (24, 83, 76), (25, 90, 83), (26, 97, 90), (27, 105, 97), (28, 114, 105), (29, 123, 114), (30, 133, 123),
             (31, 145, 133), (32, 157, 145), (33, 171, 157), (34, 185, 171), (35, 193, 185), (36, 201, 193), (37, 209, 201), (38, 218, 209), (39, 218, 211), (40, 218, 213),
         ], null) { Tap = true },
+        // As the TKL Gen 3 and the Mini, with GG's own depths for each. Their firmware versions aren't known, so any is taken.
+        new(0x1660, "SteelSeries Apex Pro TKL Cyber", false, null, Tenths(CyberLevels()), true) { Reads = true },
+        new(0x1662, "SteelSeries Apex Pro TKL Steel", false, null, Tenths(SteelLevels()), true) { Reads = true },
+        new(0x1648, "SteelSeries Apex Pro Mini Gen 3", false, null, Tenths(MiniGen3Levels()), null) { Tap = true },
         new(0x1632, "SteelSeries Apex Pro TKL Wireless (2023), on its cable", false, null, Tenths(TklLevels()), false) { Tap = true, Radio = 0 },
         new(0x1630, "SteelSeries Apex Pro TKL Wireless (2023)", false, null, Tenths(TklLevels()), false) { Tap = true, Radio = 0x40 },
         new(0x1646, "SteelSeries Apex Pro TKL Wireless Gen 3, on its cable", false, "3.24.1", Tenths(TklWirelessLevels()), true) { Tap = true, Radio = 0 },
@@ -89,9 +93,24 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         (147, 134), (161, 147), (175, 161), (189, 174), (197, 189), (206, 197), (215, 206), (224, 215), (224, 217), (224, 219),
     ];
 
-    /// <summary>The same for the wireless ones, where a key is released at the step before's depth, but for the last two.</summary>
-    static (byte press, byte release)[] Steps(byte[] press, byte next, byte last) =>
-        [.. press.Select((p, i) => (p, i switch { 0 => p, 1 => (byte)(p - 1), 38 => next, 39 => last, _ => press[i - 1] }))];
+    /// <summary>The same for the later ones, where a key is released at the step before's depth, but for the last two on some.</summary>
+    static (byte press, byte release)[] Steps(byte[] press, byte? next = null, byte? last = null) =>
+        [.. press.Select((p, i) => (p, i switch { 0 => p, 1 => (byte)(p - 1), 38 when next is { } n => n, 39 when last is { } l => l, _ => press[i - 1] }))];
+    static (byte press, byte release)[] CyberLevels() => Steps(
+    [
+        6, 6, 7, 9, 12, 14, 16, 18, 20, 23, 26, 30, 33, 36, 40, 44, 48, 53, 58, 63,
+        69, 75, 81, 88, 96, 105, 114, 123, 134, 145, 158, 171, 185, 199, 206, 214, 218, 222, 226, 230,
+    ]);
+    static (byte press, byte release)[] SteelLevels() => Steps(
+    [
+        6, 6, 7, 9, 11, 13, 15, 18, 21, 23, 26, 29, 32, 36, 39, 43, 47, 52, 57, 62,
+        68, 74, 81, 88, 95, 103, 112, 122, 133, 144, 156, 169, 182, 197, 205, 213, 217, 221, 225, 229,
+    ]);
+    static (byte press, byte release)[] MiniGen3Levels() => Steps(
+    [
+        5, 5, 6, 8, 10, 12, 14, 16, 18, 20, 23, 26, 28, 31, 34, 38, 42, 46, 50, 55,
+        60, 65, 71, 78, 85, 92, 100, 108, 118, 128, 140, 153, 167, 182, 187, 193, 199, 205, 211, 217,
+    ]);
     static (byte press, byte release)[] TklWirelessLevels() => Steps(
     [
         4, 4, 5, 7, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 31, 34, 38, 41, 45, 49,

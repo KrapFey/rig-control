@@ -98,6 +98,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     modes of Razer's Raptor 27.
   - **Keyboards with adjustable switches:** actuation depth for every analog key and rapid trigger on the SteelSeries
     Apex Pro keyboards: the original, TKL (2019), Gen 3 (all firmware 4.16.8), TKL (2023), TKL Gen 3 and Mini (both 1.19.7),
+    TKL Cyber, TKL Steel and Mini Gen 3,
     and the TKL Wireless (2023), TKL Wireless Gen 3 and Mini Wireless (both 3.24.1) through their receiver or cable, with
     rapid tap, their configs and battery. Bluetooth isn't supported, and the cable and the receiver keep their own settings.
     Click a key in the drawing of the keyboard (Ctrl + click for more) to give it its own depth and rapid trigger. The first

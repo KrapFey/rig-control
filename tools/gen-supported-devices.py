@@ -180,6 +180,9 @@ for name in ("Apex Pro", "Apex Pro TKL (2019)", "Apex Pro Gen 3"):
 add("SteelSeries Apex Pro TKL (2023, wired)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol")
 add("SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol (omni data)")
 add("SteelSeries Apex Pro Mini (wired, firmware 1.19.7)", "Keyboard", "actuation depth and rapid trigger per key, rapid tap, onboard configs", "SteelSeries protocol (websteel data)")
+for name in ("Cyber", "Steel"):
+    add(f"SteelSeries Apex Pro TKL {name} (wired)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol (GG data)")
+add("SteelSeries Apex Pro Mini Gen 3 (wired)", "Keyboard", "actuation depth and rapid trigger per key, rapid tap, onboard configs", "SteelSeries protocol (GG data)")
 air = "actuation depth and rapid trigger per key, rapid tap, onboard configs, battery"
 add("SteelSeries Apex Pro TKL Wireless (2023, receiver or cable)", "Keyboard", air + ", screen", "SteelSeries protocol (OpenGG data)")
 add("SteelSeries Apex Pro TKL Wireless Gen 3 (receiver or cable, firmware 3.24.1)", "Keyboard", air + ", screen", "SteelSeries protocol (OpenGG data)")
