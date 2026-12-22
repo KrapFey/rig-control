@@ -175,8 +175,14 @@ public sealed class PeripheralCard : Observable
             return;
         }
         (Edit().Extras ??= [])[id] = value;
+        Raise(nameof(PictureVisibility));
         Changed();
     }
+
+    // ---------------- A picture on the keyboard's screen
+    public Visibility PictureVisibility => Show(Caps.Extras.Any(e => e.Id == "screen") && ExtraValue("screen") == 4);
+    string _pictureNote = "Shown in black and white at 128 × 40, so simple, high-contrast pictures look best. RigControl keeps its own copy.";
+    public string PictureNote { get => _pictureNote; set { _pictureNote = value; Raise(nameof(PictureNote)); } }
 
     // ---------------- Single keys, picked in the keyboard's drawing
     public Visibility KeysVisibility => Show(Caps.Keys.Length > 0);

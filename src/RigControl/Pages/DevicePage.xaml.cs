@@ -129,6 +129,24 @@ public sealed partial class DevicePage : Page
         if (sender is ComboBox { DataContext: PeripheralCard card } box && Picked(box)) card.PollIndex = box.SelectedIndex;
     }
 
+    async void ScreenPicture_Click(object sender, RoutedEventArgs e)
+    {
+        if (_card is not { } card) return;
+        try
+        {
+            var picker = new Microsoft.Windows.Storage.Pickers.FileOpenPicker(XamlRoot.ContentIslandEnvironment.AppWindowId) { CommitButtonText = "Use this" };
+            foreach (var type in new[] { ".gif", ".png", ".jpg", ".jpeg", ".bmp" }) picker.FileTypeFilter.Add(type);
+            if (await picker.PickSingleFileAsync() is not { Path: var path }) return;
+            await Task.Run(() => KeyboardScreen.SetPicture(path));
+            card.PictureNote = $"{System.IO.Path.GetFileName(path)} is on the keyboard's screen.";
+        }
+        catch (Exception x)
+        {
+            AppConfig.Log?.Invoke($"keyboard screen: {x.Message}");
+            card.PictureNote = "That file couldn't be used. Choose a GIF, PNG, JPEG or BMP picture.";
+        }
+    }
+
     void ResetKeys_Click(object sender, RoutedEventArgs e) => _card?.ResetKeys();
 
     async void Extra_SelectionChanged(object sender, SelectionChangedEventArgs e)

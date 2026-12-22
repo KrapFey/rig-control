@@ -176,7 +176,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
             });
         yield return new(new() { Id = "iso", Group = "DRAWING", Label = "European keyboard (tall Enter)", Host = true }, () => _iso, v => _iso = v); // the keyboard doesn't tell
         if (_m.ScreenColumns is not null)
-            yield return new(new() { Id = "screen", Group = "SCREEN", Label = "The keyboard's screen shows", Choices = ["Its own", "Temperatures", "Clock"], Host = true }, () => _screen, SetScreen);
+            yield return new(new() { Id = "screen", Group = "SCREEN", Label = "The keyboard's screen shows", Choices = ["Its own", "Temperatures", "Clock", "Now playing (or the clock)", "A picture or GIF"], Host = true }, () => _screen, SetScreen);
     }
 
     public static List<IPeripheral> FindAll()
@@ -490,26 +490,40 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     // ---- the screen, 128 × 40 pixels
 
-    /// <summary>Draws what the screen shows (1: temperatures, 2: clock), row by row, true for a lit pixel. Set by the app; null: nothing to show.</summary>
+    /// <summary>Draws what the screen shows (1: temperatures, 2: clock, 3: now playing, 4: the user's picture), row by row, true for a lit pixel. Set by the app; null: nothing to show.</summary>
     public static Func<int, bool[]?>? DrawScreen { get; set; }
     int _screen;
     Timer? _redraw;
     readonly object _screenLock = new();
+    bool[] _shown = [];
+    long _shownAt;
 
     void SetScreen(int what)
     {
         lock (_screenLock)
         {
             _screen = what;
+            _shown = [];
             if (what == 0) { _redraw?.Dispose(); _redraw = null; Send(_m.Old ? [0x69] : [0x1F, 0x82]); }
-            else _redraw ??= new Timer(_ => Redraw(), null, 0, 1000);
+            else
+            {
+                _redraw ??= new Timer(_ => Redraw());
+                _redraw.Change(0, what > 2 ? 100 : 1000); // what moves, ten times a second
+            }
         }
     }
 
     void Redraw()
     {
         if (!Monitor.TryEnter(_screenLock)) return;
-        try { if (_screen != 0 && DrawScreen?.Invoke(_screen) is { } pixels) SendFeature([.. _m.Old ? new byte[] { 0x61 } : [0x1F, 0x81], .. Pack(pixels, _m.ScreenColumns == true)]); }
+        try
+        {
+            if (_screen == 0 || DrawScreen?.Invoke(_screen) is not { } pixels) return;
+            // The same picture again only once a second, so the keyboard doesn't go back to its own.
+            if (pixels.AsSpan().SequenceEqual(_shown) && Environment.TickCount64 - _shownAt < 950) return;
+            SendFeature([.. _m.Old ? new byte[] { 0x61 } : [0x1F, 0x81], .. Pack(pixels, _m.ScreenColumns == true)]);
+            (_shown, _shownAt) = (pixels, Environment.TickCount64);
+        }
         catch { } // unplugged: the device list notices
         finally { Monitor.Exit(_screenLock); }
     }

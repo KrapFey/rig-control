@@ -177,9 +177,10 @@ public partial class App : Application
             Log($"peripheral {key}: another of its own configs is in use, settings saved for the last one forgotten");
             PeripheralSettingsChanged();
         });
-        SteelSeriesKeyboard.DrawScreen = what => what == 2
-            ? TrayArt.Screen(DateTime.Now.ToShortTimeString(), DateTime.Now.ToString("ddd d MMM"))
-            : TrayArt.Screen($"CPU {Live.CpuSensor(Hub.Temps)?.Value ?? double.NaN:0}°", $"GPU {Live.GpuSensor(Hub.Temps)?.Value ?? double.NaN:0}°");
+        SteelSeriesKeyboard.DrawScreen = what => what == 4 ? KeyboardScreen.Picture()
+            : what == 3 && NowPlaying.Now is { } track ? KeyboardScreen.Media(track)
+            : what is 2 or 3 ? KeyboardScreen.Text(DateTime.Now.ToShortTimeString(), DateTime.Now.ToString("ddd d MMM"))
+            : KeyboardScreen.Text($"CPU {Live.CpuSensor(Hub.Temps)?.Value ?? double.NaN:0}°", $"GPU {Live.GpuSensor(Hub.Temps)?.Value ?? double.NaN:0}°");
 
         Lighting = new LightingEngine(id => Hub.Temps.FirstOrDefault(t => t.Id == id)?.Value);
         Lighting.Apply(Config.Lighting);

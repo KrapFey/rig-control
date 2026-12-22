@@ -834,6 +834,15 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
             Check(caps.Extras.Select(e => e.Id).Distinct().Count() == caps.Extras.Length && caps.Extras.All(e => e.Key is null || caps.Keys.Any(k => k.Hid == e.Key)), $"{m.Name}: every key setting has its key");
         }
     }
+    // What the screen shows: dots for greys, an animation's frames, long titles and a track's time.
+    Check(ScreenFrames.Dots([.. Enumerable.Repeat((byte)0, 16), .. Enumerable.Repeat((byte)255, 16)], 4).Count(d => d) == 16 && ScreenFrames.Dots([.. Enumerable.Repeat((byte)128, 64)], 8).Count(d => d) == 32, "keyboard screen: black and white stay, half grey is half the dots");
+    Check(new long[] { 0, 99, 100, 349, 350, 449, 450 }.Select(ms => ScreenFrames.FrameAt([100, 250, 100], ms)).SequenceEqual([0, 0, 1, 1, 2, 2, 0]) && ScreenFrames.FrameAt([100], 12345) == 0, "keyboard screen: a GIF's frames by their own times, over and over");
+    Check(ScreenFrames.Scrolled(100, 128, 9999) == 0 && ScreenFrames.Scrolled(170, 128, 1999) == 0 && ScreenFrames.Scrolled(170, 128, 3000) == 30 && ScreenFrames.Scrolled(170, 128, 2000 + 200 * 1000 / 30) == 0, "keyboard screen: only a title too long moves, and starts over after a gap");
+    {
+        var t0 = DateTimeOffset.UnixEpoch.AddYears(50); TimeSpan S(double s) => TimeSpan.FromSeconds(s);
+        Check(ScreenFrames.Position(S(10), t0, t0 + S(5), true, 1, S(200)) == S(15) && ScreenFrames.Position(S(10), t0, t0 + S(5), false, 1, S(200)) == S(10)
+            && ScreenFrames.Position(S(199), t0, t0 + S(5), true, 1, S(200)) == S(200) && ScreenFrames.Position(S(10), default, t0, true, 1, S(200)) == S(10), "keyboard screen: a track's time runs on while it plays, and never past its end");
+    }
     // The Mini's and TKL Gen 3's frames.
     {
         var sent = new List<byte[]>();

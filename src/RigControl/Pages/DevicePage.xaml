@@ -282,6 +282,10 @@
 
                                 <!-- Settings the device describes itself (sensor, buttons, microphone…) -->
                                 <ItemsControl ItemsSource="{x:Bind OtherGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
+                                <StackPanel Spacing="8" Visibility="{x:Bind PictureVisibility, Mode=OneWay}">
+                                    <Button Content="Choose a picture or GIF…" Click="ScreenPicture_Click" />
+                                    <TextBlock Text="{x:Bind PictureNote, Mode=OneWay}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
                             </StackPanel>
         </DataTemplate>
     </Page.Resources>
