@@ -6,12 +6,12 @@ An open-source Windows app for your PC's fans, RGB lighting and gaming periphera
 curves for motherboard, GPU, fan-controller and AIO fans, light every RGB device in sync, set up your mouse,
 headset and keyboard, and watch it all live in a modern WinUI 3 interface.
 
-![Overview: CPU, GPU, liquid and airflow with their last 3 minutes, cooling by curve, lighting, device batteries and every fan's speed](docs/screenshots/overview.png)
+![Overview: CPU, GPU, liquid and airflow with their last 3 minutes, cooling by curve, lighting, devices with their batteries and every fan's speed](docs/screenshots/overview.png)
 
 | | |
 |---|---|
 | ![Cooling: curves with the fans that follow them, beside the curve editor](docs/screenshots/cooling.png) | ![Lighting: the synced effect and every device with its LEDs live](docs/screenshots/lighting.png) |
-| ![Devices: mouse settings, DPI, stages and polling rate, beside the device list](docs/screenshots/device-mouse.png) | ![Devices: keyboard settings, lighting, actuation and rapid trigger](docs/screenshots/device-keyboard.png) |
+| ![Devices: mouse settings, DPI, stages and polling rate, beside the device list](docs/screenshots/device-mouse.png) | ![Devices: a keyboard's configs, tabs, actuation depth and the depth of each key](docs/screenshots/device-keyboard.png) |
 
 ![Supported devices, fuzzy search for "kraken x"](docs/screenshots/supported.png)
 
