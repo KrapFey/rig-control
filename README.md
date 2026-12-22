@@ -53,9 +53,11 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   - **Profiles,** live LED previews, and **Identify**, which pulses one device.
   - RigControl steps aside while another OpenRGB is running.
 - **Devices:** a page per mouse, keyboard and headset, with live battery in the tray tooltip.
-  - **Mice:** 119 Razer mice: DPI (type it, step it, presets or slider), on-device DPI stages that follow the
+  - **Mice:** 137 Razer mice: DPI (type it, step it, presets or slider), on-device DPI stages that follow the
     mouse's DPI button live, polling rate (up to 8000 Hz, mouse and receiver), sleep and low-battery thresholds,
-    and the Basilisk V3's scroll wheel (tactile or free spin, Smart Reel, acceleration).
+    the Basilisk V3 and V4's scroll wheel (tactile or free spin, Smart Reel, acceleration), lift-off distance, sensor
+    rotation, and what each button does, kept in the mouse itself: another button, a key or shortcut, media, DPI, or a
+    second layer while a HyperShift button is held. Settings go to the profile the mouse is on.
   - **SteelSeries mice** (Rival, Sensei, Aerox, Prime, Kana, Kinzu: about 75 models, through
     [rivalcfg](https://github.com/flozz/rivalcfg) in the bundled Python): DPI presets, polling rate, sleep timer and
     battery. Settings are sent live, never saved to the mouse's flash, and sent again when the mouse appears.
@@ -70,16 +72,20 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     effect, speed and colour, asked from the keyboard itself, set live.
   - **Logitech keyboards** (HID++ 2.0): F-key/media-key swap, Windows-key lock, backlight brightness, report rate
     and battery, each only when the keyboard lists that feature (details from Solaar).
-  - **Razer keyboards** (71 models, data from openrazer): game mode (the keyboard's own Windows-key lock, also
+  - **Razer keyboards** (97 models): game mode (the keyboard's own Windows-key lock, also
     followed when you press Fn+F10), polling rate up to 8000 Hz on newer models, switch optimisation on the Huntsman
-    V2, battery on wireless ones.
+    V2 and BlackWidow V4 HyperSpeeds, battery and sleep timer on wireless ones, and on the analog Huntsmans actuation
+    (one depth for every key) with rapid trigger on the V3s.
+  - **Razer headsets** (36 connections: BlackShark V2 HyperSpeed, V2 Pro (2023), V3, V3 Pro and V3 X, Kraken V4 family,
+    Barracuda, Kraken Kitty V3): sidetone, auto-off, battery on most, EQ presets on the V3 X family.
+  - **Razer Seiren V3 Chroma:** gain control, noise gate, what the front dial does and the indicator lights.
   - **Keyboards with adjustable switches:** actuation depth for every analog key on the SteelSeries Apex Pro
     TKL (2023, wired) and Apex Pro Gen 3 (firmware 4.16.8), plus rapid trigger on the TKL (2023). Only live settings
     are written, never the keyboard's saved profiles.
-- **Razer Blade laptops** (37 models, 2016–2024): performance mode (Balanced, or Custom with CPU and GPU boost), a
-  fixed fan speed in the laptop's own range, and battery care (stop charging at 80%) where the laptop has it. A fixed
-  fan speed goes back to the laptop's control when RigControl stops. Silent, Gaming and Creator modes aren't offered:
-  the open-source tools disagree on their values. Quit Razer Synapse first.
+- **Razer Blade laptops** (48 models, 2016–2026): performance mode (Balanced, Custom with CPU and GPU boost, and Silent,
+  Gaming, Performance and others where the model has them), a fixed fan speed in Balanced, and battery care (stop
+  charging at 80%) where it's known. A fixed fan speed goes back to the laptop's control when RigControl stops. Quit
+  Razer Synapse first.
 - **Plugins:** support for more mice, keyboards and headsets in separate programs, in any language, that
   RigControl starts and talks to over a small JSON protocol ([docs/plugins.md](docs/plugins.md); a sample in Rust is in
   `plugins/sample-mouse`). Each starts off, runs with an ordinary user's rights, and is restarted if it fails.
@@ -180,6 +186,9 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 - Razer Blade laptop commands and model list: from
   [razer-laptop-control](https://github.com/Razer-Linux/razer-laptop-control-no-dkms) (GPL-2.0), checked against
   [razer-ctl](https://github.com/stvnksslr/razer-laptop-tools) (MIT).
+- Many Razer models and settings (headsets, Seiren, lift-off, buttons, actuation, Blade modes): from
+  [UnSynapsed](https://github.com/remesis/UnSynapsed) (MIT, © 2026 UnSynapsed contributors). Most of them haven't been
+  tried on the devices themselves, there or here.
 - Razer Seiren V3 Chroma lighting protocol: from [openrazer PR #2896](https://github.com/openrazer/openrazer/pull/2896).
 - [liquidctl](https://github.com/liquidctl/liquidctl) (GPL-3.0-or-later): bundled, and the source of the
   NZXT HUE 2 fan protocol; bundled with [Python](https://www.python.org) (PSF licence) and its dependencies

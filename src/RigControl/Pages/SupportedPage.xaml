@@ -37,6 +37,7 @@
                 <x:String>Keyboard</x:String>
                 <x:String>Headset</x:String>
                 <x:String>Laptop</x:String>
+                <x:String>Microphone</x:String>
             </ComboBox>
         </Grid>
 

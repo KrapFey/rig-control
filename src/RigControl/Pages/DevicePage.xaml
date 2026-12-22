@@ -45,7 +45,7 @@
                                             Tag="sidetone" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind SidetoneVisibility}" />
                                     <Slider Header="{x:Bind MicVolumeText, Mode=OneWay}" Minimum="0" Maximum="128" StepFrequency="1" Value="{x:Bind MicVolumeValue, Mode=OneWay}"
                                             Tag="micvolume" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind MicVolumeVisibility}" />
-                                    <Slider Header="{x:Bind InactiveText, Mode=OneWay}" Minimum="0" Maximum="90" StepFrequency="5" Value="{x:Bind InactiveValue, Mode=OneWay}"
+                                    <Slider Header="{x:Bind InactiveText, Mode=OneWay}" Minimum="0" Maximum="{x:Bind InactiveMax}" StepFrequency="5" Value="{x:Bind InactiveValue, Mode=OneWay}"
                                             Tag="inactive" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind InactiveVisibility}" />
                                     <Grid ColumnSpacing="16">
                                         <Grid.ColumnDefinitions>
@@ -227,9 +227,36 @@
                                         <ColumnDefinition />
                                         <ColumnDefinition />
                                     </Grid.ColumnDefinitions>
-                                    <Slider Header="{x:Bind SleepText, Mode=OneWay}" Minimum="1" Maximum="15" StepFrequency="1" Value="{x:Bind SleepMinutes, Mode=OneWay}" Tag="sleep" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind SleepVisibility}" />
+                                    <Slider Header="{x:Bind SleepText, Mode=OneWay}" Minimum="{x:Bind SleepMin}" Maximum="{x:Bind SleepMax}" StepFrequency="1" Value="{x:Bind SleepMinutes, Mode=OneWay}" Tag="sleep" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind SleepVisibility}" />
                                     <Slider Grid.Column="1" Header="{x:Bind LowBatteryText, Mode=OneWay}" Minimum="5" Maximum="25" StepFrequency="1" Value="{x:Bind LowBattery, Mode=OneWay}" Tag="lowbat" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind LowBatteryVisibility}" />
                                 </Grid>
+
+                                <!-- Settings the device describes itself (sensor, buttons, microphone…) -->
+                                <ItemsControl ItemsSource="{x:Bind ExtraGroups, Mode=OneWay}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="p:ExtraGroup">
+                                            <StackPanel Spacing="8" Margin="0,0,0,16">
+                                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource Caption}" />
+                                                <ItemsControl ItemsSource="{x:Bind Items}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate><VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="310" ItemHeight="78" /></ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="p:ExtraVm">
+                                                            <Grid Margin="0,0,16,0">
+                                                                <ComboBox Header="{x:Bind Label}" ItemsSource="{x:Bind Choices}" SelectedIndex="{x:Bind Index, Mode=OneWay}" PlaceholderText="Not set" HorizontalAlignment="Stretch"
+                                                                          SelectionChanged="Extra_SelectionChanged" Visibility="{x:Bind ChoiceVisibility}" />
+                                                                <ToggleSwitch Header="{x:Bind Label}" IsOn="{x:Bind On, Mode=OneWay}" Toggled="Extra_Toggled" Visibility="{x:Bind SwitchVisibility}" />
+                                                                <Slider Header="{x:Bind SliderText, Mode=OneWay}" Minimum="{x:Bind Min}" Maximum="{x:Bind Max}" StepFrequency="1" Value="{x:Bind Value, Mode=OneWay}"
+                                                                        ValueChanged="Extra_ValueChanged" Visibility="{x:Bind SliderVisibility}" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
         </DataTemplate>
     </Page.Resources>

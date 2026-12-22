@@ -153,6 +153,10 @@ public partial class App : Application
         Peripherals = new PeripheralHub(() => Engine.Config.Peripherals, NewPluginManager());
 #endif
         Peripherals.Changed += () => Ui.TryEnqueue(UpdateTrayTooltip);
+#if !UITEST
+        // A laptop's modes are for mains or battery only: set what's chosen again when that changes.
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.StatusChange) Peripherals.SettingsChanged(); };
+#endif
         Peripherals.ChangedOnDevice += (key, state) => Ui.TryEnqueue(() =>
         {
             // Pressed the DPI button: remember where the mouse is now (saved only if this device has saved settings).

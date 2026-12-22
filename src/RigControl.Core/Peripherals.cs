@@ -3,6 +3,25 @@ using HidSharp;
 
 namespace RigControl.Core;
 
+/// <summary>
+/// A setting particular to one kind of device, drawn by the device page as it's described: a switch, a list of choices
+/// or a slider. Its value is a whole number: 0/1, the choice's place in the list, or the slider's value. It's shown
+/// only while the device reports a value for it (-1: there, but not set to any of the choices).
+/// </summary>
+public sealed record ExtraSetting
+{
+    /// <summary>Kept in the saved settings, so it never changes.</summary>
+    public string Id { get; init; } = "";
+    /// <summary>The heading it's shown under.</summary>
+    public string Group { get; init; } = "";
+    public string Label { get; init; } = "";
+    /// <summary>The choices (empty: a switch, or a slider when Max is above Min).</summary>
+    public string[] Choices { get; init; } = [];
+    public int Min { get; init; }
+    public int Max { get; init; }
+    public string Unit { get; init; } = "";
+}
+
 /// <summary>What a device can do. Anything null/false isn't offered for that device.</summary>
 public sealed class PeripheralCaps
 {
@@ -46,6 +65,8 @@ public sealed class PeripheralCaps
     // Headsets
     public bool Sidetone { get; init; }
     public int InactiveMaxMinutes { get; init; }
+    /// <summary>The auto-off times it takes, in minutes (empty = any up to the maximum; 0 = never).</summary>
+    public int[] InactiveChoices { get; init; } = [];
     public bool Lights { get; init; }
     public bool VoicePrompts { get; init; }
     public bool RotateToMute { get; init; }
@@ -58,6 +79,8 @@ public sealed class PeripheralCaps
     // Keyboards with adjustable switches
     /// <summary>The actuation depths (mm) the keyboard offers, shallow to deep (empty = not adjustable).</summary>
     public double[] ActuationMm { get; init; } = [];
+    /// <summary>Actuation is kept in the keyboard's own profile, not just until it's unplugged.</summary>
+    public bool ActuationStored { get; init; }
     public bool RapidTrigger { get; init; }
     /// <summary>The keyboard's own Windows-key lock (game mode).</summary>
     public bool GameMode { get; init; }
@@ -73,6 +96,9 @@ public sealed class PeripheralCaps
     public bool LightingEffects { get; init; }
     public bool LightingSpeed { get; init; }
     public bool LightingColor { get; init; }
+
+    /// <summary>Settings particular to this device.</summary>
+    public ExtraSetting[] Extras { get; init; } = [];
 }
 
 /// <summary>What the device reports right now (null = unknown or not supported).</summary>
@@ -111,6 +137,16 @@ public sealed record PeripheralState
     public int? LightSpeed { get; init; }
     public int? LightHue { get; init; }
     public int? LightSaturation { get; init; }
+    public int? InactiveMinutes { get; init; }
+    public int? EqPreset { get; init; }
+    /// <summary>The device's extra settings by id; one it doesn't answer for is left out.</summary>
+    public Dictionary<string, int>? Extras { get; init; }
+
+    /// <summary>The same values (a record compares lists by reference, and these are read afresh each time).</summary>
+    public bool SameAs(PeripheralState o) =>
+        this with { Stages = null, Extras = null } == o with { Stages = null, Extras = null }
+        && (Stages ?? []).SequenceEqual(o.Stages ?? [])
+        && (Extras?.Count ?? 0) == (o.Extras?.Count ?? 0) && (Extras ?? []).All(e => o.Extras!.TryGetValue(e.Key, out var v) && v == e.Value);
 }
 
 /// <summary>Settings saved per device; only the ones set are applied.</summary>
@@ -163,6 +199,9 @@ public sealed class PeripheralSettings
     public int? LightSpeed { get; set; }
     public int? LightHue { get; set; }
     public int? LightSaturation { get; set; }
+
+    /// <summary>Extra settings by id (see <see cref="ExtraSetting"/>).</summary>
+    public Dictionary<string, int>? Extras { get; set; }
 }
 
 /// <summary>A mouse, headset or other device whose settings RigControl can change.</summary>
@@ -276,6 +315,8 @@ public sealed class PeripheralHub : IDisposable
         found.AddRange(RazerMouse.FindAll());
         found.AddRange(RazerKeyboard.FindAll());
         found.AddRange(RazerLaptop.FindAll());
+        found.AddRange(RazerHeadset.FindAll());
+        found.AddRange(RazerMicrophone.FindAll());
         found.AddRange(HeadsetControlDevice.FindAll());
         found.AddRange(LogitechDevice.FindAll());
         found.AddRange(SteelSeriesKeyboard.FindAll());
@@ -317,7 +358,9 @@ public sealed class PeripheralHub : IDisposable
             try
             {
                 var state = d.Read();
-                if (apply && saved.TryGetValue(d.Key, out var s))
+                // A headset that was off gets what was changed meanwhile when it's back.
+                bool back = state.Connected == true && _lastRead.TryGetValue(d.Key, out var was) && was.Connected == false;
+                if ((apply || back) && saved.TryGetValue(d.Key, out var s))
                 {
                     d.Apply(s, state);
                     state = d.Read();

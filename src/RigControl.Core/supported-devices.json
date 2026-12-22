@@ -668,6 +668,210 @@
 "source": "HeadsetControl 4.2.0"
 },
 {
+"name": "Razer Barracuda",
+"kind": "Headset",
+"features": "sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Barracuda Pro",
+"kind": "Headset",
+"features": "sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Barracuda V2 Pro",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Barracuda V2 Pro (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Barracuda V2 X",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Barracuda V2 X (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Barracuda X Chroma",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V2 Hyperspeed",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V2 Hyperspeed (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V2 Pro",
+"kind": "Headset",
+"features": "sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 For Playstation",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 For Xbox",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 For Xbox (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 Pro",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 Pro (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 Pro For Playstation",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 Pro For Playstation (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 Pro For Xbox",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 Pro For Xbox (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 X Hyperspeed",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 X Hyperspeed (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 X Hyperspeed For Playstation",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 X Hyperspeed For Playstation (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 X Hyperspeed For Xbox",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer BlackShark V3 X Hyperspeed For Xbox (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken Kitty V3 BT",
+"kind": "Headset",
+"features": "battery, auto-off, EQ preset",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken Kitty V3 Pro",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken Kitty V3 Pro (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken V4",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken V4 (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken V4 Pro",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Kraken V4 Pro (Receiver)",
+"kind": "Headset",
+"features": "battery, sidetone, auto-off",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
 "name": "ROCCAT Elo 7.1 Air",
 "kind": "Headset",
 "features": "battery, sidetone and more (per headset)",
@@ -773,7 +977,7 @@
 "name": "BlackWidow Chroma V2",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Logitech keyboards (HID++ 2.0: G and MX series, wired, Lightspeed, Unifying, Bolt)",
@@ -791,253 +995,409 @@
 "name": "Razer Anansi",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow (Classic)",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Chroma (Overwatch)",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Essential",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Lite",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Stealth Edition",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Tournament Edition 2014",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Tournament Edition Chroma",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Ultimate 2012",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Ultimate 2013",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow Ultimate 2016",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V3 Mini HyperSpeed (Wired)",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V3 Mini HyperSpeed (Wireless)",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V3 Pro 2.4 Ghz Wireless",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V3 Pro Wired",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V3 TK",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 75%",
 "kind": "Keyboard",
 "features": "game mode, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer BlackWidow V4 75% XBOX 25 Anniversary Edition",
+"kind": "Keyboard",
+"features": "game mode, polling rate",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer BlackWidow V4 Low-profile HyperSpeed",
+"kind": "Keyboard",
+"features": "polling rate, switch optimisation, sleep",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer BlackWidow V4 Low-profile HyperSpeed (Receiver)",
+"kind": "Keyboard",
+"features": "polling rate, switch optimisation, sleep",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wired)",
 "kind": "Keyboard",
-"features": "game mode, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, switch optimisation, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 Low-profile Tenkeyless HyperSpeed (Wireless)",
 "kind": "Keyboard",
-"features": "game mode, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, switch optimisation, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 Mini HyperSpeed (Wired)",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 Mini HyperSpeed (Wireless)",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer BlackWidow V4 Pro 75%",
+"kind": "Keyboard",
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer BlackWidow V4 Pro 75% (Receiver)",
+"kind": "Keyboard",
+"features": "game mode, polling rate, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 Tenkeyless HyperSpeed (Wired)",
 "kind": "Keyboard",
-"features": "game mode, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, switch optimisation, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow V4 Tenkeyless HyperSpeed (Wireless)",
 "kind": "Keyboard",
-"features": "game mode, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, switch optimisation, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow X Tournament Edition Chroma",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer BlackWidow X Ultimate",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer BlackWidow X: Tenkeyless",
+"kind": "Keyboard",
+"features": "game mode",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Cynosa Chroma Pro",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Cynosa Pro",
+"kind": "Keyboard",
+"features": "game mode",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Cynosa V2",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathStalker Expert",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathStalker/DeathStalker Essential",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman Essential",
+"kind": "Keyboard",
+"features": "game mode",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Huntsman Mini JP",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman Signature Edition",
+"kind": "Keyboard",
+"features": "polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Huntsman V2 Tenkeyless",
 "kind": "Keyboard",
 "features": "game mode, polling rate, switch optimisation",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman V3 HE Magnetic Mini 65% 8KHz",
+"kind": "Keyboard",
+"features": "game mode, polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Huntsman V3 HE Magnetic Tenkeyless 8KHz",
 "kind": "Keyboard",
-"features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Huntsman V3 Pro 8KHz",
 "kind": "Keyboard",
-"features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman V3 Pro Low-Profile Tenkeyless 8KHz",
+"kind": "Keyboard",
+"features": "game mode, polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Huntsman V3 Pro Mini",
 "kind": "Keyboard",
-"features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman V3 Pro Mini 8KHz",
+"kind": "Keyboard",
+"features": "game mode, polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman V3 Pro Tenkeyless 8KHZ",
+"kind": "Keyboard",
+"features": "polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Huntsman V3 Pro TKL",
 "kind": "Keyboard",
-"features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Huntsman V3 Tenkeyless 8KHZ",
+"kind": "Keyboard",
+"features": "game mode, polling rate, actuation, rapid trigger",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Joro",
 "kind": "Keyboard",
-"features": "game mode, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Joro (Receiver)",
+"kind": "Keyboard",
+"features": "sleep",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Ornata",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Ornata V2",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Ornata V3 (Alternate)",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Ornata V3 Tenkeyless",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Ornata V3 X (Alternate)",
 "kind": "Keyboard",
 "features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Pokémon Pikachu Limited Edition Backlit Keyboard",
+"kind": "Keyboard",
+"features": "game mode",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Pro Type",
+"kind": "Keyboard",
+"features": "sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Pro Type Ergo",
+"kind": "Keyboard",
+"features": "sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Pro Type Ergo (Receiver)",
+"kind": "Keyboard",
+"features": "sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Pro Type Ultra",
+"kind": "Keyboard",
+"features": "sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Pro Type Ultra (Receiver)",
+"kind": "Keyboard",
+"features": "sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Reclusa Mini 65%",
+"kind": "Keyboard",
+"features": "game mode, polling rate, actuation, rapid trigger, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Reclusa Mini 65% (Receiver)",
+"kind": "Keyboard",
+"features": "polling rate, actuation, rapid trigger, sleep, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Reclusa X Mini 65%",
 "kind": "Keyboard",
-"features": "game mode",
-"source": "Razer protocol (openrazer data)"
+"features": "game mode, polling rate, switch optimisation",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Tartarus V2 Pro",
+"kind": "Keyboard",
+"features": "polling rate",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Turret Keyboard Gears Of War 5 Edition",
+"kind": "Keyboard",
+"features": "sleep",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Turret Keyboard Xbox One Edition",
+"kind": "Keyboard",
+"features": "sleep",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "SteelSeries Apex Pro Gen 3 (firmware 4.16.8)",
@@ -1055,385 +1415,427 @@
 "name": "Razer BlackWidow 2019",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow Chroma",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow Elite",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow V3",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow V4",
 "kind": "Keyboard · Lighting",
 "features": "game mode, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow V4 Pro",
 "kind": "Keyboard · Lighting",
 "features": "game mode, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow V4 X",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer BlackWidow X Chroma",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Cynosa Chroma",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Cynosa Lite",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathStalker Chroma",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathStalker V2",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathStalker V2 Pro (Wired)",
 "kind": "Keyboard · Lighting",
-"features": "game mode, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, sleep, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathStalker V2 Pro (Wireless)",
 "kind": "Keyboard · Lighting",
-"features": "game mode, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, sleep, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathStalker V2 Pro TKL (Wired)",
 "kind": "Keyboard · Lighting",
-"features": "game mode, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, sleep, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathStalker V2 Pro TKL (Wireless)",
 "kind": "Keyboard · Lighting",
-"features": "game mode, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, sleep, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman Elite",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman Mini",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman Mini Analog",
 "kind": "Keyboard · Lighting",
-"features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, actuation, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman Tournament Edition",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman V2",
 "kind": "Keyboard · Lighting",
 "features": "game mode, polling rate, switch optimisation, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman V2 Analog",
 "kind": "Keyboard · Lighting",
-"features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, actuation, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Huntsman V3 Pro",
 "kind": "Keyboard · Lighting",
-"features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "game mode, actuation, rapid trigger, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Ornata Chroma",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Ornata V3",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Ornata V3 X",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Tartarus V2",
 "kind": "Keyboard · Lighting",
 "features": "game mode, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
+},
+{
+"name": "Razer Blade 14",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3300–5400 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 14 2021",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
+},
+{
+"name": "Razer Blade 15",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3400–5200 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 15 2016",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
+},
+{
+"name": "Razer Blade 15 Advanced Model",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
+},
+{
+"name": "Razer Blade 15 Studio Edition",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
+},
+{
+"name": "Razer Blade 16",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3300–5400 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
+},
+{
+"name": "Razer Blade 18",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM), fixed fan speed (3300–5400 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 18 2023",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–3800 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2017 pro",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2017 stealth",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2018 15 advanced",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2018 15 base",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2018 15 Mercury edition",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2018 pro FHD",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2019 15 advanced",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2019 15 base",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2019 15 Mercury edition",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2019 pro",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2019 stealth",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2019 stealth (With GTX)",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2020 15 advanced",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2020 15 base",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (4300–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2020 15 base late 2020",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3600–5200 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2020 pro",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–4300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2020 stealth",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2021 15 advanced",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2021 15 base",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (4200–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2022 14",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM), battery care",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2022 17",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–3800 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2023 14",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade 2024 14",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade Early 2021 17 pro",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (2300–4300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade early 2022 15 advanced",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM), battery care",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade late 16",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (2200–5000 RPM), battery care",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3400–5000 RPM), battery care",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade late 2020 stealth",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade late 2021 15 advanced",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade late 2021 15 base",
 "kind": "Laptop",
-"features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"features": "performance mode, CPU and GPU boost, fixed fan speed (4200–5000 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade Mid 2021 17 pro",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (2300–4300 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
+},
+{
+"name": "Razer Blade Pro 17",
+"kind": "Laptop",
+"features": "performance mode, CPU and GPU boost, fixed fan speed (3700–5300 RPM)",
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Blade QHD",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer Book 2020 13",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Razer late Blade 2017 stealth",
 "kind": "Laptop",
 "features": "performance mode, CPU and GPU boost, fixed fan speed (3500–5000 RPM)",
-"source": "Razer protocol (razer-laptop-control data)"
+"source": "Razer protocol (razer-laptop-control and UnSynapsed data)"
 },
 {
 "name": "Acer Predator Gaming Mouse (Rival 300)",
@@ -10898,12 +11300,6 @@
 "source": "OpenRGB 1.1"
 },
 {
-"name": "Razer Seiren V3 Chroma",
-"kind": "Lighting",
-"features": "RGB lighting (built-in driver)",
-"source": "RigControl"
-},
-{
 "name": "Razer Strider Chroma",
 "kind": "Lighting",
 "features": "RGB lighting",
@@ -12458,6 +12854,18 @@
 "source": "OpenRGB 1.1"
 },
 {
+"name": "Razer Seiren V3 Mini",
+"kind": "Microphone",
+"features": "mute",
+"source": "Razer protocol (UnSynapsed data)"
+},
+{
+"name": "Razer Seiren V3 Chroma",
+"kind": "Microphone · Lighting",
+"features": "gain control, noise gate, front dial, indicator lights, RGB lighting (built-in driver)",
+"source": "Razer protocol (UnSynapsed data) · RigControl"
+},
+{
 "name": "ASUS ROG Chakram",
 "kind": "Mouse",
 "features": "DPI presets (4), polling rate",
@@ -12587,481 +12995,583 @@
 "name": "Razer Abyssus",
 "kind": "Mouse",
 "features": "polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Abyssus 1800",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Abyssus 2000",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Abyssus Elite (D.Va Edition)",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Abyssus Lite",
+"kind": "Mouse",
+"features": "DPI, polling rate",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Abyssus V2",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Atheris (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk Mobile (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk Mobile (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk Ultimate",
 "kind": "Mouse",
-"features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk Ultimate Receiver",
 "kind": "Mouse",
-"features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Basilisk V3 Pro 35K - Xbox 25 Anniversary Edition",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Basilisk V3 Pro 35K - Xbox 25 Anniversary Edition (Receiver)",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, scroll wheel, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, scroll wheel, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Basilisk V4 HyperSpeed",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Basilisk V4 HyperSpeed (Receiver)",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Basilisk V4 Pro",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Basilisk V4 Pro (Receiver)",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Basilisk X HyperSpeed",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Boomslang 20th Anniversary Edition",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Cobra HyperSpeed",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Cobra HyperSpeed Receiver",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder 1800",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder 2000",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder 2013",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder 3500",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder Essential (2021)",
 "kind": "Mouse",
-"features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder Essential (White Edition)",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V2 Lite",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V2 X HyperSpeed",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V3",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V3 HyperSpeed (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V3 HyperSpeed (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V3 Pro (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V3 Pro (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer DeathAdder V4 HyperSpeed",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V4 Pro (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer DeathAdder V4 Pro (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer DeathAdder V4 Pro Carbon Fiber Edition",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer DeathAdder V4 Pro Carbon Fiber Edition (Receiver)",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Diamondback Chroma",
 "kind": "Mouse",
 "features": "DPI",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer HyperPolling Wireless Dongle",
 "kind": "Mouse",
 "features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Imperator 2012",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Jugan",
+"kind": "Mouse",
+"features": "DPI, polling rate",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Lancehead (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Lancehead (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Lancehead Wireless (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Lancehead Wireless (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Mamba Chroma (Wired)",
 "kind": "Mouse",
 "features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Mamba Chroma (Wireless)",
 "kind": "Mouse",
 "features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Mamba Hyperflux",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Mamba Wireless (Receiver)",
 "kind": "Mouse",
-"features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Mamba Wireless (Wired)",
 "kind": "Mouse",
-"features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga 2012",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga 2014",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Naga Classic Edition",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga Epic",
 "kind": "Mouse",
 "features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga Epic Chroma (Wired)",
 "kind": "Mouse",
 "features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga Epic Chroma (Wireless)",
 "kind": "Mouse",
 "features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga Hex",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga Hex (Red)",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga Left Handed Edition 2020",
 "kind": "Mouse",
-"features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga V2 HyperSpeed (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga V2 Pro (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga V2 Pro (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Naga X",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Orochi (Wired)",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Orochi 2011",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Orochi 2013",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Orochi V2 (2026) (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Orochi V2 (Bluetooth)",
 "kind": "Mouse",
 "features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Orochi V2 (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Ouroboros",
 "kind": "Mouse",
 "features": "DPI, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click Mini (Receiver)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click V2 (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click V2 (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click V2 Vertical Edition (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Pro Click V2 Vertical Edition (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Taipan",
 "kind": "Mouse",
 "features": "DPI, polling rate",
-"source": "Razer protocol (openrazer data)"
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Turret Mouse Gears Of War 5 Edition",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Turret Mouse Xbox One Edition",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, buttons",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper Mini SE (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper Mini SE (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V2 Pro (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V2 Pro (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V3 HyperSpeed",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V3 Pro (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V3 Pro (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V3 Pro SE (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V3 Pro SE (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
+},
+{
+"name": "Razer Viper V4 HyperSpeed",
+"kind": "Mouse",
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V4 Pro (Wired)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "Razer Viper V4 Pro (Wireless)",
 "kind": "Mouse",
-"features": "DPI, DPI stages, polling rate, battery",
-"source": "Razer protocol (openrazer data)"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery",
+"source": "Razer protocol (openrazer and UnSynapsed data)"
 },
 {
 "name": "SteelSeries Aerox 3",
@@ -13427,217 +13937,217 @@
 "name": "Razer Abyssus Essential",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk",
 "kind": "Mouse · Lighting",
-"features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk Essential",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V2",
 "kind": "Mouse · Lighting",
-"features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, scroll wheel, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3 35K",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3 Pro (Wired)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, scroll wheel, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3 Pro (Wireless)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, scroll wheel, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3 Pro 35K (Wired)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, scroll wheel, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3 Pro 35K (Wireless)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, scroll wheel, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, scroll wheel, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Basilisk V3 X HyperSpeed",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Cobra",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Cobra Pro (Wired)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Cobra Pro (Wireless)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder Chroma",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder Elite",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder Essential",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder V2",
 "kind": "Mouse · Lighting",
-"features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder V2 Mini",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder V2 Pro (Wired)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer DeathAdder V2 Pro (Wireless)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Lancehead Tournament Edition",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Mamba 2012 (Wired)",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Mamba 2012 (Wireless)",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Mamba Elite",
 "kind": "Mouse · Lighting",
-"features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Mamba Tournament Edition",
 "kind": "Mouse · Lighting",
 "features": "DPI, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Naga Chroma",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Naga Hex V2",
 "kind": "Mouse · Lighting",
 "features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Naga Pro (Wired)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Naga Pro (Wireless)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Naga Trinity",
 "kind": "Mouse · Lighting",
-"features": "DPI, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Viper",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Viper 8KHz",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Viper Mini",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, buttons, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Viper Ultimate (Wired)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "Razer Viper Ultimate (Wireless)",
 "kind": "Mouse · Lighting",
-"features": "DPI, DPI stages, polling rate, battery, RGB lighting",
-"source": "Razer protocol (openrazer data) · OpenRGB 1.1"
+"features": "DPI, DPI stages, polling rate, lift-off distance, buttons, battery, RGB lighting",
+"source": "Razer protocol (openrazer and UnSynapsed data) · OpenRGB 1.1"
 },
 {
 "name": "SteelSeries Aerox 3 Wireless",

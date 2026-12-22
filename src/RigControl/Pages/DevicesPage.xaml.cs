@@ -35,6 +35,36 @@ public sealed class StageVm(PeripheralCard card, int index, int max) : Observabl
     public void Refresh() { Raise(nameof(Active)); Raise(nameof(Value)); }
 }
 
+/// <summary>An extra setting the device describes itself: a switch, a choice or a slider.</summary>
+public sealed class ExtraVm(PeripheralCard card, ExtraSetting setting) : Observable
+{
+    static Visibility Show(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
+    public string Id => setting.Id;
+    public string Label => setting.Label;
+    public string[] Choices => setting.Choices;
+    bool IsSlider => setting.Choices.Length == 0 && setting.Max > setting.Min;
+    public Visibility ChoiceVisibility => Show(setting.Choices.Length > 0);
+    public Visibility SliderVisibility => Show(IsSlider);
+    public Visibility SwitchVisibility => Show(setting.Choices.Length == 0 && !IsSlider);
+    public double Min => setting.Min;
+    public double Max => IsSlider ? setting.Max : 1;
+    int Now => card.ExtraValue(Id);
+    public int Index => setting.Choices.Length > 0 ? Now : -1;
+    public bool On => Now == 1;
+    public double Value => IsSlider ? Now : 0;
+    public string SliderText => $"{setting.Label} · {Now}{setting.Unit}";
+    public void Pick(int value)
+    {
+        if (value == Now) return;
+        card.SetExtra(Id, value);
+        Refresh();
+    }
+    public void Refresh() => Raise(string.Empty);
+}
+
+/// <summary>Extra settings under one heading.</summary>
+public sealed record ExtraGroup(string Title, List<ExtraVm> Items);
+
 /// <summary>One device's settings. Shows saved values, or what the device reports when nothing is saved.</summary>
 public sealed class PeripheralCard : Observable
 {
@@ -49,6 +79,7 @@ public sealed class PeripheralCard : Observable
         Presets = [.. new[] { 400, 800, 1200, 1600, 3200, 6400, 12800, 16000, 20000, 26000, 30000 }
             .Where(v => v >= device.Caps.DpiMin && v <= device.Caps.DpiMax).Select(v => new DpiPreset(this, v))];
         Stages = [.. Enumerable.Range(0, device.Caps.MaxStages).Select(i => new StageVm(this, i, device.Caps.DpiMax))];
+        BuildExtras();
     }
 
     public string Key => _device.Key;
@@ -88,7 +119,7 @@ public sealed class PeripheralCard : Observable
     }
 
     public string Glyph => GlyphFor(_device.Kind);
-    public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", "Laptop" => "", _ => "" };
+    public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", "Laptop" => "", "Microphone" => "", _ => "" };
     PeripheralCaps Caps => _device.Caps;
 
     static AppConfig Cfg => App.Instance!.Config;
@@ -104,15 +135,33 @@ public sealed class PeripheralCard : Observable
     {
         // Refreshed every second while the page is open: only touch the UI when the device reports something new,
         // so a value being typed isn't reset.
-        if (state is null || Same(state, _state)) return;
+        if (state is null || state.SameAs(_state)) return;
         _state = state;
         Raise(string.Empty);
         foreach (var s in Stages) s.Refresh();
         foreach (var p in Presets) p.Refresh();
+        if (_extraIds != ExtraIds()) BuildExtras();
+        else foreach (var g in ExtraGroups) foreach (var e in g.Items) e.Refresh();
     }
 
-    static bool Same(PeripheralState a, PeripheralState b) =>
-        a with { Stages = null } == b with { Stages = null } && (a.Stages ?? []).SequenceEqual(b.Stages ?? []);
+    // ---------------- Extra settings: the ones the device answers for just now
+    public List<ExtraGroup> ExtraGroups { get; private set; } = [];
+    string _extraIds = "";
+    string ExtraIds() => string.Join(",", Caps.Extras.Where(e => _state.Extras?.ContainsKey(e.Id) == true).Select(e => e.Id));
+    void BuildExtras()
+    {
+        _extraIds = ExtraIds();
+        ExtraGroups = [.. Caps.Extras.Where(e => _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group)
+            .Select(g => new ExtraGroup(g.Key.ToUpperInvariant(), [.. g.Select(e => new ExtraVm(this, e))]))];
+        Raise(nameof(ExtraGroups));
+    }
+    public int ExtraValue(string id) => Saved.Extras?.TryGetValue(id, out var v) == true ? v : _state.Extras?.GetValueOrDefault(id, -1) ?? -1;
+    public void SetExtra(string id, int value)
+    {
+        (Edit().Extras ??= [])[id] = value;
+        Changed();
+    }
+
 
     // ---------------- Headsets
     public Visibility HeadsetVisibility => _device.Kind == "Headset" ? Visibility.Visible : Visibility.Collapsed;
@@ -128,11 +177,12 @@ public sealed class PeripheralCard : Observable
     public double MicVolumeValue => Saved.MicVolume ?? 100;
     public string MicVolumeText => $"Microphone volume · {MicVolumeValue * 100 / 128:0}%";
     public Visibility InactiveVisibility => Show(Caps.InactiveMaxMinutes > 0);
-    public double InactiveValue => Saved.InactiveMinutes ?? 30;
+    public double InactiveMax => Math.Max(1, Caps.InactiveMaxMinutes);
+    public double InactiveValue => Saved.InactiveMinutes ?? _state.InactiveMinutes ?? 30;
     public string InactiveText => InactiveValue == 0 ? "Auto-off: never" : $"Auto-off after {InactiveValue:0} min idle";
     public Visibility EqVisibility => Show(Caps.EqPresets.Length > 0);
     public List<string> EqOptions => [.. Caps.EqPresets.Select(p => System.Globalization.CultureInfo.CurrentCulture.TextInfo.ToTitleCase(p))];
-    public int EqIndex => Saved.EqPreset ?? -1;
+    public int EqIndex => Saved.EqPreset ?? _state.EqPreset ?? -1;
     public Visibility AncVisibility => Show(Caps.Anc);
     public List<string> AncOptions { get; } = ["Off", "Noise cancelling", "Ambient sound"];
     public int AncIndex => Saved.Anc ?? -1;
@@ -151,7 +201,10 @@ public sealed class PeripheralCard : Observable
         {
             case "sidetone": s.Sidetone = (int)Math.Round(value); break;
             case "micvolume": s.MicVolume = (int)Math.Round(value); break;
-            case "inactive": s.InactiveMinutes = (int)Math.Round(value); break;
+            case "inactive":
+                int min = (int)Math.Round(value);
+                s.InactiveMinutes = Caps.InactiveChoices.Length == 0 ? min : Caps.InactiveChoices.MinBy(c => Math.Abs(c - min)); // some take only a few set times
+                break;
             case "eq": s.EqPreset = (int)value; break;
             case "anc": s.Anc = (int)value; break;
             case "lights": s.Lights = value != 0; break;
@@ -222,7 +275,9 @@ public sealed class PeripheralCard : Observable
     public string ActuationText => ActuationKnown
         ? $"Actuation (how far a key travels before it counts) · {ActuationMm:0.0} mm"
         : "Actuation (how far a key travels before it counts) · the keyboard's own setting until you move this";
-    public string ActuationNote => "Applies to every analog key. Lives in the keyboard's memory: a replug brings back its own profile, and RigControl sets it again.";
+    public string ActuationNote => Caps.ActuationStored
+        ? "Applies to every analog key, and replaces any depth set for single keys. Kept in the keyboard's profile in use."
+        : "Applies to every analog key. Lives in the keyboard's memory: a replug brings back its own profile, and RigControl sets it again.";
     public Visibility RapidVisibility => Show(Caps.RapidTrigger);
     public Visibility GameModeVisibility => Show(Caps.GameMode);
     public bool GameModeOn => Saved.GameMode ?? _state.GameMode ?? false;
@@ -371,6 +426,8 @@ public sealed class PeripheralCard : Observable
     // Power
     public Visibility PowerVisibility => Caps.SleepTimeout || Caps.LowBatteryThreshold ? Visibility.Visible : Visibility.Collapsed;
     public Visibility SleepVisibility => Caps.SleepTimeout ? Visibility.Visible : Visibility.Collapsed;
+    public double SleepMin => Caps.SleepMinSeconds / 60.0;
+    public double SleepMax => Math.Max(Caps.SleepMaxSeconds, Caps.SleepMinSeconds + 60) / 60.0;
     public double SleepMinutes
     {
         get => (Saved.SleepSeconds ?? _state.SleepSeconds ?? 300) / 60.0;

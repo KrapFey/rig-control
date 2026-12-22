@@ -87,8 +87,10 @@ for d in razer["devices"].values():
     feats += ["DPI stages"] if "stages_write" in d else []
     feats += ["polling rate"] if "poll_write" in d else []
     feats += ["scroll wheel"] if "scroll_mode" in d else []
+    feats += ["lift-off distance"] if "sensor" in d else []
+    feats += ["buttons"] if "buttons" in d else []
     feats += ["battery"] if "battery" in d else []
-    add(d["name"], "Mouse", ", ".join(feats) or "detected", "Razer protocol (openrazer data)")
+    add(d["name"], "Mouse", ", ".join(feats) or "detected", "Razer protocol (openrazer and UnSynapsed data)")
 
 # --- keyboards: Razer table (generated from openrazer by gen-razer-keyboards.py)
 kbds = json.loads((ROOT / "src" / "RigControl.Core" / "Razer" / "razer-keyboards.json").read_text(encoding="utf-8"))
@@ -96,15 +98,28 @@ for d in kbds["devices"].values():
     feats = ["game mode"] if "game_write" in d else []
     feats += ["polling rate"] if "poll_write" in d else []
     feats += ["switch optimisation"] if "keyswitch_write" in d else []
+    feats += ["actuation"] if "analog" in d else []
+    feats += ["rapid trigger"] if d.get("analog", {}).get("generation") == 3 else []
+    feats += ["sleep"] if "idle" in d else []
     feats += ["battery"] if "battery" in d else []
-    add(d["name"], "Keyboard", ", ".join(feats), "Razer protocol (openrazer data)")
+    add(d["name"], "Keyboard", ", ".join(feats), "Razer protocol (openrazer and UnSynapsed data)")
 
 # --- laptops: Razer Blade table (generated from razer-laptop-control by gen-razer-laptops.py)
 laptops = json.loads((ROOT / "src" / "RigControl.Core" / "Razer" / "razer-laptops.json").read_text(encoding="utf-8"))
 for d in laptops["devices"].values():
     feats = ["performance mode", "CPU and GPU boost", f"fixed fan speed ({d['fanMin']}–{d['fanMax']} RPM)"]
     feats += ["battery care"] if d["batteryCare"] else []
-    add(d["name"], "Laptop", ", ".join(feats), "Razer protocol (razer-laptop-control data)")
+    add(d["name"], "Laptop", ", ".join(feats), "Razer protocol (razer-laptop-control and UnSynapsed data)")
+
+# --- headsets: Razer table (generated from UnSynapsed by gen-razer-unsynapsed.py)
+headsets = json.loads((ROOT / "src" / "RigControl.Core" / "Razer" / "razer-headsets.json").read_text(encoding="utf-8"))
+for pid, d in headsets["devices"].items():
+    feats = ["battery"] if d["link"] != "mxic" else []
+    feats += ["sidetone"] if pid != "05A4" else []
+    feats += ["auto-off"] + (["EQ preset"] if d["link"] == "t3" else [])
+    add(d["name"], "Headset", ", ".join(feats), "Razer protocol (UnSynapsed data)")
+add("Razer Seiren V3 Chroma", "Microphone", "gain control, noise gate, front dial, indicator lights", "Razer protocol (UnSynapsed data)")
+add("Razer Seiren V3 Mini", "Microphone", "mute", "Razer protocol (UnSynapsed data)")
 
 # --- SteelSeries mice: rivalcfg profiles in the bundled runtime
 model = re.compile(r'"name":\s*"([^"]+)",\s*"vendor_id"')

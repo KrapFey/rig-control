@@ -101,6 +101,21 @@ public sealed partial class DevicePage : Page
         if (sender is ComboBox { DataContext: PeripheralCard card } box && Picked(box)) card.PollIndex = box.SelectedIndex;
     }
 
+    void Extra_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ComboBox { DataContext: ExtraVm x, SelectedIndex: >= 0 } box && Picked(box)) x.Pick(box.SelectedIndex);
+    }
+
+    void Extra_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleSwitch { FocusState: not FocusState.Unfocused, DataContext: ExtraVm x } t) x.Pick(t.IsOn ? 1 : 0);
+    }
+
+    void Extra_ValueChanged(object sender, Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs e)
+    {
+        if (sender is Slider { FocusState: not FocusState.Unfocused, DataContext: ExtraVm x }) x.Pick((int)Math.Round(e.NewValue));
+    }
+
     void Stage_Checked(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { FocusState: not FocusState.Unfocused, DataContext: StageVm stage }) stage.Active = true;

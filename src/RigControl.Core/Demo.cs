@@ -110,17 +110,28 @@ public static class Demo
             LightSpeed = s.LightSpeed ?? _state.LightSpeed, LightHue = s.LightHue ?? _state.LightHue, LightSaturation = s.LightSaturation ?? _state.LightSaturation,
             Performance = s.Performance ?? _state.Performance, CpuBoost = s.CpuBoost ?? _state.CpuBoost, GpuBoost = s.GpuBoost ?? _state.GpuBoost,
             FanRpm = s.FanRpm ?? _state.FanRpm, BatteryCare = s.BatteryCare ?? _state.BatteryCare,
+            Extras = _state.Extras?.ToDictionary(e => e.Key, e => s.Extras?.TryGetValue(e.Key, out var v) == true ? v : e.Value),
         };
         public void Dispose() { }
     }
+
+    static readonly ExtraSetting[] DemoSensor =
+    [
+        new() { Id = "liftOff", Group = "Sensor", Label = "Lift-off distance (when tracking stops)", Choices = ["Low", "Medium", "High", "Separate"] },
+        new() { Id = "rotation", Group = "Sensor", Label = "Sensor rotation", Min = -44, Max = 44, Unit = "°" },
+    ];
+    static readonly ExtraSetting[] DemoButtons = [.. new RazerButtons(0, false, (_, _, _, _, _) => null).Extras().Select(e => e.Setting)];
 
     internal static List<IPeripheral> Peripherals() =>
     [
         new DemoPeripheral("demo/mouse", "Wireless gaming mouse", "Mouse",
             new PeripheralCaps { DpiMin = 100, DpiMax = 26000, MaxStages = 5, PollRates = [125, 500, 1000, 2000, 4000], SleepTimeout = true, LowBatteryThreshold = true, Battery = true, Charging = true,
-                ScrollFreeSpin = true, SmartReel = true, ScrollAcceleration = true },
+                ScrollFreeSpin = true, SmartReel = true, ScrollAcceleration = true, Extras = [.. DemoSensor, .. DemoButtons] },
             new PeripheralState { Dpi = 1600, Stages = [400, 800, 1600, 3200, 6400], ActiveStage = 3, PollRate = 1000, SleepSeconds = 300, LowBatteryPercent = 10, BatteryPercent = 82, Charging = false,
-                ScrollFreeSpin = false, SmartReel = true, ScrollAcceleration = false }),
+                ScrollFreeSpin = false, SmartReel = true, ScrollAcceleration = false,
+                Extras = new() { ["liftOff"] = 1, ["rotation"] = 0, ["button2"] = RazerButtons.ActionIndex("Right click"), ["button3"] = RazerButtons.ActionIndex("Middle click"),
+                    ["button4"] = RazerButtons.ActionIndex("Back"), ["button5"] = RazerButtons.ActionIndex("Forward"), ["button96"] = RazerButtons.ActionIndex("Next DPI stage"),
+                    ["button4shift"] = RazerButtons.ActionIndex("Key: Ctrl + C"), ["button5shift"] = RazerButtons.ActionIndex("Key: Ctrl + V") } }),
         new DemoPeripheral("demo/headset", "Wireless headset", "Headset",
             new PeripheralCaps { Battery = true, Sidetone = true, InactiveMaxMinutes = 90, Lights = true, VoicePrompts = true, MicVolume = true, Chatmix = true, EqPresets = ["flat", "bass boost", "focus", "smiley"] },
             new PeripheralState { Connected = true, BatteryPercent = 64, Charging = false, Sidetone = 40, Chatmix = 64 }),
@@ -131,6 +142,9 @@ public static class Demo
             new PeripheralCaps { PerformanceModes = ["Balanced", "Custom"], BoostMode = 1, CpuBoostLevels = ["Low", "Medium", "High", "Boost"], GpuBoostLevels = ["Low", "Medium", "High"],
                 FanRpmMin = 2200, FanRpmMax = 5000, FixedFanMode = 0, BatteryCare = true },
             new PeripheralState { Performance = 0, FanRpm = 3200, CpuBoost = 1, GpuBoost = 1, BatteryCare = true }),
+        new DemoPeripheral("demo/mic", "Streaming microphone", "Microphone",
+            new PeripheralCaps { Extras = new RazerMicrophone(0x056F, (_, _, _, _, _) => null).Caps.Extras },
+            new PeripheralState { Extras = new() { ["gain"] = 2, ["gate"] = 0, ["dial"] = 0, ["peak"] = 1, ["muteLight"] = 1, ["dialHeadphones"] = 1, ["dialMic"] = 1 } }),
     ];
 
     // ---------------- RGB devices

@@ -125,15 +125,23 @@ Names are camelCase. The meanings, ranges and units are those of RigControl's bu
   · headsets: `sidetone` `inactiveMaxMinutes` `lights` `voicePrompts` `rotateToMute` `micVolume` `anc` `chatmix`
   `eqPresets` · keyboards: `actuationMm` `rapidTrigger` `gameMode` `keyswitchOptimization` `fnSwap` `backlight`
   · on-board lighting: `lighting` `lightingEffects` `lightingSpeed` `lightingColor` · laptops: `performanceModes`
-  `boostMode` `cpuBoostLevels` `gpuBoostLevels` `fanRpmMin` `fanRpmMax` `fixedFanMode` `batteryCare`
+  `boostMode` `cpuBoostLevels` `gpuBoostLevels` `fanRpmMin` `fanRpmMax` `fixedFanMode` `batteryCare` · any device:
+  `inactiveChoices` (auto-off times in minutes) `actuationStored` `extras`
 - **state**: `dpi` `stages` `activeStage` `pollRate` `sleepSeconds` `lowBatteryPercent` `batteryPercent` `charging`
   `scrollFreeSpin` `scrollAcceleration` `smartReel` `connected` `sidetone` `chatmix` `micMuted` `actuationMm`
   `rapidTrigger` `gameMode` `keyswitchGaming` `fnSwap` `backlight` `lightBrightness` `lightEffect` `lightSpeed`
-  `lightHue` `lightSaturation` `performance` `cpuBoost` `gpuBoost` `fanRpm` `batteryCare`
+  `lightHue` `lightSaturation` `performance` `cpuBoost` `gpuBoost` `fanRpm` `batteryCare` `inactiveMinutes`
+  `eqPreset` `extras`
 - **settings**: `dpi` `stages` `activeStage` `pollRate` `sleepSeconds` `lowBatteryPercent` `scrollFreeSpin`
   `scrollAcceleration` `smartReel` `sidetone` `inactiveMinutes` `lights` `voicePrompts` `rotateToMute` `micVolume`
   `eqPreset` `anc` `actuationMm` `rapidTrigger` `gameMode` `keyswitchGaming` `fnSwap` `backlight` `lightBrightness`
   `lightEffect` `lightSpeed` `lightHue` `lightSaturation` `performance` `cpuBoost` `gpuBoost` `fanRpm` `batteryCare`
+  `extras`
+
+**extras** are settings of your own, which RigControl draws as you describe them. In **caps** it's a list of
+`{ "id", "group", "label" }`, a switch as it is, a list of choices with `"choices": ["Low", "High"]`, or a slider with
+`"min"`, `"max"` and maybe `"unit"`. In **state** and **settings** it's an object from id to a whole number: 0 or 1, the
+choice's place in the list (-1: not set to any), or the slider's value. One that's missing from the state isn't shown.
 
 ### Time limits and failures
 
