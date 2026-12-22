@@ -98,8 +98,9 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
     modes of Razer's Raptor 27.
   - **Keyboards with adjustable switches:** actuation depth for every analog key and rapid trigger on the wired SteelSeries
     Apex Pro keyboards: the original, TKL (2019), Gen 3 (all firmware 4.16.8), TKL (2023), TKL Gen 3 and Mini (both 1.19.7).
-    The first three also get rapid tap, key remapping, a second action when W is pressed deep, and switching between the
-    five configs kept in the keyboard. The screen, on those that have one, can show temperatures or the time. Settings are
+    Click a key in the drawing of the keyboard (Ctrl + click for more) to give it its own depth and rapid trigger. The first
+    three also get rapid tap between any two keys, what each key does, a second action when it's pressed deep, and switching
+    between the five configs kept in the keyboard. The screen, on those that have one, can show temperatures or the time. Settings are
     live; a config in the keyboard is only overwritten when you pick "Save the settings in use to" and confirm. Tried on an
     original Apex Pro.
 - **Razer Blade laptops** (48 models, 2016–2026): performance mode (Balanced, Custom with CPU and GPU boost, and Silent,

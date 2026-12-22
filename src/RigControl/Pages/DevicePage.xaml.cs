@@ -129,6 +129,8 @@ public sealed partial class DevicePage : Page
         if (sender is ComboBox { DataContext: PeripheralCard card } box && Picked(box)) card.PollIndex = box.SelectedIndex;
     }
 
+    void ResetKeys_Click(object sender, RoutedEventArgs e) => _card?.ResetKeys();
+
     async void Extra_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (sender is not ComboBox { DataContext: ExtraVm x, SelectedIndex: >= 0 and var picked } box || !Picked(box)) return;

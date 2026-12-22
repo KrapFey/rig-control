@@ -108,7 +108,7 @@ if (args.Contains("--apex")) // the Apex Pro plugged in: what it reads; with --t
         var time = System.Diagnostics.Stopwatch.StartNew();
         var was = kb.Read();
         long first = time.ElapsedMilliseconds; time.Restart(); kb.Read();
-        string Show(PeripheralState s) => $"{s.ActuationMm} mm, rapid trigger {s.RapidTrigger}, {string.Join(" ", s.Extras!.Select(e => $"{e.Key}={e.Value}"))}";
+        string Show(PeripheralState s) => $"{s.ActuationMm} mm, rapid trigger {s.RapidTrigger}, {string.Join(" ", s.Extras!.Where(e => kb.Caps.Extras.First(x => x.Id == e.Key).Key is null or 0x1A).Select(e => $"{e.Key}={e.Value}"))}";
         Console.WriteLine($"{kb.Name}: {Show(was)}\n  first reading {first} ms, next {time.ElapsedMilliseconds} ms");
         if (args.Contains("--try"))
         {
@@ -120,7 +120,7 @@ if (args.Contains("--apex")) // the Apex Pro plugged in: what it reads; with --t
                 if (old >= 0) kb.Apply(new() { Extras = new() { [what] = old } }, kb.Read());
                 Console.WriteLine($"  {what}: {old} -> {value}, reads {got}, {(got == value ? "ok" : "NOT TAKEN")}; back to {kb.Read().Extras!.GetValueOrDefault(what, -99)}");
             }
-            foreach (var (what, value) in new[] { ("rapidDistance", 4), ("rapidTap", 1), ("rapidTapKeys", 2), ("rapidTapMode", 3), ("key39", 2), ("key47", 9), ("keyE3", 2), ("deepW", 1), ("screen", 2) }) Try(what, value);
+            foreach (var (what, value) in new[] { ("rapidDistance", 4), ("rapidTap", 1), ("tap04", 7), ("tap14", 8), ("key39", 2), ("key47", 9), ("keyE3", 2), ("deep1A", 3), ("deep08", 3), ("depth1A", 2), ("rapid1A", was.Extras!["rapid1A"] == 1 ? 0 : 1), ("distance1A", 4), ("screen", 2) }) Try(what, value);
             // The config in use loaded again from the keyboard's flash is the surest way back.
             int config = was.Extras!["config"];
             Try("config", config == 1 ? 2 : 1);
@@ -776,7 +776,7 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
                 case 0x9A: r[0] = tap[0]; break;
                 case 0x9B: r[0] = 0x9B; r[2] = 10; pairs.CopyTo(r, 3); break;
                 case 0xE3: for (int i = 0; i < req[3]; i++) { byte h = req[4 + i * 6]; r[i * 6] = h; (bound.TryGetValue((req[2], h), out var b) ? b : [0x51, h, 0, 0, 0]).CopyTo(r, i * 6 + 1); } break;
-                case 0xB3: r[0] = req[4]; deep.CopyTo(r, 1); break;
+                case 0xB3: for (int i = 0; i < req[3]; i++) { r[i * 3] = req[4 + i * 3]; (req[4 + i * 3] == 0x1A ? deep : [255, 255]).CopyTo(r, i * 3 + 1); } break;
                 default:
                     int stride = cmd == 0xDA ? 5 : cmd == 0xB1 ? 3 : 2;
                     for (int i = 0; i < req[2]; i++) { r[i * stride] = req[3 + i * stride]; r[i * stride + 1] = cmd switch { 0xB1 => 50, 0xB4 => distance, _ => 0 }; }
@@ -786,20 +786,53 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
         });
         void Set(string id, int v) { sent.Clear(); apex.Apply(new() { Extras = new() { [id] = v } }, apex.Read()); }
         int Now(string id) => apex.Read().Extras!.GetValueOrDefault(id, -99);
-        Check(apex.Read() is { ActuationMm: 1.8, RapidTrigger: false } && Now("rapidDistance") == 1 && Now("config") == 0 && Now("key39") == 1 && Now("deepW") == 0 && Now("rapidTapKeys") == -1, "Apex Pro: depth, distance, config and keys read");
-        Set("rapidTapKeys", 2); Set("rapidTapMode", 1); Set("rapidTap", 1); Set("rapidDistance", 4);
-        Check(Now("rapidTapKeys") == 2 && Now("rapidTapMode") == 1 && Now("rapidTap") == 1 && Now("rapidDistance") == 4 && Convert.ToHexString(pairs).StartsWith("000407010000011A1601"), "Apex Pro: rapid tap's keys, winner and distance set and read back");
+        Check(apex.Read() is { ActuationMm: 1.8, RapidTrigger: false } && Now("rapidDistance") == 1 && Now("config") == 0 && Now("key39") == 1 && Now("deep1A") == 1 && Now("tap04") == 0 && Now("depth1A") == 9 && Now("depth29") == -99, "Apex Pro: depth, distance, config and keys read");
+        Set("tap04", 7); Set("tap1A", 0x16); Set("rapidTapMode", 1); Set("rapidTap", 1); Set("rapidDistance", 4);
+        Check(Now("tap04") == 7 && Now("tap1A") == 0x16 && Now("tap07") == 0 && Now("rapidTapMode") == 1 && Now("rapidTap") == 1 && Now("rapidDistance") == 4 && Convert.ToHexString(pairs).StartsWith("000407010000011A1601"), "Apex Pro: rapid tap's keys, winner and distance set and read back");
         int escape = Array.IndexOf(apex.Caps.Extras.First(e => e.Id == "key39").Choices, "Key: Esc"), copy = Array.IndexOf(apex.Caps.Extras.First(e => e.Id == "key39").Choices, "Key: Ctrl + C");
         Set("key39", escape);
         Check(sent is ["630001395129000000"] && Now("key39") == escape, "Apex Pro: Caps Lock sends Esc, as steelmc writes it");
-        Set("key47", copy); Set("deepW", 1);
-        Check(bound[(0, 0x47)] is [0x51, 0xE0, 6, 0, 0] && bound[(2, 0x1A)] is [0x51, 0xE1, 0, 0, 0] && deep is [201, 180] && Now("deepW") == 1, "Apex Pro: a key combination, and Shift on a deep W");
+        Set("tap07", 9);
+        Check(Now("tap04") == 0 && Now("tap07") == 9 && Now("tap1A") == 0x16, "Apex Pro: a key paired anew leaves its old pair, the others stay");
+        Set("key47", copy); Set("deep1A", 3);
+        Check(bound[(0, 0x47)] is [0x51, 0xE0, 6, 0, 0] && bound[(2, 0x1A)] is [0x51, 0xE1, 0, 0, 0] && deep is [201, 180] && Now("deep1A") == 3, "Apex Pro: a key combination, and Shift on a deep W");
         Set("key39", 0);
         Check(sent.Count == 0, "Apex Pro: \"kept\" writes nothing");
         Set("saveConfig", 4);
         Check(sent is ["0905"] && Now("saveConfig") == -1, "Apex Pro: saving is one command, sent only when picked");
         Set("config", 1);
         Check(sent[0] == "8902" && Now("config") == 1 && Now("key39") == 1, "Apex Pro: another config, and its keys read again");
+    }
+    // Single keys with settings of their own, on the Gen 3 board from above.
+    {
+        void Set(double? all, params (string id, int v)[] own) => g3.Apply(new() { ActuationMm = all, Extras = own.ToDictionary(o => o.id, o => o.v) }, g3.Read());
+        writes = 0;
+        Set(1.0, ("depth1A", 2));
+        Check(writes == 1 && points[0x1A] == g3.Level(0.4) && points[0x04] == (23, 21), "single keys: only the one with a depth of its own is written");
+        Set(2.0, ("depth1A", 2));
+        Check(points[0x1A] == g3.Level(0.4) && points[0x04] == g3.Level(2.0) && g3.Read() is { ActuationMm: 2.0 } both && both.Extras!["depth1A"] == 2 && both.Extras["depth04"] == 10, "single keys: the depth for all keys leaves it alone, and both read back");
+        Set(2.0);
+        Check(points[0x1A] == g3.Level(2.0), "single keys: without its own it follows the others again");
+        writes = 0; Set(null, ("depth1A", 99), ("depth29", 3));
+        Check(writes == 0, "single keys: a depth out of range, or for a key without a sensor, isn't sent");
+        // the write-only ones take a whole table, so nothing goes out until every key's value is known
+        frames.Clear(); tkl = new SteelSeriesKeyboard(Array.Find(SteelSeriesKeyboard.Models, m => m.Pid == 0x1628)!, (req, _) => { frames.Add(req); return null; });
+        tkl.Apply(new() { Extras = new() { ["depth35"] = 1 } }, tkl.Read());
+        int blind = frames.Count;
+        tkl.Apply(new() { ActuationMm = 0.5, Extras = new() { ["depth35"] = 1 } }, tkl.Read());
+        Check(blind == 0 && frames is [[0, 0x38, 0x61, 68, 0, 0x35, 5, 4, 0x1E, 10, 8, ..]] && tkl.Read().Extras!["depth35"] == 1, "single keys: on the TKL (2023) one key differs in a whole table");
+        foreach (var m in SteelSeriesKeyboard.Models)
+        {
+            var caps = new SteelSeriesKeyboard(m, (_, _) => null).Caps;
+            foreach (bool iso in new[] { false, true })
+            {
+                var keys = caps.Keys.Where(k => k.Iso is null || k.Iso == iso).ToList();
+                Check(keys.Select(k => k.Hid).Distinct().Count() == keys.Count
+                    && !keys.SelectMany(k => keys, (a, b) => (a, b)).Any(p => p.a != p.b && p.a.X < p.b.X + p.b.W && p.b.X < p.a.X + p.a.W && p.a.Y < p.b.Y + p.b.H && p.b.Y < p.a.Y + p.a.H),
+                    $"{m.Name} drawing, {(iso ? "European" : "American")}: {keys.Count} keys, none twice or on top of another");
+            }
+            Check(caps.Extras.Select(e => e.Id).Distinct().Count() == caps.Extras.Length && caps.Extras.All(e => e.Key is null || caps.Keys.Any(k => k.Hid == e.Key)), $"{m.Name}: every key setting has its key");
+        }
     }
     // The Mini's and TKL Gen 3's frames.
     {
@@ -814,7 +847,7 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
             if (v is null) { if (req[2] == 0x61) table = req[5..]; return null; }
             var r = new byte[644];
             (r[0], r[2], r[3]) = (0xB8, req[2], 68);
-            for (int i = 0; i < 68; i++) { r[head + i * stride] = 4; r[head + i * stride + 1] = req[2] switch { 0x61 => table.Length > 0 ? table[i * 3 + 1] : (byte)40, 0x62 => 2, _ => 2 }; }
+            for (int i = 0; i < 68; i++) { r[head + i * stride] = SteelSeriesKeyboard.TklKeys[i]; r[head + i * stride + 1] = req[2] switch { 0x61 => table.Length > 0 ? table[i * 3 + 1] : (byte)40, 0x62 => 2, _ => 2 }; }
             return v(r) ? r : null;
         });
         var before = g3tkl.Read();

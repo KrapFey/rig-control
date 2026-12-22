@@ -110,7 +110,8 @@ public static class Demo
             LightSpeed = s.LightSpeed ?? _state.LightSpeed, LightHue = s.LightHue ?? _state.LightHue, LightSaturation = s.LightSaturation ?? _state.LightSaturation,
             Performance = s.Performance ?? _state.Performance, CpuBoost = s.CpuBoost ?? _state.CpuBoost, GpuBoost = s.GpuBoost ?? _state.GpuBoost,
             FanRpm = s.FanRpm ?? _state.FanRpm, BatteryCare = s.BatteryCare ?? _state.BatteryCare,
-            Extras = _state.Extras?.ToDictionary(e => e.Key, e => s.Extras?.TryGetValue(e.Key, out var v) == true ? v : e.Value),
+            Extras = _state.Extras?.ToDictionary(e => e.Key, e => s.Extras?.TryGetValue(e.Key, out var v) == true ? v
+                : e.Key.StartsWith("depth") && s.ActuationMm is double mm ? Array.IndexOf(caps.ActuationMm, mm) : e.Value),
         };
         public void Dispose() { }
     }
@@ -121,6 +122,17 @@ public static class Demo
         new() { Id = "rotation", Group = "Sensor", Label = "Sensor rotation", Min = -44, Max = 44, Unit = "°" },
     ];
     static readonly ExtraSetting[] DemoButtons = [.. new RazerButtons(0, false, (_, _, _, _, _) => null).Extras().Select(e => e.Setting)];
+
+    static readonly PeripheralCaps DemoKeyboard = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models[0], (_, _) => null).Caps;
+    /// <summary>Every key alike, but for WASD, a remapped Caps Lock and a sprint on W.</summary>
+    static Dictionary<string, int> DemoKeys()
+    {
+        var x = new Dictionary<string, int> { ["rapidDistance"] = 1, ["rapidTap"] = 1, ["rapidTapMode"] = 0, ["config"] = 0, ["saveConfig"] = -1, ["iso"] = 0, ["screen"] = 1 };
+        foreach (var e in DemoKeyboard.Extras.Where(e => e.Key is not null))
+            x[e.Id] = e.Id[..^2] switch { "depth" => e.Key is 0x1A or 0x04 or 0x16 or 0x07 ? 2 : 6, "tap" => e.Key == 0x04 ? 0x07 : 0, _ => 1 };
+        (x["key39"], x["deep1A"]) = (2, 3);
+        return x;
+    }
 
     internal static List<IPeripheral> Peripherals() =>
     [
@@ -136,10 +148,10 @@ public static class Demo
             new PeripheralCaps { Battery = true, Sidetone = true, InactiveMaxMinutes = 90, Lights = true, VoicePrompts = true, MicVolume = true, Chatmix = true, EqPresets = ["flat", "bass boost", "focus", "smiley"] },
             new PeripheralState { Connected = true, BatteryPercent = 64, Charging = false, Sidetone = 40, Chatmix = 64 }),
         new DemoPeripheral("demo/keyboard", "Hall-effect keyboard", "Keyboard",
-            new PeripheralCaps { ActuationMm = [.. Enumerable.Range(1, 40).Select(t => t / 10.0)], RapidTrigger = true, Lighting = "RGB matrix", LightingEffects = true, LightingSpeed = true, LightingColor = true, GameMode = true, FnSwap = true, Backlight = true, PollRates = [125, 500, 1000, 8000],
-                Extras = new SteelSeriesKeyboard(SteelSeriesKeyboard.Models[0], (_, _) => null).Caps.Extras },
+            new PeripheralCaps { ActuationMm = DemoKeyboard.ActuationMm, Keys = DemoKeyboard.Keys, RapidTrigger = true, Lighting = "RGB matrix", LightingEffects = true, LightingSpeed = true, LightingColor = true, GameMode = true, FnSwap = true, Backlight = true, PollRates = [125, 500, 1000, 8000],
+                Extras = DemoKeyboard.Extras },
             new PeripheralState { ActuationMm = 1.2, RapidTrigger = true, LightBrightness = 200, LightEffect = 4, LightSpeed = 128, LightHue = 180, LightSaturation = 255, GameMode = false, FnSwap = true, Backlight = 70, PollRate = 1000,
-                Extras = new() { ["rapidDistance"] = 1, ["rapidTap"] = 1, ["rapidTapKeys"] = 0, ["rapidTapMode"] = 0, ["config"] = 0, ["saveConfig"] = -1, ["screen"] = 1, ["key39"] = 1, ["keyE3"] = 1, ["key46"] = 1, ["deepW"] = 1 } }),
+                Extras = DemoKeys() }),
         new DemoPeripheral("demo/laptop", "Gaming laptop", "Laptop",
             new PeripheralCaps { PerformanceModes = ["Balanced", "Custom"], BoostMode = 1, CpuBoostLevels = ["Low", "Medium", "High", "Boost"], GpuBoostLevels = ["Low", "Medium", "High"],
                 FanRpmMin = 2200, FanRpmMax = 5000, FixedFanMode = 0, BatteryCare = true },

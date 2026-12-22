@@ -174,12 +174,12 @@ add("Razer PWM PC Fan Controller", "Fans & cooling", "fan speed (8 fans)", "Libr
 add("Razer Seiren V3 Chroma", "Lighting", "RGB lighting (built-in driver)", "RigControl")
 add("Logitech mice and keyboards (HID++ 2.0: wired, Lightspeed, Unifying, Bolt)", "Mouse", "DPI, report rate, battery", "Logitech HID++ 2.0")
 add("Logitech keyboards (HID++ 2.0: G and MX series, wired, Lightspeed, Unifying, Bolt)", "Keyboard", "Fn-key swap, Windows-key lock, backlight brightness, report rate, battery", "Logitech HID++ 2.0")
-APEX = "actuation depth, rapid trigger, rapid tap, key remapping, onboard configs, screen"
+APEX = "actuation depth and rapid trigger per key, rapid tap, key remapping, onboard configs, screen"
 for name in ("Apex Pro", "Apex Pro TKL (2019)", "Apex Pro Gen 3"):
     add(f"SteelSeries {name} (firmware 4.16.8)", "Keyboard", APEX, "SteelSeries protocol (steelmc data)")
-add("SteelSeries Apex Pro TKL (2023, wired)", "Keyboard", "actuation depth, rapid trigger, screen", "SteelSeries protocol")
-add("SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)", "Keyboard", "actuation depth, rapid trigger, screen", "SteelSeries protocol (omni data)")
-add("SteelSeries Apex Pro Mini (wired, firmware 1.19.7)", "Keyboard", "actuation depth, rapid trigger, rapid tap, onboard configs", "SteelSeries protocol (websteel data)")
+add("SteelSeries Apex Pro TKL (2023, wired)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol")
+add("SteelSeries Apex Pro TKL Gen 3 (wired, firmware 1.19.7)", "Keyboard", "actuation depth and rapid trigger per key, screen", "SteelSeries protocol (omni data)")
+add("SteelSeries Apex Pro Mini (wired, firmware 1.19.7)", "Keyboard", "actuation depth and rapid trigger per key, rapid tap, onboard configs", "SteelSeries protocol (websteel data)")
 gear = "SteelSeries protocol (Arctis Sound Manager data)"
 for name in ("Nova Elite", "Nova Pro Wireless X"):
     add(f"SteelSeries Arctis {name}", "Headset", "battery, microphone, sidetone, noise cancelling, gain, Bluetooth, auto-off", gear)

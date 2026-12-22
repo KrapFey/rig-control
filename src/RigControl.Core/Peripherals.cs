@@ -31,6 +31,8 @@ public sealed record ExtraSetting
     public bool Loads { get; init; }
     /// <summary>Done by RigControl itself, not kept in the device.</summary>
     public bool Host { get; init; }
+    /// <summary>A setting of this one key (its HID usage), changed by picking the key in the drawing (see <see cref="PeripheralCaps.Keys"/>).</summary>
+    public byte? Key { get; init; }
 }
 
 /// <summary>What a device can do. Anything null/false isn't offered for that device.</summary>
@@ -109,6 +111,9 @@ public sealed class PeripheralCaps
     public bool LightingEffects { get; init; }
     public bool LightingSpeed { get; init; }
     public bool LightingColor { get; init; }
+
+    /// <summary>The keyboard's drawing (empty: no key has settings of its own).</summary>
+    public KeyCap[] Keys { get; init; } = [];
 
     /// <summary>Settings particular to this device.</summary>
     public ExtraSetting[] Extras { get; init; } = [];
@@ -195,7 +200,7 @@ public sealed class PeripheralSettings
     /// <summary>0 off, 1 noise cancelling, 2 ambient.</summary>
     public int? Anc { get; set; }
 
-    // Keyboards: one actuation depth for every analog key
+    // Keyboards: one actuation depth for every analog key that has none of its own in Extras
     public double? ActuationMm { get; set; }
     public bool? RapidTrigger { get; set; }
     public bool? GameMode { get; set; }

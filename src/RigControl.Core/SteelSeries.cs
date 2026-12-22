@@ -57,7 +57,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
     ];
 
     /// <summary>The 68 analog keys by HID usage, in GG's table order.</summary>
-    static readonly byte[] TklKeys =
+    internal static readonly byte[] TklKeys =
     [
         0x35, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x2d, 0x2e, 0x89,
         0x2b, 0x14, 0x1a, 0x08, 0x15, 0x17, 0x1c, 0x18, 0x0c, 0x12, 0x13, 0x2f, 0x30, 0x31,
@@ -96,17 +96,22 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     const byte Rapid = 2, Normal = 0;
     static readonly double[] Distances = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.5, 2.0];
-    const byte W = 0x1A, A = 0x04, S = 0x16, D = 0x07;
-    static readonly (byte a, byte b)[][] TapPairs = [[(A, D)], [(W, S)], [(A, D), (W, S)]];
 
     readonly Model _m;
     readonly Transport _io;
     readonly IDisposable? _owner;
     readonly byte[] _keys; // the keys this keyboard really has
+    readonly KeyCap[] _caps;
+    readonly byte[] _drawn;
     readonly RazerExtra[] _extras;
-    int _tapOn = -1, _tapKeys = -1, _tapMode, _config = -1; // as read, or as last set where the keyboard can't be asked
+    int _tapOn = -1, _tapMode, _config = -1; // as read, or as last set where the keyboard can't be asked
+    List<(byte a, byte b, byte mode)>? _pairs; // rapid tap's keys, null: not known
+    /// <summary>What each key has for depth (press and release point), release mode and rapid trigger distance: as read, or as last set.</summary>
+    readonly Dictionary<byte, byte[]>?[] _now = new Dictionary<byte, byte[]>?[3];
+    static readonly (string id, byte set, byte read, int stride, byte table)[] PerKeySettings = [("depth", 0x31, 0xB1, 3, 0x61), ("rapid", 0x32, 0xB2, 2, 0x62), ("distance", 0x34, 0xB4, 2, 0x65)];
     Dictionary<(byte layer, byte key), byte[]> _bound = []; // what the keys send, read again when the config changes
-    int _boundIn = -1, _deepAt;
+    Dictionary<byte, byte> _deepAt = []; // where a key's deep press starts, FF: it has none
+    int _boundIn = -1;
 
     public string Key { get; }
     public string Name => _m.Name;
@@ -121,16 +126,18 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         _owner = owner;
         Key = $"steelseries/{model.Pid:X4}";
         _keys = model.Old ? FittedOldKeys() : TklKeys;
+        _caps = KeyCap.Layout(navigation: model.Pid != 0x161E, numpad: model.Pid is 0x1610 or 0x1640);
+        _drawn = [.. _caps.Select(c => c.Hid).Distinct()];
         _extras = [.. Extras()];
-        Caps = new PeripheralCaps { ActuationMm = [.. model.Levels.Select(l => l.tenths / 10.0)], RapidTrigger = true, Extras = [.. _extras.Select(e => e.Setting)] };
+        Caps = new PeripheralCaps { ActuationMm = [.. model.Levels.Select(l => l.tenths / 10.0)], RapidTrigger = true, Keys = _caps, Extras = [.. _extras.Select(e => e.Setting)] };
     }
 
     IEnumerable<RazerExtra> Extras()
     {
         const string rapid = "RAPID TRIGGER AND RAPID TAP", kept = "CONFIGS KEPT IN THE KEYBOARD";
-        if (_m.Old || _m.Reads || _m.Tap)
+        if (HasDistance)
             yield return new(new() { Id = "rapidDistance", Group = rapid, Label = "Rapid trigger: travel that counts", Choices = [.. Distances.Select(d => $"{d:0.0} mm")] },
-                () => ReadDistance(), i => SetPerKey(_m.Old ? 0x34 : 0x65, (byte)Math.Round(Distances[i] * 10)));
+                () => Most(2) is { } v ? Index(2, v) : _m.Reads ? null : -1, _ => { }); // written with the keys' own, in Apply
         if (_m.Old || _m.Tap)
         {
             yield return new(new() { Id = "rapidTap", Group = rapid, Label = "Rapid tap (of two keys, one counts)" }, () => _tapOn, on =>
@@ -138,29 +145,14 @@ public sealed class SteelSeriesKeyboard : IPeripheral
                 Send(_m.Old ? [0x1A, (byte)on] : [0x38, 0x66, (byte)on]);
                 _tapOn = on;
             });
-            yield return new(new() { Id = "rapidTapKeys", Group = rapid, Label = "Rapid tap keys", Choices = ["A and D", "W and S", "A and D, W and S"] },
-                () => _tapKeys, k => SetPairs(k, _tapMode));
-            yield return new(new() { Id = "rapidTapMode", Group = rapid, Label = "With both keys held", Choices = ["The last pressed counts", "A or W counts", "D or S counts", "Neither counts"] },
-                () => _tapMode, m =>
+            yield return new(new() { Id = "rapidTapMode", Group = rapid, Label = "With both keys held", Choices = ["The last pressed counts", "The first of the pair counts", "The second of the pair counts", "Neither counts"] },
+                () => _pairs is not [var first, ..] ? _tapMode : first.mode <= 3 && _pairs.All(p => p.mode == first.mode) ? first.mode : -1, m =>
                 {
                     _tapMode = m;
-                    if (_tapKeys >= 0) SetPairs(_tapKeys, m); // pairs RigControl doesn't know are left alone
+                    if (_pairs is { Count: > 0 }) SetPairs([.. _pairs.Select(p => (p.a, p.b, (byte)m))]);
                 });
         }
-        if (_m.Old)
-        {
-            foreach (var (key, name) in Remappable)
-                yield return new(new() { Id = $"key{key:X2}", Group = "WHAT KEYS DO", Label = name, Choices = KeyLabels },
-                    () => _bound.TryGetValue((0, key), out var r) ? KeyAction(key, r) : null, i => Bind(0, key, i == 1 ? [0x51, key, 0, 0, 0] : KeyActions[i].record));
-            yield return new(new() { Id = "deepW", Group = "WHAT KEYS DO", Label = "W, pressed almost all the way, adds", Choices = [.. Deep.Select(d => d.label)] },
-                () => !_bound.TryGetValue((2, W), out var r) ? null : _deepAt == 0xFF ? 0 : Array.FindIndex(Deep, d => d.key != 0 && r.AsSpan().SequenceEqual(new byte[] { 0x51, d.key, 0, 0, 0 })), i =>
-                {
-                    if (i > 0) Bind(2, W, [0x51, Deep[i].key, 0, 0, 0]);
-                    var (press, release) = i > 0 ? Level(3.4) : ((byte)0xFF, (byte)0xFF);
-                    Send([0x33, 2, 1, W, press, release]);
-                    _deepAt = press;
-                });
-        }
+        foreach (var e in KeyExtras()) yield return e;
         string[] five = ["Config 1", "Config 2", "Config 3", "Config 4", "Config 5"];
         if (_m.Old || _m.Tap)
             yield return new(new() { Id = "config", Group = kept, Label = "Config in use", Choices = five, Live = true, Loads = true }, () => _config, i =>
@@ -168,6 +160,8 @@ public sealed class SteelSeriesKeyboard : IPeripheral
                 Send(_m.Old ? [0x89, (byte)(i + 1)] : [0xB2, (byte)i]);
                 if (!_m.Old) { Thread.Sleep(100); Send([0x34]); } // as GG does after a switch
                 _config = i;
+                Array.Clear(_now); // where they can't be read, the new config's values aren't known
+                _pairs = null;
                 Thread.Sleep(600); // it loads the config from flash
             });
         if (_m.Old)
@@ -180,6 +174,7 @@ public sealed class SteelSeriesKeyboard : IPeripheral
                 Send([0x09, (byte)(i + 1)]);
                 for (int wait = 0; wait < 20 && ReadConfig() is null; wait++) Thread.Sleep(100); // it doesn't answer while it writes
             });
+        yield return new(new() { Id = "iso", Group = "DRAWING", Label = "European keyboard (tall Enter)", Host = true }, () => _iso, v => _iso = v); // the keyboard doesn't tell
         if (_m.ScreenColumns is not null)
             yield return new(new() { Id = "screen", Group = "SCREEN", Label = "The keyboard's screen shows", Choices = ["Its own", "Temperatures", "Clock"], Host = true }, () => _screen, SetScreen);
     }
@@ -290,22 +285,107 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     int? ReadConfig() => _io([0, 0xE2], r => r[0] is >= 1 and <= 5) is { } r ? r[0] - 1 : null;
 
-    /// <summary>Rapid tap: on, which of <see cref="TapPairs"/> (-1: others), and what counts with both held. Ten slots of {slot, key, key, mode, 0, 0}.</summary>
-    (int on, int keys, int mode)? ReadTap()
+    /// <summary>Rapid tap's switch and pairs. Ten slots of {slot, key, key, mode, 0, 0}; the mode is what counts with both held.</summary>
+    void ReadTap()
     {
-        if (_io([0, 0x9A], r => r[0] <= 1 && r.AsSpan(1).IndexOfAnyExcept((byte)0) < 0) is not { } on || _io([0, 0x9B, 10, 0], r => r.Length >= 63 && r[0] == 0x9B && r[2] == 10) is not { } r) return null;
-        var set = Enumerable.Range(0, 10).Select(i => (a: r[4 + 6 * i], b: r[5 + 6 * i], mode: r[6 + 6 * i] & 0x7F)).Where(p => p.a != 0 && p.b != 0).ToList();
-        int mode = set.Count > 0 && set.All(p => p.mode == set[0].mode) && set[0].mode <= 3 ? set[0].mode : -1;
-        return (on[0], Array.FindIndex(TapPairs, t => t.SequenceEqual(set.Select(p => (p.a, p.b)))), mode);
+        if (_io([0, 0x9A], r => r[0] <= 1 && r.AsSpan(1).IndexOfAnyExcept((byte)0) < 0) is not { } on || _io([0, 0x9B, 10, 0], r => r.Length >= 63 && r[0] == 0x9B && r[2] == 10) is not { } r) return;
+        _tapOn = on[0];
+        _pairs = [.. Enumerable.Range(0, 10).Select(i => (a: r[4 + 6 * i], b: r[5 + 6 * i], mode: (byte)(r[6 + 6 * i] & 0x7F))).Where(p => p.a != 0 && p.b != 0)];
     }
 
-    /// <summary>Keys people move most. ponytail: a choice for every key would need a keyboard drawing to pick from; the commands take any key.</summary>
-    static readonly (byte key, string name)[] Remappable =
-    [
-        (0x39, "Caps Lock"), (0xE0, "Left Ctrl"), (0xE3, "Left Win"), (0xE2, "Left Alt"), (0xE6, "Right Alt"), (0xE4, "Right Ctrl"),
-        (0x46, "Print Screen"), (0x47, "Scroll Lock"), (0x48, "Pause"), (0x49, "Insert"), (0x4B, "Page Up"), (0x4E, "Page Down"),
-    ];
-    static readonly (string label, byte key)[] Deep = [("Nothing", 0), ("Left Shift (sprint)", 0xE1), ("Left Ctrl", 0xE0), ("Space", 0x2C), ("E", 0x08), ("F", 0x09)];
+    // ---- single keys
+
+    int _iso;
+    bool HasDistance => _m.Old || _m.Reads || _m.Tap;
+
+    /// <summary>What each key of the drawing can have of its own. Depth, rapid trigger and distance are written together in <see cref="Apply"/>.</summary>
+    IEnumerable<RazerExtra> KeyExtras()
+    {
+        string[] depths = [.. _m.Levels.Select(l => $"{l.tenths / 10.0:0.0} mm")], distances = [.. Distances.Select(d => $"{d:0.0} mm")];
+        RazerExtra One(int t, byte key, string label, string[] choices) => new(new() { Id = $"{PerKeySettings[t].id}{key:X2}", Key = key, Label = label, Choices = choices },
+            () => _now[t]?.GetValueOrDefault(key) is { } v ? Index(t, v) : null, _ => { });
+        foreach (var key in _drawn)
+        {
+            bool analog = _keys.Contains(key);
+            if (analog)
+            {
+                yield return One(0, key, "Actuation (travel before it counts)", depths);
+                yield return One(1, key, "Rapid trigger", []);
+                if (HasDistance) yield return One(2, key, "Rapid trigger: travel that counts", distances);
+                if (_m.Old || _m.Tap)
+                    yield return new(new() { Id = $"tap{key:X2}", Key = key, Max = 255 }, () => _pairs is null ? _m.Old ? null : -1 : _pairs.FirstOrDefault(p => p.a == key).b, with =>
+                    {
+                        // the pair's other key by its HID usage, 0: none
+                        var rest = (_pairs ?? []).Where(p => with == 0 ? p.a != key : p.a != key && p.b != key && p.a != with && p.b != with).ToList();
+                        if (with != 0 && with != key && rest.Count < 10 && _keys.Contains((byte)with)) rest.Add((key, (byte)with, (byte)_tapMode));
+                        SetPairs(rest);
+                    });
+            }
+            if (!_m.Old || key == 0xF0) continue; // Fn does its work inside the keyboard
+            yield return new(new() { Id = $"key{key:X2}", Key = key, Label = "What it does", Choices = KeyLabels },
+                () => _bound.TryGetValue((0, key), out var r) ? KeyAction(key, r) : null, i => Bind(0, key, i == 1 ? [0x51, key, 0, 0, 0] : KeyActions[i].record));
+            if (!analog) continue;
+            yield return new(new() { Id = $"deep{key:X2}", Key = key, Label = "Pressed almost all the way, it adds", Choices = DeepLabels },
+                () => !_bound.TryGetValue((2, key), out var r) || !_deepAt.TryGetValue(key, out var at) ? null : at == 0xFF ? 1 : Math.Max(0, Array.FindIndex(DeepActions, a => a.record.AsSpan().SequenceEqual(r))), i =>
+                {
+                    if (i == 0) return; // "kept"
+                    if (i > 1) Bind(2, key, DeepActions[i].record);
+                    var (press, release) = i > 1 ? Level(3.4) : ((byte)0xFF, (byte)0xFF);
+                    Send([0x33, 2, 1, key, press, release]);
+                    _deepAt[key] = press;
+                });
+        }
+    }
+
+    /// <summary>A value's place in the setting's choices (-1: none of them).</summary>
+    int Index(int t, byte[] v) => t switch
+    {
+        0 => Array.IndexOf(_m.Levels, _m.Levels.MinBy(l => Math.Abs(l.press - v[0]) * 256 + Math.Abs(l.release - v[1]))),
+        1 => v[0] == Rapid ? 1 : 0,
+        _ => Array.IndexOf(Distances, v[0] / 10.0),
+    };
+
+    byte[]? Value(int t, int i) => t switch
+    {
+        0 when i >= 0 && i < _m.Levels.Length => [_m.Levels[i].press, _m.Levels[i].release],
+        1 when i is 0 or 1 => [i == 1 ? Rapid : Normal],
+        2 when i >= 0 && i < Distances.Length => [(byte)Math.Round(Distances[i] * 10)],
+        _ => null,
+    };
+
+    /// <summary>What a key should have: its own setting, else the one for all keys (null: neither is set, so it's left alone).</summary>
+    byte[]? Wanted(int t, byte key, PeripheralSettings want)
+    {
+        if (want.Extras?.TryGetValue($"{PerKeySettings[t].id}{key:X2}", out var own) == true && Value(t, own) is { } v) return v;
+        return t switch
+        {
+            0 => want.ActuationMm is double mm && Level(mm) is var (press, release) ? [press, release] : null,
+            1 => want.RapidTrigger is bool on ? Value(1, on ? 1 : 0) : null,
+            _ => want.Extras?.TryGetValue("rapidDistance", out var d) == true ? Value(2, d) : null,
+        };
+    }
+
+    /// <summary>Writes one per-key setting to the keys that don't have what's wanted yet.</summary>
+    void ApplyKeys(int t, PeripheralSettings want)
+    {
+        var (_, set, _, _, table) = PerKeySettings[t];
+        var now = _now[t] ?? [];
+        var change = new Dictionary<byte, byte[]>();
+        foreach (var k in _keys)
+            if (Wanted(t, k, want) is { } v && !(_m.Reads && now.TryGetValue(k, out var has) && has.AsSpan().SequenceEqual(v))) change[k] = v;
+        if (change.Count == 0) return;
+        if (_m.Old)
+            foreach (var part in change.Chunk(t == 0 ? 20 : 30)) Send([set, (byte)part.Length, .. part.SelectMany(c => c.Value.Prepend(c.Key))]);
+        else
+        {
+            // Always the whole table, so every key's value has to be known.
+            if (_keys.Any(k => !change.ContainsKey(k) && !now.ContainsKey(k))) return;
+            byte[] head = t == 0 ? [0x38, table, (byte)_keys.Length, 0] : [0x38, table, (byte)_keys.Length];
+            SendFeature([.. head, .. _keys.SelectMany(k => (change.GetValueOrDefault(k) ?? now[k]).Prepend(k))]);
+        }
+        foreach (var (k, v) in change) now[k] = v;
+        _now[t] = now;
+    }
 
     /// <summary>What a key can do: a kind (0 nothing, 51 up to four keys, 61 a media key) and four bytes. The list is the Razer mouse buttons', where it fits.</summary>
     static readonly (string label, byte[] record)[] KeyActions =
@@ -316,6 +396,8 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         .. RazerButtons.Actions.Select(a => (a.label, KeyRecord(a.binding))).Where(a => a.Item2.Length > 0),
     ];
     static readonly string[] KeyLabels = [.. KeyActions.Select(a => a.label)];
+    static readonly (string label, byte[] record)[] DeepActions = [KeyActions[0], ("Nothing", []), .. KeyActions.Skip(2).Where(a => a.record[0] != 0)];
+    static readonly string[] DeepLabels = [.. DeepActions.Select(a => a.label)];
 
     static byte[] KeyRecord(byte[] razer) => razer switch
     {
@@ -337,27 +419,20 @@ public sealed class SteelSeriesKeyboard : IPeripheral
 
     void ReadBindings()
     {
-        var bound = PerKey(0xE3, 6, [.. Remappable.Select(k => k.key)], 0).ToDictionary(k => ((byte)0, k.hid), k => k.value);
-        foreach (var (key, value) in PerKey(0xE3, 6, [W], 2)) bound[(2, key)] = value;
-        if (bound.Count <= Remappable.Length || PerKey(0xB3, 3, [W], 2).FirstOrDefault().value is not { } deep) return; // asked again next time
-        (_bound, _boundIn, _deepAt) = (bound, _config, deep[0]);
+        byte[] all = [.. _drawn.Where(k => k != 0xF0)], analog = [.. all.Where(k => _keys.Contains(k))];
+        _bound = PerKey(0xE3, 6, all, 0).ToDictionary(k => ((byte)0, k.hid), k => k.value);
+        foreach (var (key, value) in PerKey(0xE3, 6, analog, 2)) _bound[(2, key)] = value;
+        _deepAt = PerKey(0xB3, 3, analog, 2).ToDictionary(k => k.hid, k => k.value[0]);
+        if (_bound.Count == all.Length + analog.Length && _deepAt.Count == analog.Length) _boundIn = _config; // else asked again next time
     }
 
     // ---- both
 
-    void SetPairs(int choice, int mode)
+    void SetPairs(List<(byte a, byte b, byte mode)> pairs)
     {
-        _tapKeys = choice;
-        var pairs = TapPairs[choice];
-        var slots = Enumerable.Range(0, 10).SelectMany(i => i < pairs.Length ? new byte[] { (byte)i, pairs[i].a, pairs[i].b, (byte)Math.Max(0, mode), 0, 0 } : [(byte)i, 0, 0, 0, 0, 0]);
+        _pairs = pairs;
+        var slots = Enumerable.Range(0, 10).SelectMany(i => i < pairs.Count ? new byte[] { (byte)i, pairs[i].a, pairs[i].b, pairs[i].mode, 0, 0 } : [(byte)i, 0, 0, 0, 0, 0]);
         Send(_m.Old ? [0x1B, 10, .. slots] : [0x38, 0x67, 10, .. slots]);
-    }
-
-    /// <summary>One value for every key: the release mode or the rapid trigger distance.</summary>
-    void SetPerKey(int command, byte value)
-    {
-        if (!_m.Old) { SendFeature([0x38, (byte)command, (byte)_keys.Length, .. _keys.SelectMany(k => new[] { k, value })]); return; }
-        foreach (var part in _keys.Chunk(30)) Send([(byte)command, (byte)part.Length, .. part.SelectMany(k => new[] { k, value })]);
     }
 
     void SendFeature(byte[] command) => _io([0, .. command], null);
@@ -369,13 +444,11 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         var req = new byte[66]; // longer than an output report: a feature report
         (req[1], req[2], req[3]) = (0xB8, table, (byte)_keys.Length);
         var r = _io(req, r => r.Length >= head + _keys.Length * stride && r[0] == 0xB8 && r[1] == 0 && r[2] == table && r[3] == _keys.Length);
-        return r is null ? null : [.. r.Skip(head).Take(_keys.Length * stride).Chunk(stride).Where(k => k[0] is not (0x32 or 0x64 or >= 0x87 and <= 0x8B))];
+        return r is null ? null : [.. r.Skip(head).Take(_keys.Length * stride).Chunk(stride)];
     }
 
-    static byte? Most(IEnumerable<byte>? values) => values?.GroupBy(v => v).MaxBy(g => g.Count())?.Key;
-
-    int? ReadDistance() => (_m.Old ? Most(PerKey(0xB4, 2, _keys).Select(k => k.value[0])) : _m.Reads ? Most(Table(0x65, 2)?.Select(k => k[1])) : 0) is byte v
-        ? Array.IndexOf(Distances, v / 10.0) : _m.Old || _m.Reads ? null : -1;
+    /// <summary>What most keys have, for the setting that's for all of them.</summary>
+    byte[]? Most(int t) => _now[t]?.Values.GroupBy(v => Convert.ToHexString(v)).MaxBy(g => g.Count())?.First();
 
     internal (byte press, byte release) Level(double mm)
     {
@@ -388,30 +461,30 @@ public sealed class SteelSeriesKeyboard : IPeripheral
         if (_m.Old)
         {
             _config = ReadConfig() ?? _config;
-            if (ReadTap() is { } tap) (_tapOn, _tapKeys, _tapMode) = tap;
+            ReadTap();
             if (_boundIn != _config) ReadBindings();
         }
+        if (_m.Reads)
+            for (int t = 0; t < (HasDistance ? 3 : 2); t++)
+            {
+                var (_, _, read, stride, table) = PerKeySettings[t];
+                var keys = new Dictionary<byte, byte[]>();
+                if (_m.Old) foreach (var (hid, value) in PerKey(read, stride, _keys)) keys[hid] = value;
+                else foreach (var k in Table(table, stride) ?? []) keys[k[0]] = k[1..];
+                _now[t] = keys.Count > 0 ? keys : null;
+            }
         PeripheralState state = new() { Extras = RazerExtra.ReadAll(_extras) };
         if (!_m.Reads) return state; // only what was set is known
-        // What most keys use: the depth as the nearest level, and rapid trigger.
-        var press = Most(_m.Old ? PerKey(0xB1, 3, _keys).Select(k => k.value[0]) : Table(0x61, 3)?.Select(k => k[1]));
-        var mode = Most(_m.Old ? PerKey(0xB2, 2, _keys).Select(k => k.value[0]) : Table(0x62, 2)?.Select(k => k[1]));
         return state with
         {
-            ActuationMm = press is byte p ? _m.Levels.MinBy(l => Math.Abs(l.press - p)).tenths / 10.0 : null,
-            RapidTrigger = mode is byte m ? m == Rapid : null,
+            ActuationMm = Most(0) is { } depth ? _m.Levels[Index(0, depth)].tenths / 10.0 : null,
+            RapidTrigger = Most(1) is { } mode ? mode[0] == Rapid : null,
         };
     }
 
     public void Apply(PeripheralSettings want, PeripheralState now)
     {
-        if (want.ActuationMm is double mm && mm != now.ActuationMm)
-        {
-            var (press, release) = Level(mm);
-            if (_m.Old) foreach (var part in _keys.Chunk(20)) Send([0x31, (byte)part.Length, .. part.SelectMany(k => new[] { k, press, release })]);
-            else SendFeature([0x38, 0x61, (byte)_keys.Length, 0, .. _keys.SelectMany(k => new[] { k, press, release })]);
-        }
-        if (want.RapidTrigger is bool rt && rt != now.RapidTrigger) SetPerKey(_m.Old ? 0x32 : 0x62, rt ? Rapid : Normal);
+        for (int t = 0; t < (HasDistance ? 3 : 2); t++) ApplyKeys(t, want);
         RazerExtra.ApplyAll(_extras, want, now);
     }
 

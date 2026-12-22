@@ -36,21 +36,21 @@ public sealed class StageVm(PeripheralCard card, int index, int max) : Observabl
 }
 
 /// <summary>An extra setting the device describes itself: a switch, a choice or a slider.</summary>
-public sealed class ExtraVm(PeripheralCard card, ExtraSetting setting) : Observable
+public sealed class ExtraVm(ExtraSetting setting, Func<int> now, Action<int> set, string placeholder = "Not set") : Observable
 {
     static Visibility Show(bool b) => b ? Visibility.Visible : Visibility.Collapsed;
     public string Id => setting.Id;
     public string Label => setting.Label;
     public string[] Choices => setting.Choices;
     public string? Confirm => setting.Confirm;
-    public string Placeholder => Confirm is null ? "Not set" : "Choose one…";
+    public string Placeholder => Confirm is null ? placeholder : "Choose one…";
     bool IsSlider => setting.Choices.Length == 0 && setting.Max > setting.Min;
     public Visibility ChoiceVisibility => Show(setting.Choices.Length > 0);
     public Visibility SliderVisibility => Show(IsSlider);
     public Visibility SwitchVisibility => Show(setting.Choices.Length == 0 && !IsSlider);
     public double Min => setting.Min;
     public double Max => IsSlider ? setting.Max : 1;
-    int Now => card.ExtraValue(Id);
+    int Now => now();
     public int Index => setting.Choices.Length > 0 ? Now : -1;
     public bool On => Now == 1;
     public double Value => IsSlider ? Now : 0;
@@ -58,7 +58,7 @@ public sealed class ExtraVm(PeripheralCard card, ExtraSetting setting) : Observa
     public void Pick(int value)
     {
         if (value == Now) return;
-        card.SetExtra(Id, value);
+        set(value);
         Refresh();
     }
     public void Refresh() => Raise(string.Empty);
@@ -143,7 +143,7 @@ public sealed class PeripheralCard : Observable
         foreach (var s in Stages) s.Refresh();
         foreach (var p in Presets) p.Refresh();
         if (_extraIds != ExtraIds()) BuildExtras();
-        else foreach (var g in ExtraGroups) foreach (var e in g.Items) e.Refresh();
+        else foreach (var g in ExtraGroups.Concat(KeyGroups)) foreach (var e in g.Items) e.Refresh();
     }
 
     // ---------------- Extra settings: the ones the device answers for just now
@@ -153,9 +153,10 @@ public sealed class PeripheralCard : Observable
     void BuildExtras()
     {
         _extraIds = ExtraIds();
-        ExtraGroups = [.. Caps.Extras.Where(e => _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group)
-            .Select(g => new ExtraGroup(g.Key.ToUpperInvariant(), [.. g.Select(e => new ExtraVm(this, e))]))];
+        ExtraGroups = [.. Caps.Extras.Where(e => e.Key is null && _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group)
+            .Select(g => new ExtraGroup(g.Key.ToUpperInvariant(), [.. g.Select(e => new ExtraVm(e, () => ExtraValue(e.Id), v => SetExtra(e.Id, v)))]))];
         Raise(nameof(ExtraGroups));
+        PickKeys(PickedKeys); // what single keys can have may have changed too
     }
     public int ExtraValue(string id) => Saved.Extras?.TryGetValue(id, out var v) == true ? v : _state.Extras?.GetValueOrDefault(id, -1) ?? -1;
     public void SetExtra(string id, int value)
@@ -170,6 +171,95 @@ public sealed class PeripheralCard : Observable
         Changed();
     }
 
+    // ---------------- Single keys, picked in the keyboard's drawing
+    public Visibility KeysVisibility => Show(Caps.Keys.Length > 0);
+    public bool IsoLayout => ExtraValue("iso") == 1;
+    public IEnumerable<KeyCap> KeyCaps => Caps.Keys.Where(k => k.Iso is null || k.Iso == IsoLayout);
+    /// <summary>By HID usage, in the order they were picked.</summary>
+    public List<byte> PickedKeys { get; private set; } = [];
+    public List<ExtraGroup> KeyGroups { get; private set; } = [];
+    public Visibility NoKeyVisibility => Show(PickedKeys.Count == 0);
+    public Visibility KeyVisibility => Show(PickedKeys.Count > 0);
+    public string KeyHint => Caps.Extras.Any(e => e.Key is not null && _state.Extras?.ContainsKey(e.Id) == true)
+        ? "Click a key to give it settings of its own. Ctrl + click adds more keys."
+        : "This keyboard can't be asked for its settings: set the actuation for all keys above first, then single keys can differ from it.";
+
+    string KeyName(byte key) => KeyCaps.FirstOrDefault(c => c.Hid == key)?.Label ?? "";
+    Dictionary<string, ExtraSetting>? _keySettings;
+    /// <summary>A key's setting of one kind ("depth", "tap"…), if the keyboard answers for it.</summary>
+    ExtraSetting? KeySetting(string kind, byte key) =>
+        (_keySettings ??= Caps.Extras.Where(e => e.Key is not null).ToDictionary(e => e.Id)).TryGetValue($"{kind}{key:X2}", out var e) && _state.Extras?.ContainsKey(e.Id) == true ? e : null;
+
+    public double? KeyDepth(byte key) => KeySetting("depth", key) is { } e && ExtraValue(e.Id) is >= 0 and var i && i < Caps.ActuationMm.Length ? Caps.ActuationMm[i] : null;
+
+    /// <summary>What a key does besides its own, in words.</summary>
+    public string[] KeyDoes(byte key)
+    {
+        var does = new List<string>();
+        if (KeySetting("key", key) is { } own && ExtraValue(own.Id) is var o and not (1 or -1)) does.Add($"Does: {own.Choices[o]}");
+        if (KeySetting("deep", key) is { } deep && ExtraValue(deep.Id) is var d and not (1 or -1)) does.Add($"Pressed deep, adds: {deep.Choices[d]}");
+        if (KeySetting("tap", key) is not null && ExtraValue("rapidTap") == 1 && TapPartner(key) is > 0 and var with) does.Add($"Rapid tap with {KeyName(with)}");
+        return [.. does];
+    }
+
+    byte TapPartner(byte key) => ExtraValue($"tap{key:X2}") is > 0 and var b ? (byte)b
+        : Caps.Extras.FirstOrDefault(e => e.Key is not null && e.Id.StartsWith("tap") && ExtraValue(e.Id) == key)?.Key ?? 0;
+
+    public void PickKeys(IEnumerable<byte> keys)
+    {
+        PickedKeys = [.. keys];
+        var items = new List<ExtraVm>();
+        foreach (var kind in new[] { "depth", "rapid", "distance", "key", "deep" })
+        {
+            var each = PickedKeys.Select(k => KeySetting(kind, k)).OfType<ExtraSetting>().ToArray();
+            if (each.Length == 0 || each.Length != PickedKeys.Count) continue; // only what all of them have
+            items.Add(new(each[0], () => each.Select(e => ExtraValue(e.Id)).Distinct().ToArray() is [var same] ? same : -1,
+                v => SetExtras(each.ToDictionary(e => e.Id, _ => v)), each.Length > 1 ? "Different" : "Not set"));
+        }
+        if (PickedKeys is [var a, var b] && KeySetting("tap", a) is not null && KeySetting("tap", b) is not null)
+            items.Add(new(new() { Label = $"Rapid tap: only one of {KeyName(a)} and {KeyName(b)} counts" }, () => TapPartner(a) == b && ExtraValue("rapidTap") == 1 ? 1 : 0, on => PairKeys(a, b, on == 1)));
+        KeyGroups = items.Count == 0 ? [] : [new(PickedKeys.Count > 6 ? $"{PickedKeys.Count} KEYS" : string.Join(" + ", PickedKeys.Select(KeyName)).ToUpperInvariant(), items)];
+        Raise(string.Empty);
+    }
+
+    void PairKeys(byte a, byte b, bool on)
+    {
+        // A key is in one pair at most: the pairs these two are in now end first.
+        var set = Caps.Extras.Where(e => e.Key is not null && e.Id.StartsWith("tap") && ExtraValue(e.Id) is > 0 and var with && (e.Key == a || e.Key == b || with == a || with == b))
+            .ToDictionary(e => e.Id, _ => 0);
+        if (on) (set[$"tap{a:X2}"], set["rapidTap"]) = (b, 1);
+        SetExtras(set);
+    }
+
+    void SetExtras(Dictionary<string, int> values)
+    {
+        var x = Edit().Extras ??= [];
+        foreach (var (id, v) in values) x[id] = v;
+        Raise(string.Empty);
+        foreach (var g in ExtraGroups.Concat(KeyGroups)) foreach (var e in g.Items) e.Refresh();
+        Changed();
+    }
+
+    /// <summary>The picked keys back to what all keys have, doing their own thing.</summary>
+    public void ResetKeys()
+    {
+        var x = Edit().Extras ??= [];
+        foreach (var k in PickedKeys)
+        {
+            // With a setting saved for all keys, a key without its own follows it; else it gets what most keys have.
+            void Follow(string kind, bool saved, int most)
+            {
+                if (KeySetting(kind, k) is not { } e) return;
+                if (saved) x.Remove(e.Id); else if (most >= 0) x[e.Id] = most;
+            }
+            Follow("depth", Saved.ActuationMm is not null, _state.ActuationMm is double mm ? Array.IndexOf(Caps.ActuationMm, mm) : -1);
+            Follow("rapid", Saved.RapidTrigger is not null, _state.RapidTrigger is bool on ? on ? 1 : 0 : -1);
+            Follow("distance", x.ContainsKey("rapidDistance"), _state.Extras?.GetValueOrDefault("rapidDistance", -1) ?? -1);
+            foreach (var kind in new[] { "key", "deep" }) if (KeySetting(kind, k) is { } own) x[own.Id] = 1;
+            if (KeySetting("tap", k) is not null && TapPartner(k) is > 0 and var with) PairKeys(k, with, false);
+        }
+        SetExtras([]);
+    }
 
     // ---------------- Microphone meter
     public (int Vid, int Pid)? InputMeter => Caps.InputMeter;
@@ -294,7 +384,7 @@ public sealed class PeripheralCard : Observable
         : "Actuation (how far a key travels before it counts) · the keyboard's own setting until you move this";
     public string ActuationNote => Caps.ActuationStored
         ? "Applies to every analog key, and replaces any depth set for single keys. Kept in the keyboard's profile in use."
-        : "Applies to every analog key. Lives in the keyboard's memory: a replug brings back its own profile, and RigControl sets it again.";
+        : "Applies to every analog key" + (Caps.Keys.Length > 0 ? " that has no depth of its own" : "") + ". Lives in the keyboard's memory: a replug brings back its own profile, and RigControl sets it again.";
     public Visibility RapidVisibility => Show(Caps.RapidTrigger);
     public Visibility GameModeVisibility => Show(Caps.GameMode);
     public bool GameModeOn => Saved.GameMode ?? _state.GameMode ?? false;
