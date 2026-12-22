@@ -275,7 +275,7 @@ sealed class PluginHost(PluginInfo info, ChildJob job, PluginManager manager) : 
         if (_child is not { } child || child.Process.HasExited)
         {
             if (_child is null) throw new InvalidOperationException($"the {M.Name} plugin isn't running");
-            var why = $"it exited (code 0x{_child.Process.ExitCode:X8})";
+            var why = Exited(_child);
             Fail(why);
             throw new InvalidOperationException($"the {M.Name} plugin failed: {why}");
         }
@@ -290,13 +290,17 @@ sealed class PluginHost(PluginInfo info, ChildJob job, PluginManager manager) : 
         }
         catch (Exception e) when (e is not InvalidOperationException)
         {
-            var why = e is AggregateException { InnerException: { } inner } ? inner.Message : e.Message;
+            var cause = e is AggregateException { InnerException: { } inner } ? inner : e;
+            // A closed pipe usually means it's ending: its exit code, a moment later, says more.
+            var why = cause is IOException && child.Process.WaitForExit(1000) ? Exited(child) : cause.Message;
             Fail(why);
             throw new InvalidOperationException($"the {M.Name} plugin failed: {why}");
         }
         if (reply["error"] is { } err) throw new InvalidOperationException((string?)err ?? "the plugin reported an error");
         return reply;
     }
+
+    static string Exited(ChildProcess child) => $"it exited (code 0x{child.Process.ExitCode:X8})";
 
     void Fail(string why)
     {
