@@ -56,6 +56,9 @@
                                 <!-- Configs kept in the device: everything below belongs to the one in use -->
                                 <ItemsControl ItemsSource="{x:Bind ConfigGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" Visibility="{x:Bind ConfigVisibility}" />
 
+                                <SelectorBar Loaded="Tabs_Loaded" SelectionChanged="Tabs_SelectionChanged" Visibility="{x:Bind TabsVisibility, Mode=OneWay}" Margin="-12,-24,0,0" />
+
+                                <StackPanel Spacing="22" Visibility="{x:Bind GeneralTab, Mode=OneWay}">
                                 <!-- Headset -->
                                 <StackPanel Spacing="12" Visibility="{x:Bind HeadsetVisibility}">
                                     <InfoBar IsOpen="{x:Bind HeadsetOff, Mode=OneWay}" IsClosable="False" Severity="Informational"
@@ -127,27 +130,6 @@
                                         <Slider Grid.Column="2" Header="{x:Bind LightSatText, Mode=OneWay}" Minimum="0" Maximum="100" StepFrequency="1" Value="{x:Bind LightSatValue, Mode=OneWay}" Tag="lsat" ValueChanged="Slider_ValueChanged" />
                                     </Grid>
                                     <TextBlock Text="Set live: the keyboard's saved lighting stays as it is, and RigControl applies this again whenever the keyboard connects." Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                                </StackPanel>
-
-                                <!-- Keyboard switches -->
-                                <StackPanel Spacing="8" Visibility="{x:Bind ActuationVisibility}">
-                                    <Slider Header="{x:Bind ActuationText, Mode=OneWay}" Minimum="0" Maximum="{x:Bind ActuationMax}" StepFrequency="1" TickFrequency="1" TickPlacement="BottomRight"
-                                            Value="{x:Bind ActuationIndex, Mode=OneWay}" IsThumbToolTipEnabled="False" Tag="actuation" ValueChanged="Slider_ValueChanged" />
-                                    <Grid>
-                                        <TextBlock Text="Shallow · fast" Style="{StaticResource Caption}" />
-                                        <TextBlock Text="Deep · fewer mistypes" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
-                                    </Grid>
-                                    <TextBlock Text="{x:Bind ActuationNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                                    <ToggleSwitch Header="Rapid trigger (a key resets as soon as it starts coming back up)" IsOn="{x:Bind RapidOn, Mode=OneWay}"
-                                                  Tag="rapid" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind RapidVisibility}" />
-                                </StackPanel>
-
-                                <!-- The keyboard, to pick keys from -->
-                                <StackPanel Spacing="10" Visibility="{x:Bind KeysVisibility}">
-                                    <c:KeyboardView Card="{x:Bind}" />
-                                    <TextBlock Text="{x:Bind KeyHint, Mode=OneWay}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{x:Bind NoKeyVisibility, Mode=OneWay}" />
-                                    <ItemsControl ItemsSource="{x:Bind KeyGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
-                                    <Button Content="Reset these keys" Click="ResetKeys_Click" Visibility="{x:Bind KeyVisibility, Mode=OneWay}" />
                                 </StackPanel>
 
                                 <!-- Keyboard modes (Razer) -->
@@ -279,6 +261,30 @@
                                         <TextBlock Grid.Column="1" Text="{x:Bind LevelText, Mode=OneWay}" VerticalAlignment="Center" />
                                     </Grid>
                                 </StackPanel>
+                                </StackPanel>
+
+                                <StackPanel Spacing="22" Visibility="{x:Bind KeyTab, Mode=OneWay}">
+                                <!-- Keyboard switches -->
+                                <StackPanel Spacing="8" Visibility="{x:Bind ActuationVisibility}">
+                                    <Slider Header="{x:Bind ActuationText, Mode=OneWay}" Minimum="0" Maximum="{x:Bind ActuationMax}" StepFrequency="1" TickFrequency="1" TickPlacement="BottomRight"
+                                            Value="{x:Bind ActuationIndex, Mode=OneWay}" IsThumbToolTipEnabled="False" Tag="actuation" ValueChanged="Slider_ValueChanged" />
+                                    <Grid>
+                                        <TextBlock Text="Shallow · fast" Style="{StaticResource Caption}" />
+                                        <TextBlock Text="Deep · fewer mistypes" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="{x:Bind ActuationNote}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                    <ToggleSwitch Header="Rapid trigger (a key resets as soon as it starts coming back up)" IsOn="{x:Bind RapidOn, Mode=OneWay}"
+                                                  Tag="rapid" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind RapidVisibility}" />
+                                </StackPanel>
+
+                                <!-- The keyboard, to pick keys from -->
+                                <StackPanel Spacing="10" Visibility="{x:Bind KeysVisibility}">
+                                    <c:KeyboardView Card="{x:Bind}" />
+                                    <TextBlock Text="{x:Bind KeyHint, Mode=OneWay}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{x:Bind NoKeyVisibility, Mode=OneWay}" />
+                                    <ItemsControl ItemsSource="{x:Bind KeyGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
+                                    <Button Content="Reset these keys" Click="ResetKeys_Click" Visibility="{x:Bind KeyVisibility, Mode=OneWay}" />
+                                </StackPanel>
+                                </StackPanel>
 
                                 <!-- Settings the device describes itself (sensor, buttons, microphone…) -->
                                 <ItemsControl ItemsSource="{x:Bind OtherGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
@@ -298,6 +304,8 @@
             <Border Style="{StaticResource Card}" Padding="22">
                 <ContentControl x:Name="CardHost" ContentTemplate="{StaticResource FullCard}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" />
             </Border>
+            <!-- The Lighting tab: this device on the Lighting page -->
+            <Frame x:Name="LightHost" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>
 </Page>

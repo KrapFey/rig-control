@@ -33,8 +33,9 @@ public sealed partial class OverviewPage : Page
         _live.Attach();
         var fans = _live.Fans.Where(f => f.Present).ToList();
         FanTiles.ItemsSource = fans;
-        FansCard.Visibility = fans.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _hasFans = fans.Count > 0;
         LayoutStats();
+        ModeButton.Content = $"Mode: {AppI.Config.ActiveMode}";
         BuildCurveRows();
         BuildNotices();
         AppI.UpdateFound += BuildNotices;
@@ -42,6 +43,7 @@ public sealed partial class OverviewPage : Page
         AppI.LightingStateChanged += OnRefreshed;
         _live.Refreshed += OnRefreshed;
         OnRefreshed();
+        LayoutCards(); // once they're filled: it goes by their height
     }
 
     void OnUnloaded(object sender, RoutedEventArgs e)
@@ -65,6 +67,157 @@ public sealed partial class OverviewPage : Page
             Stats.ColumnDefinitions.Add(new ColumnDefinition());
             Grid.SetColumn(tiles[i], i);
         }
+    }
+
+    // ---- which cards, in what order (AppConfig.OverviewOrder and OverviewHidden)
+
+    bool _hasFans;
+    int _columns;
+
+    (string id, string name, FrameworkElement card)[] AllCards() =>
+        [("readings", "Temperatures and airflow", StatsCard), ("cooling", "Cooling", CoolingCard), ("lighting", "Lighting", LightingCard), ("fans", "Fans", FansCard), ("devices", "Devices", DevicesCard)];
+
+    /// <summary>In the order chosen; a card that isn't in it (new in an update) comes after them.</summary>
+    List<(string id, string name, FrameworkElement card)> OrderedCards()
+    {
+        var order = AppI.Config.OverviewOrder;
+        return [.. AllCards().OrderBy(c => order.IndexOf(c.id) is >= 0 and var i ? i : int.MaxValue)];
+    }
+
+    void Cards_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if ((ActualWidth >= 1500 ? 3 : 2) != _columns) LayoutCards();
+    }
+
+    /// <summary>The cards from left to right, then down: each in the shortest column so far, of two (three in a wide window). The readings always go across the top.</summary>
+    void LayoutCards()
+    {
+        _columns = ActualWidth >= 1500 ? 3 : 2;
+        var hidden = AppI.Config.OverviewHidden;
+        var shown = OrderedCards().Where(c => !hidden.Contains(c.id) && (c.card != FansCard || _hasFans)).ToList();
+        StatsCard.Visibility = shown.Any(c => c.card == StatsCard) ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var column in Columns.Children.OfType<StackPanel>()) column.Children.Clear();
+        Unplaced.Children.Clear();
+        Columns.Children.Clear();
+        Columns.ColumnDefinitions.Clear();
+        shown.RemoveAll(c => c.card == StatsCard);
+        for (int i = 0; i < Math.Min(_columns, shown.Count); i++)
+        {
+            Columns.ColumnDefinitions.Add(new ColumnDefinition());
+            var column = new StackPanel { Spacing = 14 };
+            Grid.SetColumn(column, i);
+            Columns.Children.Add(column);
+        }
+        foreach (var c in shown)
+        {
+            Columns.Children.OfType<StackPanel>().MinBy(p => p.Children.Sum(x => x.ActualSize.Y))!.Children.Add(c.card);
+            Columns.UpdateLayout();
+        }
+    }
+
+    // Buttons rather than dragging: Windows' own drag and drop doesn't start in a program run as administrator.
+    void Customise_Opening(object sender, object e) => ShowCardChoices();
+
+    void ShowCardChoices()
+    {
+        var cfg = AppI.Config;
+        CardChoices.Children.Clear();
+        CardChoices.Children.Add(new TextBlock { Text = "Cards on this page", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        var cards = OrderedCards();
+        foreach (var (id, name, card) in cards)
+        {
+            var row = new Grid { ColumnSpacing = 4 };
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var show = new CheckBox { Content = name, IsChecked = !cfg.OverviewHidden.Contains(id) };
+            show.Click += (_, _) =>
+            {
+                cfg.OverviewHidden.Remove(id);
+                if (show.IsChecked != true) cfg.OverviewHidden.Add(id);
+                AppI.ConfigChanged();
+                LayoutCards();
+            };
+            row.Children.Add(show);
+            if (card != StatsCard) // always across the top
+                foreach (var (by, glyph, what) in new[] { (-1, "\uE70E", "up"), (1, "\uE70D", "down") })
+                {
+                    int to = cards.FindIndex(c => c.id == id) + by;
+                    var move = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 11 }, Padding = new Thickness(8, 6, 8, 6), IsEnabled = to >= 0 && to < cards.Count && cards[to].card != StatsCard };
+                    AutomationProperties.SetName(move, $"Move {name} {what}");
+                    Grid.SetColumn(move, by < 0 ? 1 : 2);
+                    move.Click += (_, _) =>
+                    {
+                        var ids = cards.Select(c => c.id).ToList();
+                        ids.Remove(id);
+                        ids.Insert(to, id);
+                        cfg.OverviewOrder = ids;
+                        AppI.ConfigChanged();
+                        LayoutCards();
+                        ShowCardChoices();
+                    };
+                    row.Children.Add(move);
+                }
+            CardChoices.Children.Add(row);
+        }
+    }
+
+    // ---- modes
+
+    void Modes_Opening(object sender, object e)
+    {
+        var menu = (MenuFlyout)sender;
+        var cfg = AppI.Config;
+        menu.Items.Clear();
+        void Add(string text, string glyph, Action run)
+        {
+            var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph } };
+            item.Click += (_, _) => run();
+            menu.Items.Add(item);
+        }
+        for (int i = 0; i < cfg.Modes.Count; i++)
+        {
+            var name = cfg.Modes[i].Name;
+            var item = new RadioMenuFlyoutItem { Text = name, GroupName = "modes", IsChecked = name == cfg.ActiveMode, KeyboardAcceleratorTextOverride = cfg.ModeKeys && i < 9 ? $"Ctrl+Alt+Shift+{i + 1}" : "" };
+            item.Click += (_, _) => AppI.SwitchMode(name);
+            menu.Items.Add(item);
+        }
+        if (cfg.Modes.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
+        string Unique(string name) => Dialogs.Unique(name, cfg.Modes.Select(m => m.Name).Append(cfg.ActiveMode));
+        Add("New mode (copy of this one)", "\uE710", async () =>
+        {
+            if (await Dialogs.AskName(XamlRoot, "New mode", Unique("Gaming"), "It starts as a copy of how things are now. While it's on, the cooling profile, lighting profile and device settings you choose belong to it, and switching modes brings each one's back.") is not { } name) return;
+            cfg.AddMode(Unique(name));
+            AppI.ModesChanged();
+        });
+        if (cfg.Modes.Count == 0) return;
+        Add("Rename…", "\uE8AC", async () =>
+        {
+            if (await Dialogs.AskName(XamlRoot, "Rename mode", cfg.ActiveMode) is not { } name || name == cfg.ActiveMode) return;
+            var (old, now) = (cfg.ActiveMode, Unique(name));
+            cfg.Modes.First(m => m.Name == old).Name = cfg.ActiveMode = now;
+            foreach (var r in cfg.AppRules.Where(r => r.Mode == old)) r.Mode = now;
+            if (cfg.GameMode == old) cfg.GameMode = now;
+            AppI.ModesChanged();
+        });
+        if (cfg.Modes.Count > 1)
+            Add("Delete", "\uE74D", async () =>
+            {
+                var ask = new ContentDialog
+                {
+                    XamlRoot = XamlRoot, Title = $"Delete the mode \"{cfg.ActiveMode}\"?", Content = new TextBlock { Text = "Its device settings go with it; its cooling and lighting profiles stay.", TextWrapping = TextWrapping.Wrap },
+                    PrimaryButtonText = "Delete", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Close,
+                };
+                if (await ask.ShowAsync() != ContentDialogResult.Primary) return;
+                foreach (var r in cfg.AppRules.Where(r => r.Mode == cfg.ActiveMode)) r.Mode = null;
+                if (cfg.GameMode == cfg.ActiveMode) cfg.GameMode = null;
+                cfg.DeleteMode();
+                AppI.ModesChanged();
+            });
+        var keys = new ToggleMenuFlyoutItem { Text = "Switch with Ctrl+Alt+Shift+1 to 9", IsChecked = cfg.ModeKeys };
+        keys.Click += (_, _) => { cfg.ModeKeys = keys.IsChecked; AppI.ConfigChanged(); };
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(keys);
     }
 
     void OnRefreshed()
@@ -263,6 +416,7 @@ public sealed partial class OverviewPage : Page
         {
             DeviceRows.Children.Clear();
             _deviceRows.Clear();
+            _dpi.Clear();
             foreach (var d in devices)
             {
                 var grid = new Grid { ColumnSpacing = 12, Padding = new Thickness(6) };
@@ -278,12 +432,14 @@ public sealed partial class OverviewPage : Page
                 var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { glyph, battery } };
                 Grid.SetColumn(right, 2);
                 grid.Children.Add(right);
-                DeviceRows.Children.Add(Row(grid, d.Name, () => AppI.OpenPage("Devices", d.Key)));
+                var open = Row(grid, d.Name, () => AppI.OpenPage("Devices", d.Key));
+                if (d.Caps.Dpi) DeviceRows.Children.Add(WithDpi(open, d)); else DeviceRows.Children.Add(open);
                 _deviceRows.Add((d.Key, battery, glyph));
             }
             if (devices.Count == 0)
                 DeviceRows.Children.Add(new TextBlock { Text = "No mice, keyboards or headsets found.", Style = (Style)Application.Current.Resources["Caption"], Margin = new Thickness(2, 0, 0, 4) });
         }
+        UpdateDpi(states);
         foreach (var (key, battery, glyph) in _deviceRows)
         {
             var s = states.GetValueOrDefault(key);
@@ -291,6 +447,51 @@ public sealed partial class OverviewPage : Page
             battery.Text = hasBattery ? $"{s!.BatteryPercent}%" : "";
             glyph.Glyph = hasBattery ? PeripheralCard.BatteryGlyphFor(s!) : "";
             glyph.Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed;
+        }
+    }
+
+    readonly List<(IPeripheral device, ComboBox box)> _dpi = [];
+
+    /// <summary>A mouse's row with its DPI beside it, to change without leaving the page: its stages, or the usual values.</summary>
+    Grid WithDpi(Button open, IPeripheral d)
+    {
+        var box = new ComboBox { MinWidth = 104, VerticalAlignment = VerticalAlignment.Center };
+        AutomationProperties.SetName(box, $"{d.Name} DPI");
+        box.SelectionChanged += (_, _) =>
+        {
+            if (_loading || box.SelectedItem is not DpiChoice c) return;
+            var card = new PeripheralCard(d, AppI.Peripherals.States.GetValueOrDefault(d.Key));
+            if (c.Stage > 0) card.ActiveStage = c.Stage; else card.Dpi = c.Dpi;
+        };
+        _dpi.Add((d, box));
+        var row = new Grid { ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.Children.Add(open);
+        Grid.SetColumn(box, 1);
+        row.Children.Add(box);
+        return row;
+    }
+
+    sealed record DpiChoice(int Dpi, int Stage)
+    {
+        public override string ToString() => $"{Dpi} DPI";
+    }
+
+    void UpdateDpi(IReadOnlyDictionary<string, PeripheralState> states)
+    {
+        foreach (var (d, box) in _dpi)
+        {
+            if (box.IsDropDownOpen) continue;
+            var card = new PeripheralCard(d, states.GetValueOrDefault(d.Key));
+            int now = (int)card.Dpi;
+            List<DpiChoice> choices = card.Stages.Count > 0 && card.StagesSelectable
+                ? [.. Enumerable.Range(1, card.Stages.Count).Select(i => new DpiChoice((int)card.StageValue(i - 1), i)).Where(c => c.Dpi > 0)]
+                : [.. card.Presets.Select(p => p.Value).Append(now).Distinct().Order().Select(v => new DpiChoice(v, 0))];
+            _loading = true;
+            if (box.ItemsSource is not List<DpiChoice> listed || !listed.SequenceEqual(choices)) box.ItemsSource = choices;
+            box.SelectedItem = choices.FirstOrDefault(c => c.Stage > 0 ? c.Stage == card.ActiveStage : c.Dpi == now);
+            _loading = false;
         }
     }
 

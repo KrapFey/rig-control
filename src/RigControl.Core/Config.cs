@@ -19,6 +19,15 @@ public sealed class CoolingProfile
     public Dictionary<string, FanSettings> Fans { get; set; } = [];
 }
 
+/// <summary>A cooling profile, a lighting profile and device settings that go together ("Gaming", "Quiet"), kept while another is in use.</summary>
+public sealed class SetupMode
+{
+    public string Name { get; set; } = "Default";
+    public string? Cooling { get; set; }
+    public string? Lighting { get; set; }
+    public Dictionary<string, PeripheralSettings> Devices { get; set; } = [];
+}
+
 /// <summary>While <see cref="Process"/> runs, these profiles are in use (null = leave that one alone).</summary>
 public sealed class AppRule
 {
@@ -26,6 +35,8 @@ public sealed class AppRule
     public string Process { get; set; } = "";
     public string? Cooling { get; set; }
     public string? Lighting { get; set; }
+    /// <summary>A whole mode instead of the two profiles.</summary>
+    public string? Mode { get; set; }
 }
 
 /// <summary>The main window's restored bounds in screen pixels, and whether it was maximized.</summary>
@@ -90,6 +101,12 @@ public sealed class AppConfig
     /// <summary>The profiles in use while any game runs (see <see cref="GameDetector"/>); null = leave that one alone.</summary>
     public string? GameCooling { get; set; }
     public string? GameLighting { get; set; }
+    public string? GameMode { get; set; }
+    /// <summary>Ctrl + Alt + Shift + 1…9 switch to the first nine modes, from any program.</summary>
+    public bool ModeKeys { get; set; }
+    /// <summary>The overview's cards in order; one that isn't named comes after them.</summary>
+    public List<string> OverviewOrder { get; set; } = [];
+    public List<string> OverviewHidden { get; set; } = [];
     /// <summary>Where the main window was when it last closed; null = the default size.</summary>
     public WindowPlacement? Window { get; set; }
     /// <summary>Per-device driver: device key (e.g. "nzxt-hue2/&lt;serial&gt;") -> "liquidctl". Missing = built-in.</summary>
@@ -158,6 +175,71 @@ public sealed class AppConfig
         KeepNames(names);
     }
 
+    // ---- modes: a cooling profile, a lighting profile and device settings, switched together
+
+    public string ActiveMode { get; set; } = "Default";
+    /// <summary>Every mode, the one in use among them (its entry is brought up to date when another takes over). Empty: just the one.</summary>
+    public List<SetupMode> Modes { get; set; } = [];
+
+    /// <summary>A new mode, a copy of the one in use, which it becomes (change it from there).</summary>
+    public void AddMode(string name)
+    {
+        if (Modes.Count == 0) Modes.Add(new() { Name = ActiveMode });
+        Leave(null, null);
+        Modes.Add(new() { Name = ActiveMode = name, Cooling = ActiveCooling, Lighting = Lighting.Active });
+        Peripherals = Copy(Peripherals);
+    }
+
+    /// <summary>
+    /// Puts the mode in use away and brings <paramref name="name"/> in; false if there's no such mode, or it's in use.
+    /// <paramref name="cooling"/> and <paramref name="lighting"/>: the profiles that belong to the one in use, when an app has changed them for now.
+    /// </summary>
+    public bool SwitchMode(string name, string? cooling = null, string? lighting = null)
+    {
+        if (name == ActiveMode || Modes.FirstOrDefault(m => m.Name == name) is not { } next) return false;
+        Leave(cooling, lighting);
+        Enter(next);
+        return true;
+    }
+
+    /// <summary>Removes the mode in use and switches to another; its profiles stay. The last one can't go.</summary>
+    public void DeleteMode()
+    {
+        if (Modes.Count < 2) return;
+        Modes.RemoveAll(m => m.Name == ActiveMode);
+        Enter(Modes[0]);
+    }
+
+    void Leave(string? cooling, string? lighting)
+    {
+        if (Modes.FirstOrDefault(m => m.Name == ActiveMode) is not { } was) return;
+        (was.Cooling, was.Lighting, was.Devices) = (cooling ?? ActiveCooling, lighting ?? Lighting.Active, Peripherals);
+    }
+
+    void Enter(SetupMode next)
+    {
+        if (next.Cooling is { } c) SwitchCooling(c);
+        if (next.Lighting is { } l && Lighting.Profiles.Any(p => p.Name == l)) Lighting.Active = l;
+        Peripherals = Copy(next.Devices);
+        ActiveMode = next.Name;
+    }
+
+    /// <summary>A setting changed for the first time is saved in this mode only: the others get what it was, or it would stay changed in them.</summary>
+    public void KeepInOtherModes(IReadOnlyDictionary<string, PeripheralState> before)
+    {
+        foreach (var m in Modes.Where(m => m.Name != ActiveMode)) PeripheralSettings.FillMissing(m.Devices, Peripherals, before);
+    }
+
+    /// <summary>A profile got another name (or, null, is gone): modes and app rules that name it follow.</summary>
+    public void ProfileRenamed(bool cooling, string old, string? name)
+    {
+        foreach (var m in Modes) if (cooling && m.Cooling == old) m.Cooling = name; else if (!cooling && m.Lighting == old) m.Lighting = name;
+        foreach (var r in AppRules) if (cooling && r.Cooling == old) r.Cooling = name; else if (!cooling && r.Lighting == old) r.Lighting = name;
+        if (cooling && GameCooling == old) GameCooling = name; else if (!cooling && GameLighting == old) GameLighting = name;
+    }
+
+    static T Copy<T>(T value) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value, Json), Json)!;
+
     // A fan's name is the fan's, not a profile's: it stays when the profile changes.
     Dictionary<string, string> FanNames() =>
         Fans.Where(f => !string.IsNullOrWhiteSpace(f.Value.Name)).ToDictionary(f => f.Key, f => f.Value.Name!);
@@ -200,11 +282,54 @@ public sealed class AppConfig
     {
         path ??= FilePath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        if (File.Exists(path) && !(Backups(path).FirstOrDefault() is { } last && DateTime.Now - last.Made < TimeSpan.FromHours(1)))
+            Keep(path, File.ReadAllText(path));
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
         File.Move(tmp, path, overwrite: true); // no half-written config if we die mid-save
         Log?.Invoke($"config: saved {path} ({Fans.Count} fans, {Drivers.Count} driver overrides)");
     }
 
-    public AppConfig Clone() => JsonSerializer.Deserialize<AppConfig>(JsonSerializer.Serialize(this, Json), Json)!;
+    // ---- backups: the settings as they were, at most one an hour while they change, and one before anything is forgotten or replaced
+
+    const int BackupsKept = 30;
+
+    /// <summary>The backups beside a settings file, newest first.</summary>
+    public static List<(string Path, DateTime Made)> Backups(string? path = null)
+    {
+        var folder = Path.Combine(Path.GetDirectoryName(path ?? FilePath)!, "backups");
+        var name = Path.GetFileNameWithoutExtension(path ?? FilePath) + "-";
+        if (!Directory.Exists(folder)) return [];
+        return [.. Directory.GetFiles(folder, name + "*.json")
+            .Select(f => (f, DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f)[name.Length..], "yyyyMMdd-HHmmss-fff", null, 0, out var made) ? made : default))
+            .Where(b => b.Item2 != default).OrderByDescending(b => b.Item2)];
+    }
+
+    /// <summary>Keeps a copy of these settings as they are now.</summary>
+    public void BackUp(string? path = null) => Keep(path ?? FilePath, JsonSerializer.Serialize(this, Json));
+
+    static void Keep(string path, string json)
+    {
+        try
+        {
+            var all = Backups(path);
+            if (all.Count > 0 && File.ReadAllText(all[0].Path) == json) return;
+            var folder = Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(path)!, "backups")).FullName;
+            File.WriteAllText(Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(path)}-{DateTime.Now:yyyyMMdd-HHmmss-fff}.json"), json);
+            foreach (var old in all.Skip(BackupsKept - 1)) File.Delete(old.Path);
+        }
+        catch (Exception e) { Log?.Invoke($"config: backup failed: {e.Message}"); } // never a reason not to save
+    }
+
+    public AppConfig Clone() => Copy(this);
+
+    /// <summary>Everything as text, to compare or go back to; without the window's place, which isn't a setting.</summary>
+    public string Snapshot()
+    {
+        var window = Window;
+        Window = null;
+        try { return JsonSerializer.Serialize(this, Json); }
+        finally { Window = window; }
+    }
+    public static AppConfig FromSnapshot(string text) => JsonSerializer.Deserialize<AppConfig>(text, Json)!;
 }

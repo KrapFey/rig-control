@@ -120,6 +120,11 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
 - **Identify** stops one fan for 8 seconds so you can see which it is; **Swap with…** exchanges two fans'
   settings; **Calibrate…** finds where a fan stops and where it starts again (about a minute) and sets its
   Minimum and Start limits from that. Pumps are never calibrated.
+- **Modes:** cooling, lighting and device settings switched together, e.g. "Quiet" and "Gaming". Make them on the
+  Overview; switch there, from the tray, with Ctrl+Alt+Shift+1…9, or when a game or program starts.
+- **Undo** (Ctrl+Z) for any saved setting, and **settings backups:** the last 30 versions are kept (Settings → Backups).
+- **Search** (Ctrl+F) finds pages, settings, devices, curves and fans.
+- **Your Overview:** choose its cards and their order; wide windows show more columns.
 - **Profiles that follow games and apps** (Settings): pick a cooling and a lighting profile for games, and they're in
   use while any game runs; the ones from before come back when it closes. Games are found by themselves: the ones
   Windows has recognised, and anything run from a Steam, Epic, GOG, Ubisoft or Xbox library. A program you list
@@ -178,6 +183,7 @@ tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --lqprobe # would the liquidctl helper start here?
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --logitech # Logitech mice found and their state
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --via      # VIA keyboards found and their lighting
+tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --timing   # how long reading each sensor chip takes
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --seiren   # Seiren V3 Chroma: lights its LEDs one at a time (writes lighting; exit RigControl first)
 tests\RigControl.Checks\bin\Debug\net10.0-windows10.0.26100.0\RigControl.Checks.exe --razer-try   # Razer mice and Seiren: changes each setting, reads it back and puts it back (exit RigControl first)
 ```

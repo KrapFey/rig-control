@@ -380,8 +380,35 @@ public sealed class DeviceCard : Observable
 
 public sealed record SensorOption(string Id, string Label);
 
-public sealed partial class LightingPage : Page
+public sealed partial class LightingPage : Page, IKeepsPlace
 {
+    public string? Place => _selectedKey;
+    /// <summary>In front of a device's key: only that device, inside its page under Devices.</summary>
+    public const string Only = "only:";
+
+    /// <summary>A device's key opens that device.</summary>
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        if (e.Parameter is not string key) return;
+        bool only = key.StartsWith(Only, StringComparison.Ordinal);
+        _selectedKey = only ? key[Only.Length..] : key;
+        if (!only) return;
+        Header.Visibility = ListScroll.Visibility = Visibility.Collapsed;
+        ListColumn.Width = new GridLength(0);
+        Body.ColumnSpacing = 0;
+        _only = true;
+    }
+    bool _only;
+
+    /// <summary>A wide window has room for two columns of devices.</summary>
+    void Body_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (!_only) ListColumn.Width = new GridLength(e.NewSize.Width >= 1700 ? 640 : 320);
+    }
+
+    string? _deviceKey; // the open one's settings under Devices
+    void DeviceSettings_Click(object sender, RoutedEventArgs e) => AppI.OpenPage("Devices", _deviceKey);
+
     readonly List<DeviceCard> _cards = [];
     string? _selectedKey; // null: the synced effect
     bool _loading;
@@ -489,6 +516,8 @@ public sealed partial class LightingPage : Page
     void ShowDeviceParts()
     {
         if (Card is null) return;
+        _deviceKey = _only || AppI.Lighting.Targets.FirstOrDefault(t => t.Key == Card.Key) is not { } target ? null : AppI.Peripherals.Devices.FirstOrDefault(d => LightingEngine.SameDevice(target, d))?.Key;
+        DeviceSettings.Visibility = _deviceKey is null ? Visibility.Collapsed : Visibility.Visible;
         if (Card.OwnEffect is { } own) DeviceEditor.Effect = own;
         Card.ShowZones(ZonesHost);
         SourceNote.Text = Card.Selected switch
@@ -587,8 +616,9 @@ public sealed partial class LightingPage : Page
     {
         var name = await AskName("Rename profile", Cfg.Current.Name);
         if (name is null || name == Cfg.Current.Name) return;
-        Cfg.Current.Name = Unique(name);
-        Cfg.Active = Cfg.Current.Name;
+        var (profile, old) = (Cfg.Current, Cfg.Current.Name);
+        Cfg.Active = profile.Name = Unique(name);
+        AppI.Config.ProfileRenamed(cooling: false, old, profile.Name);
         AppI.ConfigChanged();
         Rebuild();
     }
@@ -606,6 +636,7 @@ public sealed partial class LightingPage : Page
             DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        AppI.Config.ProfileRenamed(cooling: false, Cfg.Current.Name, null);
         Cfg.Profiles.Remove(Cfg.Current);
         Cfg.Active = Cfg.Profiles[0].Name;
         AppI.ConfigChanged();

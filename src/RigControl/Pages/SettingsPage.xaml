@@ -95,7 +95,7 @@
                     <StackPanel>
                         <TextBlock Text="Switch profiles while a game or program runs" FontWeight="SemiBold" />
                         <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap"
-                                   Text="While a game is running, the profiles you pick for games are in use; when it closes, the ones from before come back. Games are found by themselves. A program you add yourself comes first: give it its own profiles, or No change to leave it out." />
+                                   Text="While a game is running, the mode or profiles you pick for games are in use; when it closes, the ones from before come back. Modes are made on the Overview. Games are found by themselves. A program you add yourself comes first: give it its own profiles, or No change to leave it out." />
                         <TextBlock x:Name="GamesText" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
                         <Expander Header="Show detected games" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,4,0,0">
                             <TextBlock x:Name="GamesList" Style="{StaticResource Caption}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
@@ -149,6 +149,24 @@
                         <TextBlock x:Name="ImportHint" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>
                     <Button x:Name="ImportButton" Grid.Column="1" Content="Import…" Click="Import_Click" />
+                </Grid>
+            </Border>
+            <TextBlock Text="BACKUPS" Style="{StaticResource Caption}" Margin="2,14,0,2" />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Settings backups" FontWeight="SemiBold" />
+                        <TextBlock Text="RigControl keeps the last 30 versions of its settings by itself: curves, fans, lighting and devices. Restoring one keeps today's settings as a backup too." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <DropDownButton Grid.Column="1" Content="Restore" VerticalAlignment="Center" AutomationProperties.Name="Restore a settings backup">
+                        <DropDownButton.Flyout>
+                            <MenuFlyout Placement="BottomEdgeAlignedRight" Opening="Backups_Opening" />
+                        </DropDownButton.Flyout>
+                    </DropDownButton>
                 </Grid>
             </Border>
             <TextBlock Text="UPDATES" Style="{StaticResource Caption}" Margin="2,14,0,2" />

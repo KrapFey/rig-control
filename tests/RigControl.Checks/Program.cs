@@ -103,6 +103,8 @@ if (args.Contains("--logitech"))
 }
 if (args.Contains("--apex")) // the Apex Pro plugged in: what it reads; with --try, temporary changes, each put back
 {
+    // Two programs asking at once get each other's answers (that once made RigControl forget its saved settings).
+    if (System.Diagnostics.Process.GetProcessesByName("RigControl").Length > 0) { Console.WriteLine("RigControl is running and talks to the keyboard too: exit it first (tray icon -> Exit)."); return 1; }
     foreach (var kb in SteelSeriesKeyboard.FindAll())
     {
         var time = System.Diagnostics.Stopwatch.StartNew();
@@ -979,6 +981,11 @@ Check(LogitechDevice.ParseDpiList([0x01, 0x90, 0x03, 0x20, 0x06, 0x40, 0x00, 0x0
         double? Depth() => hub.States.TryGetValue("demo/keyboard", out var s) ? s.ActuationMm : null;
         SpinWait.SpinUntil(() => Depth() == 3.0, 5000);
         Check(Depth() == 3.0 && switched is null, "device configs: saved settings applied, no switch seen at the start");
+        hub.Watch(true); // reads every second
+        Demo.Misread = 3;
+        SpinWait.SpinUntil(() => Demo.Misread is null, 5000);
+        Thread.Sleep(1500);
+        Check(Demo.Misread is null && switched is null && saved.Count == 1 && hub.States["demo/keyboard"].Extras!["config"] == 0, "device configs: one wrong answer isn't taken for a switch");
         hub.SetOnce("demo/keyboard", "config", 2);
         SpinWait.SpinUntil(() => switched is not null, 5000);
         Check(switched == "demo/keyboard", "device configs: picking another one tells the app to forget the last one's settings");
@@ -1828,6 +1835,46 @@ cfg.Save(path);
 var back = AppConfig.Load(path);
 File.Delete(path);
 Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control/0"].Curve == "CPU" && back.Curves[0].Points.Count == cfg.Curves[0].Points.Count, "config round trip");
+
+// --- modes: profiles and device settings switched together, and undo's way back for a device
+{
+    var c = new AppConfig();
+    c.Lighting.Profiles.Add(new() { Name = "Dark" });
+    var before = new Dictionary<string, PeripheralState> { ["m"] = new() { Dpi = 800, Stages = [400, 800], Extras = new() { ["lift"] = 2, ["odd"] = -1 } } };
+    c.AddMode("Gaming");
+    c.AddCooling("Performance"); c.Lighting.Active = "Dark";
+    c.Peripherals["m"] = new() { Dpi = 1600, Lights = true, Extras = new() { ["lift"] = 0, ["odd"] = 1 } };
+    c.KeepInOtherModes(before);
+    c.SwitchMode("Default");
+    Check((c.ActiveMode, c.ActiveCooling, c.Lighting.Active) == ("Default", "Default", "Default"), "modes: each brings its own profiles back");
+    Check(c.Peripherals["m"] is { Dpi: 800, Stages: null, Lights: true } d && d.Extras!["lift"] == 2 && d.Extras["odd"] == 1, "modes: a setting first changed in one mode goes back to what the device had in the others");
+    c.SwitchMode("Gaming");
+    Check((c.ActiveCooling, c.Lighting.Active, c.Peripherals["m"].Dpi) == ("Performance", "Dark", 1600), "modes: and the other one's settings come in again");
+    c.SwitchMode("Default", "Default", null);
+    Check(c.Modes.First(m => m.Name == "Gaming").Cooling == "Default", "modes: a profile an app brought in isn't taken for the mode's own");
+    c.ProfileRenamed(false, "Dark", "Night");
+    Check(c.Modes.First(m => m.Name == "Gaming").Lighting == "Night", "modes: a renamed profile is followed");
+    var two = AppConfig.FromSnapshot(c.Snapshot());
+    two.SwitchMode("Gaming"); two.DeleteMode();
+    Check(two is { ActiveMode: "Default", Modes.Count: 1 } && two.Peripherals["m"].Dpi == 800, "modes: saved with the settings; deleting one goes to another");
+}
+
+// --- backups: what's about to be overwritten is kept, at most one an hour by itself
+{
+    var dir = Directory.CreateTempSubdirectory("rigcontrol-backups").FullName;
+    var file = Path.Combine(dir, "config.json");
+    var c = new AppConfig { HotAlert = 1 };
+    c.Save(file); c.HotAlert = 2; c.Save(file); c.HotAlert = 3; c.Save(file);
+    var kept = AppConfig.Backups(file);
+    Check(kept.Count == 1 && AppConfig.Load(kept[0].Path).HotAlert == 1, "backups: the settings before the first change are kept, not every save");
+    c.BackUp(file); c.BackUp(file);
+    kept = AppConfig.Backups(file);
+    Check(kept.Count == 2 && AppConfig.Load(kept[0].Path).HotAlert == 3, "backups: asked for, once per state, newest first");
+    for (int i = 10; i < 50; i++) { c.HotAlert = i; c.BackUp(file); Thread.Sleep(2); }
+    kept = AppConfig.Backups(file);
+    Check(kept.Count == 30 && AppConfig.Load(kept[0].Path).HotAlert == 49, "backups: only the newest 30 stay");
+    Directory.Delete(dir, true);
+}
 
 Console.WriteLine(failed == 0 ? "\nall checks passed" : $"\n{failed} check(s) FAILED");
 return failed == 0 ? 0 : 1;

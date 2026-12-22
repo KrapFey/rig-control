@@ -103,8 +103,10 @@ public sealed class FanEdit(FanVm live, List<string> curveNames) : Observable
 /// Everything about cooling on one page: the curves with the fans that follow them (drag a fan to another curve),
 /// the selected curve's editor, and the selected fan's own settings beside it.
 /// </summary>
-public sealed partial class CoolingPage : Page
+public sealed partial class CoolingPage : Page, IKeepsPlace
 {
+    public string? Place => _sensors ? "sensors" : _fan?.Live.Id ?? (_sel?.Def is { } d ? "curve:" + d.Name : null);
+
     readonly ObservableCollection<CurveGroup> _groups = [];
     readonly CurveGroup _unassigned = new(null);
     readonly List<ListView> _lists = [];
@@ -127,7 +129,6 @@ public sealed partial class CoolingPage : Page
             App.Instance!.ConfigChanged();
             if (!RowsMatch()) BuildPointRows(); // a drag, an undo, or typed values that got sorted or kept in range
         };
-        Editor.UndoChanged += () => UndoButton.IsEnabled = Editor.CanUndo;
         HookDrag();
         SizeChanged += (_, _) => LayoutPanels();
         Loaded += (_, _) =>
@@ -558,11 +559,8 @@ public sealed partial class CoolingPage : Page
     {
         if (_sel?.Def is not { Kind: CurveKind.Graph } d) return;
         var preset = Enum.Parse<CoolingPreset>((string)((FrameworkElement)sender).Tag);
-        // The tuning goes first, so that Undo, which puts the old values back, also comes after it.
-        var (deadband, response) = (d.Deadband, d.ResponseSeconds);
         (DeadbandBox.Value, ResponseBox.Value) = CoolingPresets.Tuning(preset); // saved through their own change handler
-        Editor.SetTypedPoints(CoolingPresets.Shape(CoolingPresets.KindOf(d.Source, d.Source is null ? null : SensorName(d.Source)), preset),
-            alsoUndo: () => (DeadbandBox.Value, ResponseBox.Value) = (deadband, response));
+        Editor.SetTypedPoints(CoolingPresets.Shape(CoolingPresets.KindOf(d.Source, d.Source is null ? null : SensorName(d.Source)), preset));
     }
 
     async void NewProfile_Click(object sender, RoutedEventArgs e)
@@ -575,7 +573,9 @@ public sealed partial class CoolingPage : Page
     async void RenameProfile_Click(object sender, RoutedEventArgs e)
     {
         if (await Dialogs.AskName(XamlRoot, "Rename cooling profile", Cfg.ActiveCooling) is not { } name || name == Cfg.ActiveCooling) return;
+        var old = Cfg.ActiveCooling;
         Cfg.ActiveCooling = Dialogs.Unique(name, Cfg.CoolingProfileNames());
+        Cfg.ProfileRenamed(cooling: true, old, Cfg.ActiveCooling);
         App.Instance!.CoolingProfileChanged();
     }
 
@@ -592,6 +592,7 @@ public sealed partial class CoolingPage : Page
             DefaultButton = ContentDialogButton.Close,
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
+        Cfg.ProfileRenamed(cooling: true, Cfg.ActiveCooling, null);
         Cfg.DeleteCooling();
         App.Instance!.CoolingProfileChanged();
     }
@@ -702,16 +703,6 @@ public sealed partial class CoolingPage : Page
         Editor.SetTypedPoints(p.Append(mid));
     }
 
-    void Undo_Click(object sender, RoutedEventArgs e) => Editor.Undo();
-
-    /// <summary>Ctrl+Z: the curve's, unless you're typing (a text box undoes its own text).</summary>
-    void Undo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
-    {
-        if (FocusManager.GetFocusedElement(XamlRoot) is TextBox) return;
-        Editor.Undo();
-        args.Handled = true;
-    }
-
     void ShowEditor()
     {
         _loading = true;
@@ -721,7 +712,7 @@ public sealed partial class CoolingPage : Page
         DeleteButton.IsEnabled = d is not null;
         bool graph = d?.Kind == CurveKind.Graph, mix = d?.Kind == CurveKind.Mix, flat = d?.Kind == CurveKind.Flat;
         NameBox.Visibility = d is null ? Visibility.Collapsed : Visibility.Visible;
-        Editor.Visibility = SourceBox.Visibility = DeadbandBox.Visibility = ResponseBox.Visibility = UndoButton.Visibility = PointsExpander.Visibility = ShapeButton.Visibility = graph ? Visibility.Visible : Visibility.Collapsed;
+        Editor.Visibility = SourceBox.Visibility = DeadbandBox.Visibility = ResponseBox.Visibility = PointsExpander.Visibility = ShapeButton.Visibility = graph ? Visibility.Visible : Visibility.Collapsed;
         MixPanel.Visibility = MixBox.Visibility = mix ? Visibility.Visible : Visibility.Collapsed;
         FlatPanel.Visibility = flat ? Visibility.Visible : Visibility.Collapsed;
         if (d is null) { _loading = false; return; }

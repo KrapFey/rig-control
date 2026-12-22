@@ -2,12 +2,20 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using RigControl.Core;
 using RigControl.Pages;
 using Windows.Graphics;
 
 namespace RigControl;
+
+/// <summary>A page that can be opened again where it was.</summary>
+interface IKeepsPlace
+{
+    /// <summary>What to give <see cref="MainWindow.Open"/> to come back here.</summary>
+    string? Place { get; }
+}
 
 public sealed partial class MainWindow : Window
 {
@@ -44,8 +52,41 @@ public sealed partial class MainWindow : Window
             _statusTimer.Stop();
             RememberPlacement();
         };
+        App.Instance!.UndoChanged += ShowUndo;
+        Closed += (_, _) => App.Instance!.UndoChanged -= ShowUndo;
+        ShowUndo();
         Navigate("Overview", null);
         UpdateStatus();
+    }
+
+    void ShowUndo() => UndoItem.IsEnabled = App.Instance!.CanUndo;
+
+    /// <summary>Ctrl+Z, unless you're typing (a text box undoes its own text).</summary>
+    void Undo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (FocusManager.GetFocusedElement(Root.XamlRoot) is TextBox) return;
+        args.Handled = true;
+        App.Instance!.Undo();
+    }
+
+    void Search_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        Nav.IsPaneOpen = true; // closed, it shows only a magnifier
+        SearchBox.Focus(FocusState.Keyboard);
+    }
+
+    void Search_TextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason == AutoSuggestionBoxTextChangeReason.UserInput) sender.ItemsSource = Search.Find(sender.Text);
+    }
+
+    void Search_QuerySubmitted(AutoSuggestBox sender, AutoSuggestBoxQuerySubmittedEventArgs args)
+    {
+        if ((args.ChosenSuggestion as Found ?? Search.Find(args.QueryText).FirstOrDefault()) is not { } found) return;
+        sender.Text = "";
+        sender.ItemsSource = null;
+        Open(found.Page, found.Parameter);
     }
 
     bool Minimized => AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
@@ -110,15 +151,17 @@ public sealed partial class MainWindow : Window
     void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
     {
         var tag = args.IsSettingsInvoked ? "Settings" : (args.InvokedItemContainer?.Tag as string);
+        if (tag == "Undo" && Environment.TickCount64 - _undoneAt > 150) { App.Instance!.Undo(); _undoneAt = Environment.TickCount64; } // one press can arrive twice
         if (tag is not null && Pages.ContainsKey(tag)) Navigate(tag, null);
     }
 
+    long _undoneAt;
     object? _parameter; // for the next navigation (see Open)
 
     /// <summary>Goes to a menu page with something to open there, e.g. Cooling with one fan's settings.</summary>
     public void Open(string tag, object? parameter)
     {
-        var item = Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag);
+        var item = tag == "Settings" ? Nav.SettingsItem as NavigationViewItem : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag);
         if (item is null) return;
         _parameter = parameter;
         if (ReferenceEquals(Nav.SelectedItem, item)) Navigate(tag, null, force: true);
@@ -139,12 +182,12 @@ public sealed partial class MainWindow : Window
         ContentFrame.Navigate(Pages[tag], parameter, info);
     }
 
-    /// <summary>Builds the open page again (after a rescan replaced what it shows).</summary>
+    /// <summary>Builds the open page again (after a rescan or Undo replaced what it shows), with the same thing open on it.</summary>
     public void ReloadPage()
     {
         var page = ContentFrame.CurrentSourcePageType;
         if (page is null) return;
-        ContentFrame.Navigate(page, null, new SuppressNavigationTransitionInfo());
+        ContentFrame.Navigate(page, (ContentFrame.Content as IKeepsPlace)?.Place, new SuppressNavigationTransitionInfo());
         if (ContentFrame.BackStackDepth > 0) ContentFrame.BackStack.RemoveAt(ContentFrame.BackStackDepth - 1); // not a step to go back to
     }
 

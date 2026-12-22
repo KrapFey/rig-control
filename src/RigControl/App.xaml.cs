@@ -134,8 +134,10 @@ public partial class App : Application
         _saveTimer.IsRepeating = false;
         _saveTimer.Tick += (_, _) =>
         {
+            Settle();
             try { Config.Save(); } catch (Exception e) { Log($"config save failed: {e.Message}"); }
         };
+        _settled = Config.Snapshot();
 
         // Changes come in bursts (a slider drag, "Fill all" over a hundred LEDs) and applying one copies the config:
         // at most one apply every 30 ms, with the latest state.
@@ -166,16 +168,18 @@ public partial class App : Application
             if (state.Stages is { Count: > 0 } st) s.Stages = [.. st];
             if (state.GameMode is bool g && s.GameMode is not null) s.GameMode = g; // Fn+F10 on the keyboard
             Log($"peripheral {key}: changed on the device (dpi {state.Dpi}, stage {state.ActiveStage}, game mode {state.GameMode}), saved");
-            ConfigChanged();
+            ConfigChanged(bySelf: true);
         });
 
         Peripherals.ConfigSwitched += key => Ui.TryEnqueue(() =>
         {
-            if (!Config.Peripherals.TryGetValue(key, out var s)) return;
+            if (!Config.Peripherals.ContainsKey(key)) return;
             var host = Peripherals.Devices.FirstOrDefault(d => d.Key == key)?.Caps.Extras.Where(e => e.Host).Select(e => e.Id).ToHashSet() ?? [];
-            Config.Peripherals[key] = new() { Extras = s.Extras?.Where(e => host.Contains(e.Key)).ToDictionary() };
+            Config.BackUp(); // Settings → Settings backups brings it back
+            foreach (var saved in Config.Modes.Select(m => m.Devices).Append(Config.Peripherals))
+                if (saved.TryGetValue(key, out var old)) saved[key] = new() { Extras = old.Extras?.Where(e => host.Contains(e.Key)).ToDictionary() };
             Log($"peripheral {key}: another of its own configs is in use, settings saved for the last one forgotten");
-            PeripheralSettingsChanged();
+            PeripheralSettingsChanged(bySelf: true);
         });
         SteelSeriesKeyboard.DrawScreen = what => what == 4 ? KeyboardScreen.Picture()
             : what == 3 && NowPlaying.Now is { } track ? KeyboardScreen.Media(track)
@@ -428,10 +432,10 @@ public partial class App : Application
     }
 
     /// <summary>A device setting (DPI, polling…) changed: save it and send it to the device.</summary>
-    public void PeripheralSettingsChanged()
+    public void PeripheralSettingsChanged(bool bySelf = false)
     {
         _peripheralsChanged = true; // sent once the change is applied (ApplyConfig), so the device gets the new settings
-        ConfigChanged();
+        ConfigChanged(bySelf);
     }
 
     /// <summary>Redraws the tray icon now (after its setting changed).</summary>
@@ -477,17 +481,110 @@ public partial class App : Application
     /// The cooling profile changed (switched, added, renamed or deleted, from the Cooling page or the tray): the fans
     /// follow it at once, it's saved, and the open page shows the new one.
     /// </summary>
-    public void CoolingProfileChanged()
+    public void CoolingProfileChanged(bool bySelf = false)
     {
         Log($"cooling profile: {Config.ActiveCooling}");
-        ConfigChanged();
+        ConfigChanged(bySelf);
         Live.Instance.Refresh();
         _window?.ReloadPage();
     }
 
-    /// <summary>The config was edited: the fans, lights and tray menu follow within 30 ms (see _applyTimer), and it's saved.</summary>
-    public void ConfigChanged()
+    /// <summary>
+    /// Goes to another mode: its cooling and lighting profiles and device settings come in together.
+    /// <paramref name="bySelf"/>: a running app asked for it, not you.
+    /// </summary>
+    public void SwitchMode(string name, bool bySelf = false)
     {
+        // What a running app changed for now isn't the mode's own; and when it ends, the new mode's profiles stay.
+        bool lent = _rule is { Mode: null };
+        if (!(lent ? Config.SwitchMode(name, _beforeRule.Cooling, _beforeRule.Lighting) : Config.SwitchMode(name))) return;
+        if (lent && !bySelf) _beforeRule = (Config.ActiveCooling, Config.Lighting.Active, name);
+        ModesChanged(bySelf);
+    }
+
+    /// <summary>A mode was switched, added, renamed or deleted: everything follows, and the open page shows it.</summary>
+    public void ModesChanged(bool bySelf = false)
+    {
+        Log($"mode: {Config.ActiveMode} (cooling {Config.ActiveCooling}, lighting {Config.Lighting.Active})");
+        PeripheralSettingsChanged(bySelf);
+        Live.Instance.Refresh();
+        LightingStateChanged?.Invoke();
+        _window?.ReloadPage();
+    }
+
+    // ---- undo: the settings before each change, on any page
+
+    readonly List<(string settings, IReadOnlyDictionary<string, PeripheralState> devices)> _undo = [];
+    string _settled = "";
+    IReadOnlyDictionary<string, PeripheralState>? _devicesBefore; // what the devices had when the change under way began
+    public bool CanUndo => _undo.Count > 0;
+    public event Action? UndoChanged;
+
+    /// <summary>A change is over (nothing more for 0.6 s): the settings before it become a step to go back to.</summary>
+    void Settle()
+    {
+        var before = _devicesBefore ?? Peripherals.States;
+        _devicesBefore = null;
+        var now = Config.Snapshot();
+        if (now == _settled) return;
+        _undo.Add((_settled, before));
+        if (_undo.Count > 50) _undo.RemoveAt(0);
+        _settled = now;
+        UndoChanged?.Invoke();
+    }
+
+    public void Undo()
+    {
+        Settle();
+        if (_undo.Count == 0) return;
+        var (settings, devices) = _undo[^1];
+        _undo.RemoveAt(_undo.Count - 1);
+        Log("undo");
+        Replace(AppConfig.FromSnapshot(settings), devices);
+    }
+
+    /// <summary>A settings backup takes the place of the settings in use, which are kept as one (and Undo goes back to them).</summary>
+    public void RestoreConfig(AppConfig config)
+    {
+        Settle();
+        Config.BackUp();
+        _undo.Add((_settled, Peripherals.States));
+        Log("config: restored from a backup");
+        Replace(config, Peripherals.States);
+    }
+
+    void Replace(AppConfig config, IReadOnlyDictionary<string, PeripheralState> devices)
+    {
+        PeripheralSettings.FillMissing(config.Peripherals, Config.Peripherals, devices); // a device keeps what it was last told
+        bool resized = System.Text.Json.JsonSerializer.Serialize(config.Lighting.ZoneSizes) != System.Text.Json.JsonSerializer.Serialize(Config.Lighting.ZoneSizes);
+        config.Window = Config.Window;
+        Config = config;
+        _settled = Config.Snapshot();
+        PeripheralSettingsChanged();
+        UndoChanged?.Invoke();
+        if (resized && Rgb is { } rgb) _ = Task.Run(rgb.ReloadAsync);
+        RefreshTray();
+        Live.Instance.Refresh();
+        LightingStateChanged?.Invoke();
+        _window?.ReloadPage();
+    }
+
+    /// <summary>
+    /// The config was edited: the fans, lights and tray menu follow within 30 ms (see _applyTimer), and it's saved.
+    /// <paramref name="bySelf"/>: not by you (a game started, the DPI button was pressed).
+    /// </summary>
+    public void ConfigChanged(bool bySelf = false)
+    {
+        _devicesBefore ??= Peripherals.States;
+        if (Config.Modes.Count > 1) Config.KeepInOtherModes(_devicesBefore);
+        if (bySelf)
+        {
+            // ponytail: Undo starts over here, or it would bring back a profile or DPI from before; per-setting steps would keep it going
+            _undo.Clear();
+            _settled = Config.Snapshot();
+            _devicesBefore = null;
+            UndoChanged?.Invoke();
+        }
         if (!_applyPending && _applyTimer is not null) { _applyPending = true; _applyTimer.Start(); }
         _saveTimer?.Stop();
         _saveTimer?.Start();
@@ -501,6 +598,10 @@ public partial class App : Application
         Engine.Apply(Config);
         Lighting?.Apply(Config.Lighting);
         if (Lighting is not null) Lighting.Dark = _locked && Config.Lighting.OffWhenLocked;
+        ModeKeys.Set(Config.ModeKeys ? Math.Min(9, Config.Modes.Count) : 0, n => Ui.TryEnqueue(() =>
+        {
+            if (n < Config.Modes.Count) { Log($"keys: mode {n + 1}"); SwitchMode(Config.Modes[n].Name); }
+        }));
         if (_tray is not null) BuildTrayMenu(); // a profile or lighting change shows in the tray menu
         if (_peripheralsChanged)
         {
@@ -509,12 +610,6 @@ public partial class App : Application
             Peripherals.SettingsChanged();
 #endif
         }
-    }
-
-    public void ReplaceConfig(AppConfig config)
-    {
-        Config = config;
-        ConfigChanged();
     }
 
     static readonly object LogLock = new();
@@ -568,7 +663,7 @@ public partial class App : Application
     {
         var cfg = Config;
         var shows = string.Join("|", cfg.ActiveCooling, string.Join(",", cfg.CoolingProfileNames()), cfg.Curves.Any(c => c.Kind == CurveKind.Graph),
-            cfg.Lighting.Enabled, cfg.Lighting.Active, string.Join(",", cfg.Lighting.Profiles.Select(p => p.Name)));
+            cfg.ActiveMode, string.Join(",", cfg.Modes.Select(m => m.Name)), cfg.Lighting.Enabled, cfg.Lighting.Active, string.Join(",", cfg.Lighting.Profiles.Select(p => p.Name)));
         if (shows == _trayMenuShows) return;
         _trayMenuShows = shows;
 
@@ -578,6 +673,13 @@ public partial class App : Application
         _trayMenu.Items.Clear();
         _trayMenu.Items.Add(Item("Open RigControl", () => { Log("tray: open"); ShowWindow(); }));
         _trayMenu.Items.Add(new MenuFlyoutSeparator());
+
+        if (cfg.Modes.Count > 1)
+        {
+            var modes = new MenuFlyoutSubItem { Text = $"Mode: {cfg.ActiveMode}" };
+            foreach (var m in cfg.Modes.Select(m => m.Name)) modes.Items.Add(Check(m, m == cfg.ActiveMode, () => SwitchMode(m)));
+            _trayMenu.Items.Add(modes);
+        }
 
         var cooling = new MenuFlyoutSubItem { Text = $"Cooling: {cfg.ActiveCooling}" };
         foreach (var name in cfg.CoolingProfileNames())
@@ -621,11 +723,11 @@ public partial class App : Application
         _trayMenu.Items.Add(Item("Exit", () => { Log("tray: exit"); Quit(); }));
     }
 
-    void SwitchCoolingFromTray(string name)
+    void SwitchCoolingFromTray(string name, bool bySelf = false)
     {
         if (name == Config.ActiveCooling) return;
         Config.SwitchCooling(name);
-        CoolingProfileChanged();
+        CoolingProfileChanged(bySelf);
     }
 
     void CoolingPresetFromTray(CoolingPreset preset)
@@ -760,7 +862,8 @@ public partial class App : Application
     /// <summary>The game found running at the last look (every 2 s, while profiles for games are chosen), or null.</summary>
     public string? RunningGame { get; private set; }
     AppRule? _rule; // the app rule in force
-    (string Cooling, string Lighting) _beforeRule; // the profiles in use when the first rule took over
+    (string Cooling, string Lighting, string Mode) _beforeRule; // the profiles and mode in use when the first rule took over
+    string? _ruleMode; // the mode it brought in
     bool _checkingRules;
 
     /// <summary>
@@ -769,7 +872,7 @@ public partial class App : Application
     /// </summary>
     async Task CheckAppRulesAsync()
     {
-        bool games = Config.GameCooling is not null || Config.GameLighting is not null;
+        bool games = Config.GameCooling is not null || Config.GameLighting is not null || Config.GameMode is not null;
         if (_checkingRules || _quitting || (Config.AppRules.Count == 0 && !games && _rule is null)) return;
         _checkingRules = true;
         try
@@ -788,23 +891,28 @@ public partial class App : Application
             var rule = Config.AppRules.FirstOrDefault(r => Name(r.Process).Length > 0 && running.Contains(Name(r.Process)));
             if (rule is null && game is not null)
             {
-                (_gameRule.Process, _gameRule.Cooling, _gameRule.Lighting) = (game, Config.GameCooling, Config.GameLighting);
+                (_gameRule.Process, _gameRule.Cooling, _gameRule.Lighting, _gameRule.Mode) = (game, Config.GameCooling, Config.GameLighting, Config.GameMode);
                 rule = _gameRule;
             }
             if (ReferenceEquals(rule, _rule)) return;
-            if (_rule is null) _beforeRule = (Config.ActiveCooling, Config.Lighting.Active);
+            if (_rule is null) _beforeRule = (Config.ActiveCooling, Config.Lighting.Active, Config.ActiveMode);
             // What the ending rule changed goes back; what the new one names comes in.
-            string? cooling = rule?.Cooling ?? (_rule?.Cooling is null ? null : _beforeRule.Cooling);
-            string? lighting = rule?.Lighting ?? (_rule?.Lighting is null ? null : _beforeRule.Lighting);
-            Log(rule is null ? $"app rule: {_rule!.Process} ended" : $"app rule: {rule.Process} is running (cooling {rule.Cooling ?? "unchanged"}, lighting {rule.Lighting ?? "unchanged"})");
+            // A mode stands for both profiles, and goes back only if you haven't picked another meanwhile.
+            string? mode = rule?.Mode ?? (_ruleMode is not null && _ruleMode == Config.ActiveMode ? _beforeRule.Mode : null);
+            if (mode == Config.ActiveMode || Config.Modes.All(m => m.Name != mode)) mode = null;
+            string? cooling = rule is { Mode: null, Cooling: { } c } ? c : mode is null && _rule is { Mode: null, Cooling: not null } ? _beforeRule.Cooling : null;
+            string? lighting = rule is { Mode: null, Lighting: { } l } ? l : mode is null && _rule is { Mode: null, Lighting: not null } ? _beforeRule.Lighting : null;
+            Log(rule is null ? $"app rule: {_rule!.Process} ended" : $"app rule: {rule.Process} is running ({(rule.Mode is { } m ? $"mode {m}" : $"cooling {rule.Cooling ?? "unchanged"}, lighting {rule.Lighting ?? "unchanged"}")})");
+            if (mode is not null) SwitchMode(mode, bySelf: true); // while the last rule is still known: its profiles aren't the old mode's
             _rule = rule;
+            _ruleMode = rule?.Mode;
             if (lighting is not null && lighting != Config.Lighting.Active && Config.Lighting.Profiles.Any(p => p.Name == lighting))
             {
                 Config.Lighting.Active = lighting;
-                ConfigChanged();
+                ConfigChanged(bySelf: true);
                 LightingStateChanged?.Invoke();
             }
-            if (cooling is not null && Config.CoolingProfiles.Any(p => p.Name == cooling)) SwitchCoolingFromTray(cooling);
+            if (cooling is not null && Config.CoolingProfiles.Any(p => p.Name == cooling)) SwitchCoolingFromTray(cooling, bySelf: true);
         }
         catch (Exception e) { Log($"app rules: {e.Message}"); }
         finally { _checkingRules = false; }

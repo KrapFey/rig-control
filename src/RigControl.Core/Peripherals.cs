@@ -220,6 +220,30 @@ public sealed class PeripheralSettings
 
     /// <summary>Extra settings by id (see <see cref="ExtraSetting"/>).</summary>
     public Dictionary<string, int>? Extras { get; set; }
+
+    static readonly (System.Reflection.PropertyInfo setting, System.Reflection.PropertyInfo? state)[] Plain =
+        [.. typeof(PeripheralSettings).GetProperties().Where(p => p.CanWrite && p.Name != nameof(Extras)).Select(p => (p, typeof(PeripheralState).GetProperty(p.Name)))];
+
+    /// <summary>
+    /// Whatever <paramref name="from"/> sets and <paramref name="to"/> doesn't gets the value the device had (<paramref name="before"/>),
+    /// since leaving a setting out leaves the device as it is. One the device doesn't report keeps the value from <paramref name="from"/>.
+    /// </summary>
+    public static void FillMissing(Dictionary<string, PeripheralSettings> to, Dictionary<string, PeripheralSettings> from, IReadOnlyDictionary<string, PeripheralState> before)
+    {
+        foreach (var (key, set) in from)
+        {
+            var was = before.GetValueOrDefault(key);
+            if (!to.TryGetValue(key, out var other)) to[key] = other = new();
+            foreach (var (setting, state) in Plain)
+            {
+                if (setting.GetValue(set) is not { } value || setting.GetValue(other) is not null) continue;
+                value = was is null ? value : state?.GetValue(was) ?? value;
+                setting.SetValue(other, value is List<int> list ? new List<int>(list) : value);
+            }
+            foreach (var (id, value) in set.Extras ?? [])
+                (other.Extras ??= []).TryAdd(id, was?.Extras?.GetValueOrDefault(id, -1) is >= 0 and var old ? old : value);
+        }
+    }
 }
 
 /// <summary>A mouse, headset or other device whose settings RigControl can change.</summary>
@@ -393,6 +417,12 @@ public sealed class PeripheralHub : IDisposable
         _reapply = false;
     }
 
+    static bool StillIn(IPeripheral d, string loads, int config)
+    {
+        Thread.Sleep(250);
+        return d.Read().Extras?.GetValueOrDefault(loads, -1) == config;
+    }
+
     void Refresh(bool apply)
     {
         // Cameras, monitors and serial ports come and go without HidSharp noticing.
@@ -413,7 +443,18 @@ public sealed class PeripheralHub : IDisposable
                 // Another of the configs kept in the device came up: what was saved for the last one doesn't belong to it.
                 if (d.Caps.Extras.FirstOrDefault(e => e.Loads)?.Id is { } loads && state.Extras is { } x && x.GetValueOrDefault(loads, -1) is >= 0 and var config
                     && _lastRead.TryGetValue(d.Key, out var before) && before.Extras?.GetValueOrDefault(loads, config) is int old && old != config)
+                {
+                    // Another program talking to the device can mix up one answer, and what's saved would be gone for nothing:
+                    // only a config read three times in a row counts.
+                    if (!StillIn(d, loads, config) || !StillIn(d, loads, config))
+                    {
+                        AppConfig.Log?.Invoke($"peripheral {d.Name}: read as in config {config + 1} once, not again; ignored");
+                        states[d.Key] = before;
+                        _reapply |= apply;
+                        continue;
+                    }
                     ConfigSwitched?.Invoke(d.Key);
+                }
                 else if ((apply || back) && saved.TryGetValue(d.Key, out var s))
                 {
                     d.Apply(s, state);

@@ -64,7 +64,43 @@ public sealed partial class DevicePage : Page
         if (device is null) { Gone.Visibility = Visibility.Visible; CardHost.Content = null; _card = null; return; }
         Gone.Visibility = Visibility.Collapsed;
         _card = new PeripheralCard(device, hub.States.GetValueOrDefault(device.Key));
+        _card.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PeripheralCard.Tabs)) ShowTabs(); };
         CardHost.Content = _card;
+        ShowTabs();
+    }
+
+    SelectorBar? _tabs;
+    void Tabs_Loaded(object sender, RoutedEventArgs e)
+    {
+        _tabs = (SelectorBar)sender;
+        ShowTabs();
+    }
+
+    void ShowTabs()
+    {
+        if (_tabs is null || _card is null) return;
+        if (!_tabs.Items.Select(i => i.Text).SequenceEqual(_card.Tabs))
+        {
+            _tabs.Items.Clear();
+            foreach (var t in _card.Tabs) _tabs.Items.Add(new SelectorBarItem { Text = t });
+        }
+        _tabs.SelectedItem = _tabs.Items.FirstOrDefault(i => i.Text == _card.Tab);
+        ShowLighting();
+    }
+
+    void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        if (_card is null || sender.SelectedItem is not { } item) return;
+        _card.Tab = item.Text;
+        ShowLighting();
+    }
+
+    void ShowLighting()
+    {
+        bool on = _card is { OnLighting: true, LightingKey: not null };
+        LightHost.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        if (!on) LightHost.Content = null; // it follows every frame while it's there
+        else if (LightHost.Content is null) LightHost.Navigate(typeof(LightingPage), LightingPage.Only + _card!.LightingKey);
     }
 
     void OnChanged() => DispatcherQueue.TryEnqueue(() =>

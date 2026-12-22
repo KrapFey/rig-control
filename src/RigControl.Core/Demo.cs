@@ -89,6 +89,9 @@ public static class Demo
     };
 
     // ---------------- Devices with settings
+    /// <summary>For the checks: the keyboard's next answer names this config, once, as when another program talks to it too.</summary>
+    internal static int? Misread;
+
     sealed class DemoPeripheral(string key, string name, string kind, PeripheralCaps caps, PeripheralState state) : IPeripheral
     {
         PeripheralState _state = state;
@@ -97,7 +100,12 @@ public static class Demo
         public string Kind => kind;
         public string Source => "demo device";
         public PeripheralCaps Caps => caps;
-        public PeripheralState Read() => _state;
+        public PeripheralState Read()
+        {
+            if (Misread is not { } wrong || _state.Extras?.ContainsKey("config") != true) return _state;
+            Misread = null;
+            return _state with { Extras = new(_state.Extras) { ["config"] = wrong } };
+        }
         public void Apply(PeripheralSettings s, PeripheralState now) => _state = _state with
         {
             Dpi = s.Dpi ?? _state.Dpi, Stages = s.Stages ?? _state.Stages, ActiveStage = s.ActiveStage ?? _state.ActiveStage,
@@ -205,7 +213,7 @@ public static class Demo
         new DemoRgb("demo/rgb/gpu", "Graphics card", RgbDeviceType.Gpu, 12),
         new DemoRgb("demo/rgb/board", "Motherboard", RgbDeviceType.Motherboard, 8 + header, ("Back panel", 4, false), ("Chipset", 4, false), ("ARGB header 1", header, true)),
         new DemoRgb("demo/rgb/fans", "Case fans (ARGB)", RgbDeviceType.Cooler, 48, ("Front fan 1", 16, false), ("Front fan 2", 16, false), ("Front fan 3", 16, false)),
-        new DemoRgb("demo/rgb/kb", "Keyboard", RgbDeviceType.Keyboard, 104),
+        new DemoRgb("demo/rgb/kb", "Hall-effect keyboard", RgbDeviceType.Keyboard, 104),
         Fans(new DemoRgb("demo/rgb/hub", "Fan & LED controller", RgbDeviceType.LedStrip, 40, ("Channel 1", 24, false), ("Channel 2", 16, false)), 8),
     ];
     }

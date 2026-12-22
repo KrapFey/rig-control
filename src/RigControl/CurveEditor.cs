@@ -100,25 +100,16 @@ public sealed class CurveEditor : Grid
         _points = [.. points.OrderBy(p => p.Temp)];
         if (_points.Count < 2) _points = [new(30, 30), new(80, 100)];
         _committed = [.. _points];
-        _undo.Clear(); // another curve: its own history
-        UndoChanged?.Invoke();
         Redraw();
     }
 
-    // Undo: every finished edit (a drag let go, a point added or removed) keeps the points from before it.
-    // each step: the points before it, and anything else that edit changed and Undo puts back (a preset's tuning)
-    readonly Stack<(List<CurvePoint> points, Action? alsoUndo)> _undo = new();
     List<CurvePoint> _committed = [];
-    public bool CanUndo => _undo.Count > 0;
-    public event Action? UndoChanged;
 
-    /// <summary>An edit is finished: remember what came before it, and report the new points.</summary>
-    void Commit(Action? alsoUndo = null)
+    /// <summary>An edit is finished (a drag let go, a point added or removed): report the new points.</summary>
+    void Commit()
     {
-        if (_points.SequenceEqual(_committed) && alsoUndo is null) return; // a click without a move
-        _undo.Push((_committed, alsoUndo));
+        if (_points.SequenceEqual(_committed)) return; // a click without a move
         _committed = [.. _points];
-        UndoChanged?.Invoke();
         PointsChanged?.Invoke([.. _points]);
     }
 
@@ -127,10 +118,9 @@ public sealed class CurveEditor : Grid
 
     /// <summary>
     /// Points typed in as numbers (the keyboard way to edit a curve): kept within the graph, whole numbers, coolest
-    /// first, one point per temperature. Undoable like a drag. Fewer than two points are refused.
+    /// first, one point per temperature. Fewer than two points are refused.
     /// </summary>
-    /// <param name="alsoUndo">Puts back what else this edit changed (a preset's deadband and response) when it's undone.</param>
-    public void SetTypedPoints(IEnumerable<CurvePoint> typed, Action? alsoUndo = null)
+    public void SetTypedPoints(IEnumerable<CurvePoint> typed)
     {
         var list = typed
             .Select(p => new CurvePoint(Math.Round(Math.Clamp(p.Temp, TMin, TMax)), Math.Round(Math.Clamp(p.Percent, 0, 100))))
@@ -139,19 +129,7 @@ public sealed class CurveEditor : Grid
         if (list.Count < 2) return;
         _points = list;
         Redraw();
-        Commit(alsoUndo);
-    }
-
-    public void Undo()
-    {
-        if (_undo.Count == 0) return;
-        var (points, alsoUndo) = _undo.Pop();
-        _points = points;
-        _committed = [.. _points];
-        alsoUndo?.Invoke();
-        UndoChanged?.Invoke();
-        Redraw();
-        PointsChanged?.Invoke([.. _points]);
+        Commit();
     }
 
     /// <summary>Where the curve is now: input temperature and resulting percent.</summary>

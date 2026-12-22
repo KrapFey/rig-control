@@ -14,7 +14,7 @@
         </Grid.RowDefinitions>
 
         <!-- Header: title with the master switch beside it, then profiles on the right -->
-        <Grid ColumnSpacing="12">
+        <Grid x:Name="Header" ColumnSpacing="12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
@@ -53,14 +53,14 @@
 
         <InfoBar x:Name="Notice" Grid.Row="1" Severity="Informational" IsClosable="False" />
 
-        <Grid Grid.Row="2" ColumnSpacing="16">
+        <Grid x:Name="Body" Grid.Row="2" ColumnSpacing="16" SizeChanged="Body_SizeChanged">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="320" />
-                <ColumnDefinition Width="*" MaxWidth="1100" />
+                <ColumnDefinition x:Name="ListColumn" Width="320" />
+                <ColumnDefinition Width="*" MaxWidth="1600" />
             </Grid.ColumnDefinitions>
 
             <!-- The synced effect, then every device with its LEDs now -->
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
+            <ScrollViewer x:Name="ListScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
                 <StackPanel Spacing="8" Padding="0,0,0,16">
                     <Button Style="{StaticResource TileButton}" Click="Sync_Click" AutomationProperties.Name="Synced effect">
                         <Border x:Name="SyncBorder" Style="{StaticResource Card}" Padding="14,12">
@@ -83,7 +83,7 @@
                     <TextBlock Text="DEVICES" Style="{StaticResource Caption}" Margin="2,8,0,0" />
                     <ItemsRepeater x:Name="DeviceList">
                         <ItemsRepeater.Layout>
-                            <StackLayout Spacing="8" />
+                            <UniformGridLayout MinItemWidth="280" MinRowSpacing="8" MinColumnSpacing="8" ItemsStretch="Fill" />
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate x:DataType="p:DeviceCard">
@@ -152,12 +152,15 @@
                                         <TextBlock Text="{x:Bind Card.Name, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{x:Bind Card.Detail, Mode=OneWay}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Button Grid.Column="2" Click="IdentifySelected_Click" VerticalAlignment="Center" ToolTipService.ToolTip="Pulses this device white for 4 seconds">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE7B3;" FontSize="14" />
-                                            <TextBlock Text="Identify" />
-                                        </StackPanel>
-                                    </Button>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button x:Name="DeviceSettings" Content="Device settings" Click="DeviceSettings_Click" ToolTipService.ToolTip="What else this device can do (Devices)" />
+                                        <Button Click="IdentifySelected_Click" ToolTipService.ToolTip="Pulses this device white for 4 seconds">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <FontIcon Glyph="&#xE7B3;" FontSize="14" />
+                                                <TextBlock Text="Identify" />
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
                                 </Grid>
 
                                 <!-- What the LEDs show right now -->

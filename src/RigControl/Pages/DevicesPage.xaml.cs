@@ -150,19 +150,95 @@ public sealed class PeripheralCard : Observable
     // ---------------- Extra settings: the ones the device answers for just now
     public List<ExtraGroup> ExtraGroups { get; private set; } = [];
     public List<ExtraGroup> ConfigGroups { get; private set; } = [];
+    /// <summary>The extra settings on the open tab.</summary>
     public List<ExtraGroup> OtherGroups { get; private set; } = [];
+
+    // ---------------- Tabs, for a device with a lot of settings
+    const string General = "General", KeysTab = "Keys", LightingTab = "Lighting";
+    /// <summary>The tab last open per device, so it's still open when you come back.</summary>
+    public static readonly Dictionary<string, string> OpenTabs = [];
+    /// <summary>Empty: everything fits on one page.</summary>
+    public List<string> Tabs { get; private set; } = [];
+    string _tab = General;
+    bool _split;
+
+    public string? LightingKey => App.Instance!.Lighting.Targets.FirstOrDefault(t => LightingEngine.SameDevice(t, _device))?.Key;
+
+    /// <summary>The tab an extra group is on: its own when it's worth one, else with the general settings.</summary>
+    string TabOf(string group, int count)
+    {
+        if (!_split) return General;
+        if (group == "DRAWING") return KeysTab;
+        if (group.StartsWith("RAPID TRIGGER", StringComparison.OrdinalIgnoreCase)) return "Rapid trigger";
+        if (count < 3 && !(Caps.Keys.Length > 0 && group.Equals("SCREEN", StringComparison.OrdinalIgnoreCase))) return General;
+        var name = group.Split(" · ")[0];
+        return char.ToUpper(name[0]) + name[1..].ToLowerInvariant();
+    }
+
+    bool HasGeneral => _device.Kind == "Headset" || new[] { LightingVisibility, KeyboardSwitchesVisibility, BacklightVisibility, LaptopVisibility, DpiVisibility, PollVisibility, ScrollVisibility, PowerVisibility, MeterVisibility }.Contains(Visibility.Visible);
+
+    void ArrangeTabs()
+    {
+        var groups = Caps.Extras.Where(e => e.Key is null && !e.Loads && _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group).Where(g => !Caps.Extras.Any(e => e.Loads && e.Group == g.Key)).ToList();
+        _split = Caps.Keys.Length > 0 || groups.Sum(g => g.Count()) > 6;
+        List<string> tabs = [.. groups.Select(g => TabOf(g.Key, g.Count())).Distinct()];
+        bool keys = _split && (Caps.Keys.Length > 0 || Caps.ActuationMm.Length > 0);
+        Tabs = [.. new[] { HasGeneral || tabs.Contains(General) ? General : null, keys ? KeysTab : null }.OfType<string>(), .. tabs.Where(t => t is not (General or KeysTab)), .. LightingKey is null ? Array.Empty<string>() : [LightingTab]];
+        if (Tabs.Count < 2) Tabs = [];
+        _tab = OpenTabs.TryGetValue(Key, out var open) && Tabs.Contains(open) ? open : Tabs.FirstOrDefault() ?? General;
+    }
+
+    public string Tab
+    {
+        get => _tab;
+        set
+        {
+            if (value == _tab) return;
+            OpenTabs[Key] = _tab = value;
+            ShowTab();
+        }
+    }
+
+    void ShowTab()
+    {
+        OtherGroups = [.. ExtraGroups.Except(ConfigGroups).Where(g => TabOf(g.Title, g.Items.Count) == _tab)];
+        Raise(nameof(OtherGroups));
+        Raise(nameof(GeneralTab));
+        Raise(nameof(KeyTab));
+        Raise(nameof(PictureVisibility));
+    }
+
+    public Visibility TabsVisibility => Show(Tabs.Count > 0);
+    public Visibility GeneralTab => Show(_tab == General);
+    public Visibility KeyTab => Show(_split && (Caps.Keys.Length > 0 || Caps.ActuationMm.Length > 0) ? _tab == KeysTab : _tab == General);
+    public bool OnLighting => _tab == LightingTab;
+
+    /// <summary>Every setting by name with the tab it's on, for the search box.</summary>
+    public IEnumerable<(string label, string tab)> Findable()
+    {
+        (string, bool, string)[] own =
+        [
+            ("DPI", Caps.Dpi, General), ("DPI stages", Caps.MaxStages > 0, General), ("Polling rate", Caps.PollRates.Length > 0, General), ("Sleep after", Caps.SleepTimeout, General), ("Low-battery warning", Caps.LowBatteryThreshold, General),
+            ("Scroll wheel", ScrollVisibility == Visibility.Visible, General), ("Sidetone", Caps.Sidetone, General), ("Microphone volume", Caps.MicVolume, General), ("EQ preset", Caps.EqPresets.Length > 0, General), ("Noise cancelling", Caps.Anc, General), ("Auto-off", Caps.InactiveMaxMinutes > 0, General),
+            ("Performance", Caps.PerformanceModes.Length > 0, General), ("Battery care", Caps.BatteryCare, General), ("Game mode", Caps.GameMode, General), ("Backlight", Caps.Backlight, General),
+            ("Actuation", Caps.ActuationMm.Length > 0, KeysTab), ("Rapid trigger", Caps.RapidTrigger, KeysTab), ("Single keys", Caps.Keys.Length > 0, KeysTab), ("Lighting", LightingKey is not null, LightingTab),
+        ];
+        foreach (var (label, has, tab) in own) if (has) yield return (label, tab);
+        foreach (var g in ExtraGroups) foreach (var e in g.Items) yield return (e.Label, TabOf(g.Title, g.Items.Count));
+    }
     public Visibility ConfigVisibility => Show(Caps.Extras.Any(e => e.Loads));
     string _extraIds = "";
     string ExtraIds() => string.Join(",", Caps.Extras.Where(e => _state.Extras?.ContainsKey(e.Id) == true).Select(e => e.Id));
     void BuildExtras()
     {
         _extraIds = ExtraIds();
+        ArrangeTabs();
         ExtraGroups = [.. Caps.Extras.Where(e => e.Key is null && _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group)
             .Select(g => new ExtraGroup(g.Key.ToUpperInvariant(), [.. g.Select(e => new ExtraVm(e, () => ExtraValue(e.Id), v => SetExtra(e.Id, v)))]))];
         ConfigGroups = [.. ExtraGroups.Where(g => g.Items.Any(e => e.Loads))];
-        OtherGroups = [.. ExtraGroups.Except(ConfigGroups)];
         Raise(nameof(ConfigGroups));
-        Raise(nameof(OtherGroups));
+        Raise(nameof(Tabs));
+        ShowTab();
         PickKeys(PickedKeys); // what single keys can have may have changed too
     }
     public int ExtraValue(string id) => Saved.Extras?.TryGetValue(id, out var v) == true ? v : _state.Extras?.GetValueOrDefault(id, -1) ?? -1;
@@ -180,7 +256,7 @@ public sealed class PeripheralCard : Observable
     }
 
     // ---------------- A picture on the keyboard's screen
-    public Visibility PictureVisibility => Show(Caps.Extras.Any(e => e.Id == "screen") && ExtraValue("screen") == 4);
+    public Visibility PictureVisibility => Show(OtherGroups.Any(g => g.Items.Any(e => e.Id == "screen")) && ExtraValue("screen") == 4);
     string _pictureNote = "Shown in black and white at 128 × 40, so simple, high-contrast pictures look best. RigControl keeps its own copy.";
     public string PictureNote { get => _pictureNote; set { _pictureNote = value; Raise(nameof(PictureNote)); } }
 
@@ -577,8 +653,10 @@ public sealed class PeripheralCard : Observable
     public string LowBatteryText => $"Low-battery warning at {LowBattery:0}%";
 }
 
-public sealed partial class DevicesPage : Page
+public sealed partial class DevicesPage : Page, IKeepsPlace
 {
+    public string? Place => _selectedKey;
+
     readonly List<PeripheralCard> _cards = [];
     string? _selectedKey;
 
@@ -598,8 +676,13 @@ public sealed partial class DevicesPage : Page
         };
     }
 
-    /// <summary>A device key opens that device (from the overview).</summary>
-    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) => _selectedKey = e.Parameter as string ?? _selectedKey;
+    /// <summary>A device key opens that device (from the overview), "key|tab" that part of it (from the search box).</summary>
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        if ((e.Parameter as string)?.Split('|') is not [var key, .. var tab]) return;
+        _selectedKey = key;
+        if (tab is [var open]) PeripheralCard.OpenTabs[key] = open;
+    }
 
     void OnChanged() => DispatcherQueue.TryEnqueue(() =>
     {

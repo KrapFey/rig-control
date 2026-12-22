@@ -69,7 +69,7 @@ public sealed partial class SettingsPage : Page
 
     // ---- profiles that follow apps (AppConfig.AppRules; App.CheckAppRulesAsync acts on them)
 
-    static readonly GridLength[] RuleColumns = [new(1, GridUnitType.Star), new(180), new(180), new(36)];
+    static readonly GridLength[] RuleColumns = [new(1, GridUnitType.Star), new(150), new(165), new(165), new(36)];
 
     static Grid RuleRow(params FrameworkElement[] cells)
     {
@@ -91,10 +91,10 @@ public sealed partial class SettingsPage : Page
         const string Keep = "No change";
         RulesList.Children.Clear();
         TextBlock Head(string text) => new() { Text = text, Style = (Style)Application.Current.Resources["Caption"] };
-        RulesList.Children.Add(RuleRow(Head("WHILE THIS RUNS"), Head("COOLING PROFILE"), Head("LIGHTING PROFILE")));
-        ComboBox Pick(string what, List<string> names, string? now, Action<string?> set)
+        RulesList.Children.Add(RuleRow(Head("WHILE THIS RUNS"), Head("MODE"), Head("COOLING PROFILE"), Head("LIGHTING PROFILE")));
+        ComboBox Pick(string what, List<string> names, string? now, Action<string?> set, bool on = true)
         {
-            var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = names.Prepend(Keep).ToList() };
+            var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = names.Prepend(Keep).ToList(), IsEnabled = on };
             box.SelectedItem = now is not null && names.Contains(now) ? now : Keep;
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(box, what);
             box.SelectionChanged += (_, _) =>
@@ -104,13 +104,17 @@ public sealed partial class SettingsPage : Page
             };
             return box;
         }
+        List<string> modes = [.. cfg.Modes.Select(m => m.Name)];
+        // A mode has both profiles in it, so with one picked the other two boxes don't apply.
+        ComboBox PickMode(string what, string? now, Action<string?> set) => Pick(what, modes, now, v => { set(v); DispatcherQueue.TryEnqueue(BuildRules); }, modes.Count > 0);
         List<string> cooling = cfg.CoolingProfileNames(), lighting = [.. cfg.Lighting.Profiles.Select(p => p.Name)];
         var anyGame = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0) };
         anyGame.Children.Add(new FontIcon { Glyph = "\uE7FC", FontSize = 16 });
         anyGame.Children.Add(new TextBlock { Text = "Any game", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         RulesList.Children.Add(RuleRow(anyGame,
-            Pick("Cooling profile for games", cooling, cfg.GameCooling, v => cfg.GameCooling = v),
-            Pick("Lighting profile for games", lighting, cfg.GameLighting, v => cfg.GameLighting = v)));
+            PickMode("Mode for games", cfg.GameMode, v => cfg.GameMode = v),
+            Pick("Cooling profile for games", cooling, cfg.GameCooling, v => cfg.GameCooling = v, cfg.GameMode is null),
+            Pick("Lighting profile for games", lighting, cfg.GameLighting, v => cfg.GameLighting = v, cfg.GameMode is null)));
         foreach (var rule in cfg.AppRules)
         {
             var name = new TextBox { Text = rule.Process, PlaceholderText = "game.exe" };
@@ -127,8 +131,9 @@ public sealed partial class SettingsPage : Page
             ToolTipService.SetToolTip(remove, "Remove");
             remove.Click += (_, _) => { cfg.AppRules.Remove(rule); app.ConfigChanged(); BuildRules(); };
             RulesList.Children.Add(RuleRow(name,
-                Pick("Cooling profile", cooling, rule.Cooling, v => rule.Cooling = v),
-                Pick("Lighting profile", lighting, rule.Lighting, v => rule.Lighting = v),
+                PickMode("Mode", rule.Mode, v => rule.Mode = v),
+                Pick("Cooling profile", cooling, rule.Cooling, v => rule.Cooling = v, rule.Mode is null),
+                Pick("Lighting profile", lighting, rule.Lighting, v => rule.Lighting = v, rule.Mode is null),
                 remove));
         }
     }
@@ -291,6 +296,54 @@ public sealed partial class SettingsPage : Page
     void Supported_Click(object sender, RoutedEventArgs e) =>
         Frame.Navigate(typeof(SupportedPage), null, new Microsoft.UI.Xaml.Media.Animation.DrillInNavigationTransitionInfo());
 
+    string? _find;
+    /// <summary>A card's title (from the search box) scrolls to that card.</summary>
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        _find = e.Parameter as string;
+        if (_find is not null) Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            Texts(this).FirstOrDefault(t => t.Text == _find)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0.2 }));
+    }
+
+    static IEnumerable<TextBlock> Texts(DependencyObject from)
+    {
+        for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(from); i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(from, i);
+            if (child is TextBlock t) yield return t;
+            foreach (var inner in Texts(child)) yield return inner;
+        }
+    }
+
+    void Backups_Opening(object sender, object e)
+    {
+        var menu = (MenuFlyout)sender;
+        menu.Items.Clear();
+        foreach (var (path, made) in AppConfig.Backups())
+        {
+            var item = new MenuFlyoutItem { Text = made.ToString("ddd d MMM, HH:mm:ss") };
+            item.Click += async (_, _) =>
+            {
+                AppConfig old;
+                try { old = AppConfig.Load(path); }
+                catch (Exception x)
+                {
+                    await new ContentDialog { XamlRoot = XamlRoot, Title = "This backup can't be read", Content = x.Message, CloseButtonText = "OK" }.ShowAsync();
+                    return;
+                }
+                var ask = new ContentDialog
+                {
+                    XamlRoot = XamlRoot, Title = $"Restore the settings from {made:ddd d MMM, HH:mm}?",
+                    Content = new TextBlock { Text = $"{old.Curves.Count} curves, {old.Fans.Count} fans, {old.Lighting.Profiles.Count} lighting profile{(old.Lighting.Profiles.Count == 1 ? "" : "s")} and the settings of {old.Peripherals.Count} device{(old.Peripherals.Count == 1 ? "" : "s")} replace what you have now.", TextWrapping = TextWrapping.Wrap },
+                    PrimaryButtonText = "Restore", CloseButtonText = "Cancel", DefaultButton = ContentDialogButton.Primary,
+                };
+                if (await ask.ShowAsync() == ContentDialogResult.Primary) App.Instance!.RestoreConfig(old);
+            };
+            menu.Items.Add(item);
+        }
+        if (menu.Items.Count == 0) menu.Items.Add(new MenuFlyoutItem { Text = "No backups yet", IsEnabled = false });
+    }
+
     void OpenFolder_Click(object sender, RoutedEventArgs e)
     {
         Directory.CreateDirectory(AppConfig.Folder);
@@ -332,9 +385,10 @@ public sealed partial class SettingsPage : Page
         };
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return false;
 
-        cfg.IntervalSeconds = app.Config.IntervalSeconds;
-        cfg.SensorNames = app.Config.SensorNames;
-        app.ReplaceConfig(cfg);
+        // Only what FanControl has: lighting, devices and the rest stay.
+        app.Config.BackUp();
+        (app.Config.Curves, app.Config.Fans) = (cfg.Curves, cfg.Fans);
+        app.ConfigChanged();
         return true;
     }
 }

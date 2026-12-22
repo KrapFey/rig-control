@@ -420,6 +420,14 @@ public sealed class LightingEngine : IDisposable
         _thread.Start();
     }
 
+    /// <summary>Whether a light and a device with settings are the same thing: by its USB ids, or by its name.</summary>
+    public static bool SameDevice(IRgbTarget light, IPeripheral device)
+    {
+        var vendor = device.Key.Split('/') is ["razer" or "steelseries", { Length: 4 } pid] ? $"VID_{(device.Key[0] == 'r' ? "1532" : "1038")}&PID_{pid}" : null;
+        static string Plain(string name) => string.Concat(name.Where(char.IsLetterOrDigit)).ToUpperInvariant();
+        return vendor is not null && light.Key.Contains(vendor, StringComparison.OrdinalIgnoreCase) || Plain(light.Name) == Plain(device.Name);
+    }
+
     /// <summary>Every device the engine and native drivers offer, in a stable order.</summary>
     public static List<IRgbTarget> TargetsFrom(RgbEngine? engine, SeirenV3? seiren)
     {
