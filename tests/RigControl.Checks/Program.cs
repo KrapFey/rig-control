@@ -49,6 +49,11 @@ if (args.Contains("--razer-try"))
     }
     return bad;
 }
+if (args.Contains("--timing")) // what reading each piece of hardware costs, and what it's read for (read-only; as administrator for all of it)
+{
+    foreach (var reading in HardwareHub.Timing(20)) Console.WriteLine(reading);
+    return 0;
+}
 if (args.Contains("--razer"))
 {
     // Read-only: what each Razer device reports. Never writes a setting.
@@ -578,6 +583,15 @@ Check(EffectMath.Gradient([new(0, 0, 0), new(200, 100, 50)], 0.5) == new Rgb(100
     lights.Apply(new LightingConfig());
     Thread.Sleep(300);
     Check(fast.Modes == modes, "lighting: a settings change doesn't re-initialise devices");
+
+    var later = new PacedTarget("later", 30);
+    lights.SetTargets([fast, slow, later]);
+    Thread.Sleep(300);
+    Check(fast.Modes == modes && later.Modes == 1, "lighting: a device found later leaves the others undisturbed");
+    var replugged = new PacedTarget("fast", 30);
+    lights.SetTargets([replugged, slow]);
+    Thread.Sleep(300);
+    Check(replugged.Modes == 1, "lighting: the same device through another link is set up afresh");
 
     // A device that takes 300 ms per send: changing settings (the UI thread) must not wait for it.
     var sluggish = new PacedTarget("sluggish", 30) { SendMs = 300 };

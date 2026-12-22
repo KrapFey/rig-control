@@ -102,7 +102,7 @@ public sealed class FanEngine : IDisposable
     readonly Dictionary<string, TempSensor> _sensors; // the hub's sensors never change: a rescan makes a new engine
     (AppConfig Config, Dictionary<string, CurveDef> ByName) _curves; // rebuilt only when the config is swapped
     readonly Thread _thread;
-    readonly ManualResetEventSlim _wake = new();
+    readonly ManualResetEventSlim _wake = new(false, 0); // sleeps at once, without spinning first
     readonly Stopwatch _clock = Stopwatch.StartNew();
     volatile bool _stop;
     volatile string? _identify;

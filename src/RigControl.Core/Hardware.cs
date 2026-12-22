@@ -133,11 +133,21 @@ public sealed class HardwareHub : IDisposable
         foreach (var sub in hw.SubHardware) Collect(sub);
     }
 
+    /// <summary>
+    /// Reading an NVIDIA card takes 20 ms of processor time (nearly all of what the fan loop uses), so it's read every
+    /// other second; a card doesn't heat up faster than that matters.
+    /// </summary>
+    static readonly TimeSpan GpuEvery = TimeSpan.FromSeconds(1.9);
+    long _gpuRead;
+
     public void Update()
     {
         if (Demo.On) { Demo.Tick(); return; }
+        bool gpus = _gpuRead == 0 || Stopwatch.GetElapsedTime(_gpuRead) >= GpuEvery;
+        if (gpus) _gpuRead = Stopwatch.GetTimestamp();
         foreach (var hw in _lhmHardware)
         {
+            if (!gpus && hw.HardwareType == HardwareType.GpuNvidia) continue;
             long start = Stopwatch.GetTimestamp();
             try { hw.Update(); } catch { /* one flaky chip must not stop the loop */ }
             NoteSlow(hw.Name, start);
@@ -151,6 +161,29 @@ public sealed class HardwareHub : IDisposable
             _liquidctl.Update();
             NoteSlow("liquidctl helper", start);
         }
+    }
+
+    /// <summary>
+    /// For the checks: how long each piece of hardware takes to read, in all and on the processor. Fan and lighting
+    /// controllers are left out: a RigControl that's running talks to those.
+    /// </summary>
+    internal static IEnumerable<string> Timing(int times)
+    {
+        var pc = new Computer { IsCpuEnabled = true, IsGpuEnabled = true, IsMotherboardEnabled = true, IsStorageEnabled = true };
+        pc.Open();
+        try
+        {
+            foreach (var hw in pc.Hardware.SelectMany(h => h.SubHardware.Prepend(h)))
+            {
+                var before = Process.GetCurrentProcess().TotalProcessorTime;
+                long start = Stopwatch.GetTimestamp();
+                for (int i = 0; i < times; i++) hw.Update();
+                double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds / times;
+                double cpu = (Process.GetCurrentProcess().TotalProcessorTime - before).TotalMilliseconds / times;
+                yield return $"{ms,7:0.00} ms, {cpu,6:0.00} on the processor  {hw.Name} ({hw.HardwareType}, {hw.Sensors.Count(s => s.SensorType == SensorType.Temperature)} temperatures)";
+            }
+        }
+        finally { pc.Close(); }
     }
 
     public const double SlowMs = 200;

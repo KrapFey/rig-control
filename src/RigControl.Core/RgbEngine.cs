@@ -86,13 +86,13 @@ public sealed class RgbEngine : IDisposable
     int _reloadQueued;
 
     /// <summary>
-    /// OpenRGB announces its list once per device while detecting (ten times in a second or two). Every rebuild puts
-    /// each device back into direct mode, so announcements are gathered: one reload a second at most, with the latest list.
+    /// OpenRGB announces its list once per device while detecting (ten times in a second or two), so announcements are
+    /// gathered for a moment, and each device lights soon after it's found.
     /// </summary>
     void ReloadSoon()
     {
         if (Interlocked.Exchange(ref _reloadQueued, 1) == 1) return;
-        _ = Task.Delay(1000).ContinueWith(_ =>
+        _ = Task.Delay(300).ContinueWith(_ =>
         {
             Volatile.Write(ref _reloadQueued, 0);
             return ReloadAsync();

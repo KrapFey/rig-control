@@ -258,6 +258,15 @@ public partial class App : Application
             catch (Exception e) { Log($"start with Windows: couldn't update the task: {e.Message}"); }
         });
 #endif
+#if !UITEST
+        // The microphone's light needs neither the fans nor OpenRGB, so it needn't wait for them.
+        if (!OtherOpenRgbRunning())
+            await Task.Run(() =>
+            {
+                try { if ((_seiren ??= SeirenV3.Open()) is not null) RebuildTargets(); }
+                catch (Exception e) { Log($"seiren: {e.Message}"); } // tried again with the other lights
+            });
+#endif
         await OpenFansAsync("start");
         await StartLightingAsync();
     }

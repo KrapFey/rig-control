@@ -113,6 +113,8 @@ public interface IRgbTarget
     float[] LedX { get; }
     /// <summary>Most frames per second this device should get (NZXT shares its USB link with fan control).</summary>
     int MaxFps { get; }
+    /// <summary>What it's reached through: a target of the same key, link and LED count is the same device, still set up.</summary>
+    object Link => this;
     void EnterDirect();
     void SetLeds(Rgb[] colors);
     void ApplyMode(int index, RgbMode mode);
@@ -121,6 +123,7 @@ public interface IRgbTarget
 sealed class OpenRgbTarget(OpenRgbClient client, RgbDevice dev) : IRgbTarget
 {
     public RgbDevice Device => dev;
+    public object Link => client;
     public string Key => dev.Key;
     public string Name => string.IsNullOrWhiteSpace(dev.DisplayName) ? dev.Name : dev.DisplayName;
     public string Tag => dev.Serial.Trim() is { Length: >= 4 } s ? s[^4..]
@@ -206,6 +209,7 @@ sealed class SeirenTarget(SeirenV3 mic) : IRgbTarget
     ];
     public int MaxFps => 30;
 
+    public object Link => mic;
     public void EnterDirect() => mic.SetEffect(SeirenV3.Effect.Custom);
     public void SetLeds(Rgb[] colors) => mic.SetFrame(colors);
 
@@ -388,7 +392,7 @@ public sealed class LightingEngine : IDisposable
     readonly Dictionary<string, (double at, Rgb[] frame)> _sent = [];
     readonly Thread _thread;
     readonly Stopwatch _clock = Stopwatch.StartNew();
-    readonly ManualResetEventSlim _wake = new();
+    readonly ManualResetEventSlim _wake = new(false, 0); // no spinning before it sleeps: at 30 waits a second that took more processor time than all the rest
     volatile bool _stop;
     double _smoothTemp = double.NaN;
     readonly Dictionary<string, double> _smoothBySensor = [];
@@ -475,10 +479,13 @@ public sealed class LightingEngine : IDisposable
         if (_resend) { _resend = false; _sent.Clear(); }
         if (Interlocked.Exchange(ref _newTargets, null) is { } targets)
         {
+            // While OpenRGB detects, the list grows a few times: devices that were there already go on undisturbed.
+            var same = targets.Where(n => _targets.Any(o => o.Key == n.Key && o.LedCount == n.LedCount && ReferenceEquals(o.Link, n.Link)))
+                .Select(n => n.Key).ToHashSet();
             _targets = targets;
             _layouts.Clear();
-            _applied.Clear();
-            _sent.Clear();
+            foreach (var gone in _applied.Keys.Where(k => !same.Contains(k)).ToList()) _applied.Remove(gone);
+            foreach (var gone in _sent.Keys.Where(k => !same.Contains(k)).ToList()) _sent.Remove(gone);
         }
         if (Interlocked.Exchange(ref _newSettings, null) is { } s)
         {
@@ -587,6 +594,15 @@ public sealed class LightingEngine : IDisposable
                     _sent.Remove(target.Key);
                 }
 
+                // Slower devices take every 2nd or 3rd tick, and nothing is worked out for them in between;
+                // the margin keeps a tick that lands a hair early from being skipped.
+                var last = _sent.GetValueOrDefault(target.Key);
+                if (last.frame is not null && t - last.at < 1.0 / target.MaxFps - 0.008)
+                {
+                    fps = Math.Max(fps, target.MaxFps); // come back for it
+                    continue;
+                }
+
                 var frame = new Rgb[target.LedCount];
                 if (identify) Array.Fill(frame, new Rgb(255, 255, 255).Scale(0.15 + 0.85 * Math.Abs(Math.Sin(t * Math.PI * 2))));
                 var effect = source == LightingSource.Effect && dl?.Effect is { } own ? own : source == LightingSource.Sync ? sync : null;
@@ -601,17 +617,12 @@ public sealed class LightingEngine : IDisposable
 
                 bool animated = identify || (effect is not null && EffectMath.Animated(effect));
                 if (animated) fps = Math.Max(fps, target.MaxFps);
-                var last = _sent.GetValueOrDefault(target.Key);
-                // Slower devices take every 2nd or 3rd tick; the margin keeps a tick that lands a hair early from being skipped.
-                bool due = last.frame is null || t - last.at >= 1.0 / target.MaxFps - 0.008;
-                bool changed = last.frame is null || !last.frame.AsSpan().SequenceEqual(frame);
-                // Send changes (rate-limited per device), and resend unchanged frames every few seconds in case a device reset.
-                if ((changed && due) || t - last.at > 5)
+                // Send changes, and resend unchanged frames every few seconds in case a device reset.
+                if (last.frame is null || t - last.at > 5 || !last.frame.AsSpan().SequenceEqual(frame))
                 {
                     target.SetLeds(frame);
                     _sent[target.Key] = (t, frame);
                 }
-                else if (changed) fps = Math.Max(fps, target.MaxFps); // too soon for this device: come back for it
             }
             catch (Exception e) { AppConfig.Log?.Invoke($"lighting {target.Name}: {e.Message}"); }
         }
