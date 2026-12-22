@@ -37,7 +37,7 @@ Name: desktopicon; Description: "Create a &desktop shortcut"; Flags: unchecked
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
-; Plugins you added (docs\plugins.md) aren't part of the release, so updates leave them alone; uninstalling removes them.
+; Versions before 0.19.0 could load plugins from here; uninstalling removes any that were added.
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\plugins"
 

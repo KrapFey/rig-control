@@ -98,9 +98,6 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   Gaming, Performance and others where the model has them), a fixed fan speed in Balanced, and battery care (stop
   charging at 80%) where it's known. A fixed fan speed goes back to the laptop's control when RigControl stops. Quit
   Razer Synapse first.
-- **Plugins:** support for more mice, keyboards and headsets in separate programs, in any language, that
-  RigControl starts and talks to over a small JSON protocol ([docs/plugins.md](docs/plugins.md); a sample in Rust is in
-  `plugins/sample-mouse`). Each starts off, runs with an ordinary user's rights, and is restarted if it fails.
 - **Supported devices** (Devices, or Settings → About): a searchable list (fuzzy: "dthaddr v2" finds the DeathAdder V2) of every device and
   device family RigControl handles, built by `tools/gen-supported-devices.py` from each source's own data.
 - **Sensor names:** rename any temperature sensor in Cooling → Sensors; the name is used everywhere (overview,
