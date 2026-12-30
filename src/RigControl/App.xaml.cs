@@ -924,6 +924,9 @@ public partial class App : Application
     readonly AppRule _gameRule = new(); // "any game", as a rule: the game running now and the profiles chosen for games
     /// <summary>The game found running at the last look (every 2 s, while profiles for games are chosen), or null.</summary>
     public string? RunningGame { get; private set; }
+    bool _fullScreen;
+    /// <summary>For Settings: whether Automatic has the low mode on now, and why.</summary>
+    public string LowNow => !Scene.Motion.Low ? "Not active now: no game is running." : RunningGame is { } game ? $"Active now: {game} is running." : _fullScreen ? "Active now: a game has the whole screen." : "Active now.";
     AppRule? _rule; // the app rule in force
     (string Cooling, string Lighting, string Mode) _beforeRule; // the profiles and mode in use when the first rule took over
     string? _ruleMode; // the mode it brought in
@@ -956,7 +959,7 @@ public partial class App : Application
 #if UITEST
             full |= File.Exists(Path.Combine(AppConfig.Folder, "game.txt")); // the tests' game
 #endif
-            Scene.Motion.Low = Config.DrawsLow(drawn && (game is not null || full));
+            _fullScreen = full; Scene.Motion.Low = Config.DrawsLow(drawn && (game is not null || full));
             static string Name(string process) => process.Trim() is var n && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n;
             // A program you listed comes first (so listing one with "No change" leaves it out); then any game.
             var rule = Config.AppRules.FirstOrDefault(r => Name(r.Process).Length > 0 && running.Contains(Name(r.Process)));

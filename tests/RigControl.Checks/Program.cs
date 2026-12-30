@@ -1922,7 +1922,7 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
 {
     bool Low(LowMode m, bool game) => new AppConfig { LowMode = m }.DrawsLow(game);
     Check(new AppConfig().LowMode == LowMode.Automatic && Low(LowMode.Automatic, true) && !Low(LowMode.Automatic, false), "low mode: automatic follows a game");
-    Check(Low(LowMode.Always, false) && !Low(LowMode.Off, true), "low mode: always and off don't");
+    Check(Low(LowMode.On, false) && !Low(LowMode.Off, true), "low mode: on and off don't");
 }
 
 // --- frame pacing: whole refreshes, 48 to 90 frames a second when nothing is touched

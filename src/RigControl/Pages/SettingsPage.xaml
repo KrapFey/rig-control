@@ -88,11 +88,12 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Text="Low mode" FontWeight="SemiBold" />
-                        <TextBlock Text="The 3D view stands still and the window updates about once a second, which leaves the graphics card to a game. Fans, lights and warnings work as always." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        <TextBlock Text="Automatic turns it on while a game runs. The 3D view stands still and the window updates about once a second, which leaves the graphics card to a game. Fans, lights and warnings work as always." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="LowNow" Style="{StaticResource Caption}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                     <ComboBox x:Name="LowBox" Grid.Column="1" Width="240" VerticalAlignment="Center" SelectionChanged="Low_Changed" AutomationProperties.Name="Low mode">
-                        <x:String>Automatic, while a game runs</x:String>
-                        <x:String>Always</x:String>
+                        <x:String>Automatic</x:String>
+                        <x:String>On</x:String>
                         <x:String>Off</x:String>
                     </ComboBox>
                 </Grid>

@@ -10,7 +10,7 @@ public enum MixFunction { Max, Min, Average }
 public enum TrayShow { Logo, CpuTemp, GpuTemp, Airflow }
 
 /// <summary>When the window draws as little as it can: while a game runs, always, never.</summary>
-public enum LowMode { Automatic, Always, Off }
+public enum LowMode { Automatic, On, Off }
 
 public sealed record CurvePoint(double Temp, double Percent);
 
@@ -116,7 +116,7 @@ public sealed class AppConfig
     public TrayShow TrayShows { get; set; } = TrayShow.CpuTemp;
     public LowMode LowMode { get; set; }
     /// <summary>Whether the 3D view stands still now. Only what's drawn: fans, lights and warnings never ask.</summary>
-    public bool DrawsLow(bool game) => LowMode == LowMode.Always || LowMode == LowMode.Automatic && game;
+    public bool DrawsLow(bool game) => LowMode == LowMode.On || LowMode == LowMode.Automatic && game;
     /// <summary>A notification when a mouse's, keyboard's or headset's battery falls to this percent (0 = never).</summary>
     public int LowBatteryAlert { get; set; } = 15;
     /// <summary>A notification when the CPU or GPU stays at or above this many °C (0 = never).</summary>

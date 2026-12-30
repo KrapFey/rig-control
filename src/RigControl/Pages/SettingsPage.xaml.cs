@@ -37,6 +37,7 @@ public sealed partial class SettingsPage : Page, IKeepsPlace
             AutoUpdate.IsOn = App.Instance.Config.CheckForUpdates;
             TrayShowsBox.SelectedIndex = (int)App.Instance.Config.TrayShows;
             LowBox.SelectedIndex = (int)App.Instance.Config.LowMode;
+            ShowLow(); Scene.Motion.Changed += ShowLow;
             DarkLocked.IsOn = App.Instance.Config.Lighting.OffWhenLocked;
             BatteryAlert.Value = App.Instance.Config.LowBatteryAlert;
             HotAlert.Value = App.Instance.Config.HotAlert;
@@ -48,7 +49,7 @@ public sealed partial class SettingsPage : Page, IKeepsPlace
         };
         Unloaded += (_, _) =>
         {
-            App.Instance!.UpdateFound -= ShowUpdate;
+            App.Instance!.UpdateFound -= ShowUpdate; Scene.Motion.Changed -= ShowLow;
         };
     }
 
@@ -65,7 +66,12 @@ public sealed partial class SettingsPage : Page, IKeepsPlace
         if (_loading || LowBox.SelectedIndex < 0) return;
         App.Instance!.Config.LowMode = (LowMode)LowBox.SelectedIndex;
         App.Instance.ConfigChanged();
-        App.Instance.CheckLowMode();
+        App.Instance.CheckLowMode(); ShowLow();
+    }
+    void ShowLow()
+    {
+        LowNow.Visibility = App.Instance!.Config.LowMode == LowMode.Automatic ? Visibility.Visible : Visibility.Collapsed;
+        LowNow.Text = App.Instance.LowNow;
     }
 
     void DarkLocked_Toggled(object sender, RoutedEventArgs e)
