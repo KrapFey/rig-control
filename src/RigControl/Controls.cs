@@ -16,87 +16,14 @@ namespace RigControl.Controls;
 
 static class Heat
 {
-    static readonly (double t, Color c)[] Stops =
-    [
-        (25, Color.FromArgb(255, 0, 212, 255)),
-        (50, Color.FromArgb(255, 124, 92, 255)),
-        (72, Color.FromArgb(255, 255, 150, 60)),
-        (90, Color.FromArgb(255, 255, 70, 100)),
-    ];
-
-    /// <summary>Cyan when cool, violet, orange, red when hot.</summary>
+    /// <summary>Pale blue when cool, through yellow and orange to red when hot: the 3D view's colours.</summary>
     public static Color Of(double t)
     {
-        if (t <= Stops[0].t) return Stops[0].c;
-        for (int i = 1; i < Stops.Length; i++)
-        {
-            if (t > Stops[i].t) continue;
-            var (a, b) = (Stops[i - 1], Stops[i]);
-            var k = (t - a.t) / (b.t - a.t);
-            byte L(byte x, byte y) => (byte)(x + (y - x) * k);
-            return Color.FromArgb(255, L(a.c.R, b.c.R), L(a.c.G, b.c.G), L(a.c.B, b.c.B));
-        }
-        return Stops[^1].c;
+        var c = Scene.Renderer.HeatOf((float)t) * 255;
+        return Color.FromArgb(255, (byte)c.X, (byte)c.Y, (byte)c.Z);
     }
 
     public static Color WithAlpha(this Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
-}
-
-/// <summary>
-/// A small line of recent values (the overview's history), drawn right-aligned over the whole window: averaged into
-/// narrow columns and drawn as a smooth curve that never overshoots (see <see cref="RigControl.Core.SparklineMath"/>).
-/// </summary>
-public sealed class Sparkline : Grid
-{
-    readonly Path _line = new() { StrokeThickness = 2, StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
-    // A new sample moves the line one step left: it glides there over the second until the next one (on the
-    // compositor, no UI thread work) instead of jumping.
-    readonly TranslateTransform _slide = new();
-    readonly DoubleAnimation _glide = new() { To = 0, Duration = TimeSpan.FromSeconds(1) };
-    readonly Storyboard _story = new();
-    IReadOnlyList<double> _values = [];
-    long _added = -1;
-
-    /// <summary>The smallest range drawn top to bottom, so a steady 40° doesn't look like a storm.</summary>
-    public double MinSpan { get; set; } = 10;
-
-    public Sparkline()
-    {
-        Height = 34;
-        _line.Stroke = (Brush)Application.Current.Resources["AccentGradient"];
-        Children.Add(_line);
-        _line.RenderTransform = _slide;
-        Storyboard.SetTarget(_glide, _slide);
-        Storyboard.SetTargetProperty(_glide, "X");
-        _story.Children.Add(_glide);
-        SizeChanged += (_, _) => { Clip = new RectangleGeometry { Rect = new Rect(0, 0, ActualWidth, ActualHeight) }; Draw(); };
-    }
-
-    /// <param name="added">Samples ever added to this series (see <see cref="History.Added"/>).</param>
-    public void SetValues(IReadOnlyList<double> values, long added)
-    {
-        long fresh = _added < 0 ? 0 : added - _added;
-        if (fresh == 0 && _values.Count > 0) return; // nothing new: leave the line (and its glide) alone
-        _values = values;
-        _added = added;
-        Draw();
-        if (fresh is > 0 and < 5 && ActualWidth > 0 && Frames.Visible)
-        {
-            _story.Stop();
-            _glide.From = fresh * ActualWidth / (History.Samples - 1);
-            _story.Begin();
-        }
-    }
-
-    void Draw()
-    {
-        var points = RigControl.Core.SparklineMath.Layout(_values, History.Samples, ActualWidth, ActualHeight, MinSpan, first: _added - _values.Count);
-        if (points.Count < 2) { _line.Data = null; return; }
-        var figure = new PathFigure { StartPoint = new Point(points[0].X, points[0].Y) };
-        foreach (var (c1, c2, end) in RigControl.Core.SparklineMath.Curve(points))
-            figure.Segments.Add(new BezierSegment { Point1 = new Point(c1.X, c1.Y), Point2 = new Point(c2.X, c2.Y), Point3 = new Point(end.X, end.Y) });
-        _line.Data = new PathGeometry { Figures = { figure } };
-    }
 }
 
 /// <summary>Fan blades that really spin, at a speed that follows the fan's RPM (GPU composition, no UI thread work).</summary>
@@ -113,7 +40,7 @@ public sealed class FanGlyph : Grid
         Width = Height = 46;
         _blades.Data = (Geometry)XamlBindingHelper.ConvertValue(typeof(Geometry), _bladeData ??= Blades());
         _blades.Stretch = Stretch.Uniform;
-        _blades.Fill = (Brush)Application.Current.Resources["AccentGradient"];
+        _blades.Fill = (Brush)Application.Current.Resources["AccentBrush"];
         Children.Add(new Ellipse { Stroke = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), StrokeThickness = 1.5 });
         var inner = new Grid { Margin = new Thickness(5) };
         inner.Children.Add(_blades);

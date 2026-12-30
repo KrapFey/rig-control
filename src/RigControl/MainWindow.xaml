@@ -3,98 +3,61 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:RigControl"
+    xmlns:scene="using:RigControl.Scene"
     Title="RigControl">
 
-    <Window.SystemBackdrop>
-        <MicaBackdrop Kind="BaseAlt" />
-    </Window.SystemBackdrop>
-
-    <Grid x:Name="Root" KeyboardAcceleratorPlacementMode="Hidden">
+    <Grid x:Name="Root" Background="{ThemeResource Back}" KeyboardAcceleratorPlacementMode="Hidden">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="Z" Modifiers="Control" Invoked="Undo_Invoked" />
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="Search_Invoked" />
         </Grid.KeyboardAccelerators>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="48" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
 
-        <!-- Ambient aurora: two soft glows behind everything. Still on purpose: drifting them redrew the whole window every frame (10-17% of a CPU core). -->
-        <Canvas x:Name="Aurora" Grid.RowSpan="2" IsHitTestVisible="False" Opacity="0.55">
-            <Ellipse x:Name="BlobA" Width="720" Height="720" Canvas.Left="-160" Canvas.Top="-260">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Offset="0" Color="#557C5CFF" />
-                        <GradientStop Offset="1" Color="#007C5CFF" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
-            <Ellipse x:Name="BlobB" Width="820" Height="820" Canvas.Left="520" Canvas.Top="260">
-                <Ellipse.Fill>
-                    <RadialGradientBrush>
-                        <GradientStop Offset="0" Color="#4400D4FF" />
-                        <GradientStop Offset="1" Color="#0000D4FF" />
-                    </RadialGradientBrush>
-                </Ellipse.Fill>
-            </Ellipse>
-        </Canvas>
+        <!-- The 3D PC and the history, behind the pages so the camera can travel from one to the next -->
+        <scene:Stage x:Name="View" />
+        <!-- Over it while a page without the PC is open -->
+        <Border x:Name="Cover" Background="{ThemeResource Back}" Opacity="0" IsHitTestVisible="False" />
 
-        <!-- Title bar -->
-        <Grid x:Name="TitleBar" Padding="16,0,0,0">
-            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <Image Source="ms-appx:///Assets/RigControl.png" Width="18" Height="18" />
-                <TextBlock Text="RigControl" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
-                <!-- Only while paused: a pill that always says "Live" says nothing -->
-                <Border x:Name="StatusPill" CornerRadius="8" Padding="8,2" Background="{StaticResource AccentGradient}" VerticalAlignment="Center" Visibility="Collapsed">
-                    <TextBlock x:Name="Status" Text="Live" FontSize="11" FontWeight="SemiBold" Foreground="White" />
+        <Frame x:Name="ContentFrame" />
+
+        <Grid x:Name="Header" Height="60" VerticalAlignment="Top" Padding="44,0,146,0" ColumnSpacing="6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Grid Margin="0,0,18,0">
+                <TextBlock x:Name="AppName" Text="RigControl" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center" />
+                <!-- Only while paused -->
+                <Border x:Name="StatusPill" CornerRadius="9" Padding="11,5,11,6" Background="{ThemeResource Ink}" VerticalAlignment="Center" Visibility="Collapsed"
+                        ToolTipService.ToolTip="FanControl is running, so RigControl is only watching. Exit FanControl to take over.">
+                    <TextBlock Text="Paused" FontWeight="SemiBold" Foreground="{ThemeResource OnInk}" AutomationProperties.Name="Paused: FanControl is running" />
                 </Border>
+            </Grid>
+            <StackPanel x:Name="Tabs" Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center" AutomationProperties.Name="Pages">
+                <RadioButton GroupName="Page" Style="{StaticResource Seg}" Content="Overview" Tag="Overview" Checked="Tab_Checked" Click="Tab_Checked" />
+                <RadioButton GroupName="Page" Style="{StaticResource Seg}" Content="Cooling" Tag="Cooling" Checked="Tab_Checked" Click="Tab_Checked" />
+                <RadioButton GroupName="Page" Style="{StaticResource Seg}" Content="Lighting" Tag="Lighting" Checked="Tab_Checked" Click="Tab_Checked" />
+                <RadioButton GroupName="Page" Style="{StaticResource Seg}" Content="Devices" Tag="Devices" Checked="Tab_Checked" Click="Tab_Checked" />
+                <RadioButton GroupName="Page" Style="{StaticResource Seg}" Content="Settings" Tag="Settings" Checked="Tab_Checked" Click="Tab_Checked" />
             </StackPanel>
+            <Grid x:Name="DragArea" Grid.Column="2" Background="Transparent" />
+            <Button x:Name="UndoButton" Grid.Column="3" Style="{StaticResource Plain}" Width="36" Height="36" Padding="10,0" Click="Undo_Click" IsEnabled="False"
+                    AutomationProperties.Name="Undo" ToolTipService.ToolTip="Take back the last change, on any page (Ctrl+Z)">
+                <FontIcon Glyph="&#xE7A7;" FontSize="16" />
+            </Button>
+            <AutoSuggestBox x:Name="SearchBox" Grid.Column="4" Width="190" VerticalAlignment="Center" PlaceholderText="Search (Ctrl+F)" QueryIcon="Find" AutomationProperties.Name="Search settings and devices" TextMemberPath="Title"
+                            TextChanged="Search_TextChanged" QuerySubmitted="Search_QuerySubmitted" UpdateTextOnSelect="False">
+                <AutoSuggestBox.ItemTemplate>
+                    <DataTemplate x:DataType="local:Found">
+                        <StackPanel Padding="0,6" ToolTipService.ToolTip="{x:Bind Title}">
+                            <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
+                            <TextBlock Text="{x:Bind Where}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                    </DataTemplate>
+                </AutoSuggestBox.ItemTemplate>
+            </AutoSuggestBox>
         </Grid>
-
-        <NavigationView
-            x:Name="Nav"
-            Grid.Row="1"
-            PaneDisplayMode="Auto"
-            ExpandedModeThresholdWidth="900"
-            CompactModeThresholdWidth="0"
-            IsBackButtonVisible="Collapsed"
-            IsSettingsVisible="True"
-            OpenPaneLength="200"
-            SelectionChanged="Nav_SelectionChanged"
-            ItemInvoked="Nav_ItemInvoked">
-            <NavigationView.AutoSuggestBox>
-                <AutoSuggestBox x:Name="SearchBox" PlaceholderText="Search (Ctrl+F)" QueryIcon="Find" AutomationProperties.Name="Search settings and devices" TextMemberPath="Title"
-                                TextChanged="Search_TextChanged" QuerySubmitted="Search_QuerySubmitted" UpdateTextOnSelect="False">
-                    <AutoSuggestBox.ItemTemplate>
-                        <DataTemplate x:DataType="local:Found">
-                            <StackPanel Padding="0,6" ToolTipService.ToolTip="{x:Bind Title}">
-                                <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" />
-                                <TextBlock Text="{x:Bind Where}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </AutoSuggestBox.ItemTemplate>
-                </AutoSuggestBox>
-            </NavigationView.AutoSuggestBox>
-            <NavigationView.FooterMenuItems>
-                <NavigationViewItem x:Name="UndoItem" Content="Undo" Tag="Undo" SelectsOnInvoked="False" IsEnabled="False" ToolTipService.ToolTip="Take back the last change, on any page (Ctrl+Z)">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE7A7;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.FooterMenuItems>
-            <NavigationView.MenuItems>
-                <NavigationViewItem Content="Overview" Tag="Overview" IsSelected="True">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE80F;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Cooling" Tag="Cooling">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D9;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Lighting" Tag="Lighting">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE781;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-                <NavigationViewItem Content="Devices" Tag="Devices">
-                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE772;" /></NavigationViewItem.Icon>
-                </NavigationViewItem>
-            </NavigationView.MenuItems>
-            <Frame x:Name="ContentFrame" Padding="28,8,28,20" />
-        </NavigationView>
     </Grid>
 </Window>

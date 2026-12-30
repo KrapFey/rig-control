@@ -52,7 +52,7 @@ public sealed class CurveEditor : Grid
     {
         MinHeight = 200; // less than the editor card gets in a small window, so the axis labels are never cut off
         Children.Add(_canvas);
-        var accent = (Brush)Application.Current.Resources["AccentGradient"];
+        var accent = (Brush)Application.Current.Resources["AccentBrush"];
         _line.Stroke = accent;
         _area.Fill = new LinearGradientBrush
         {
@@ -205,7 +205,7 @@ public sealed class CurveEditor : Grid
         {
             Width = 16, Height = 16,
             Fill = new SolidColorBrush(Color.FromArgb(255, 20, 18, 40)),
-            Stroke = (Brush)Application.Current.Resources["AccentGradient"],
+            Stroke = (Brush)Application.Current.Resources["AccentBrush"],
             StrokeThickness = 3,
             RenderTransform = new ScaleTransform { CenterX = 8, CenterY = 8 },
         };

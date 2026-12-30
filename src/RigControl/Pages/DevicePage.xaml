@@ -37,8 +37,8 @@
                                         <ColumnDefinition />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="64" Height="64" CornerRadius="18" Background="{StaticResource AccentGradient}">
-                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="30" Foreground="White" />
+                                    <Border Width="64" Height="64" CornerRadius="18" Background="{ThemeResource TileBrush}">
+                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="30" Foreground="{ThemeResource Ink}" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                         <TextBlock Text="{x:Bind Name}" Style="{StaticResource PageTitle}" Margin="0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />

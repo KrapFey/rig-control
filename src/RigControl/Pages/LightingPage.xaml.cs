@@ -73,7 +73,7 @@ public sealed class DeviceCard : Observable
     bool _current;
     /// <summary>The device whose settings are open beside the list.</summary>
     public bool IsCurrent { get => _current; set { if (Set(ref _current, value)) { Raise(nameof(Stroke)); Raise(nameof(StrokeThickness)); } } }
-    public Brush Stroke => (Brush)Application.Current.Resources[IsCurrent ? "AccentGradient" : "CardStroke"];
+    public Brush Stroke => (Brush)Application.Current.Resources[IsCurrent ? "AccentBrush" : "CardStroke"];
     public Thickness StrokeThickness => new(IsCurrent ? 2 : 1);
 
     static string Label(RgbDeviceType t) => t switch
@@ -498,7 +498,7 @@ public sealed partial class LightingPage : Page, IKeepsPlace
         Card = card;
         _selectedKey = card?.Key;
         foreach (var c in _cards) c.IsCurrent = c == card;
-        SyncBorder.BorderBrush = (Brush)Application.Current.Resources[card is null ? "AccentGradient" : "CardStroke"];
+        SyncBorder.BorderBrush = (Brush)Application.Current.Resources[card is null ? "AccentBrush" : "CardStroke"];
         SyncBorder.BorderThickness = new Thickness(card is null ? 2 : 1);
         SyncPanel.Visibility = card is null ? Visibility.Visible : Visibility.Collapsed;
         DevicePanel.Visibility = card is null ? Visibility.Collapsed : Visibility.Visible;

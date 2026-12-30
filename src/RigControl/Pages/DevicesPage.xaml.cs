@@ -7,7 +7,7 @@ namespace RigControl.Pages;
 /// <summary>A one-click DPI value; highlighted when it's the current one.</summary>
 public sealed class DpiPreset(PeripheralCard card, int value) : Observable
 {
-    static readonly Microsoft.UI.Xaml.Media.Brush On = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentGradient"];
+    static readonly Microsoft.UI.Xaml.Media.Brush On = (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources["AccentBrush"];
     static readonly Microsoft.UI.Xaml.Media.Brush Off = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0x14, 255, 255, 255));
     public int Value { get; } = value;
     public string Label { get; } = value.ToString();
@@ -91,7 +91,7 @@ public sealed class PeripheralCard : Observable
     bool _current;
     /// <summary>The device whose settings are open beside the list.</summary>
     public bool IsCurrent { get => _current; set { if (Set(ref _current, value)) { Raise(nameof(Stroke)); Raise(nameof(StrokeThickness)); } } }
-    public Microsoft.UI.Xaml.Media.Brush Stroke => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[IsCurrent ? "AccentGradient" : "CardStroke"];
+    public Microsoft.UI.Xaml.Media.Brush Stroke => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[IsCurrent ? "AccentBrush" : "CardStroke"];
     public Thickness StrokeThickness => new(IsCurrent ? 2 : 1);
     public string Source => $"{_device.Kind} · {_device.Source}";
     /// <summary>One line of what matters now, for the overview tile.</summary>

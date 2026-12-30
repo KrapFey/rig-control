@@ -1,0 +1,362 @@
+using System.Diagnostics;
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using RigControl.Core;
+using Vortice.Direct3D;
+using Vortice.Direct3D11;
+using Vortice.DXGI;
+using Vortice.Mathematics;
+
+namespace RigControl.Scene;
+
+/// <summary>A label in the page and the part of the PC its thin line points to: from X0 along to X1 at height Y, then to the part.</summary>
+public readonly record struct Leader(Vector3 Anchor, float X0, float X1, float Y);
+
+/// <summary>Where the camera stands: the PC turned by Pitch and Yaw (degrees) about Pivot, which sits at X (share of the width) and
+/// Y (dips on the screen) from the middle, and Z towards the eye.</summary>
+public readonly record struct Shot(float Pitch, float Yaw, float X, float Y, float Z, Vector3 Pivot)
+{
+    const float D = 1500, Near = 150, Far = 6000, K = Far / (Far - Near);
+    /// <summary>To the screen (view * projection), like a CSS 3D transform: 1500 dips from the screen, y down.</summary>
+    public Matrix4x4 Matrix(float w, float h, out Matrix4x4 view)
+    {
+        const float rad = MathF.PI / 180; float fit = MathF.Min(h / 860, w / 1240);
+        view = Matrix4x4.CreateTranslation(-Pivot) * Matrix4x4.CreateRotationY(Yaw * rad) * Matrix4x4.CreateRotationX(Pitch * rad)
+            * Matrix4x4.CreateScale(fit) * Matrix4x4.CreateTranslation(X * w * (D - Z) / D, Y * (D - Z) / D, Z);
+        return view * new Matrix4x4(2 / w, 0, 0, 0, 0, -2 / h, 0, 0, 0, 0, -K / D, -1 / D, 0, 0, K * (1 - Near / D), 1);
+    }
+    public static Vector2 Project(in Matrix4x4 m, Vector3 p, float w, float h) { var q = Vector4.Transform(new Vector4(p, 1), m); return new((q.X / q.W + 1) * w / 2, (1 - q.Y / q.W) * h / 2); }
+    public static readonly Vector3 Eye = new(0, 0, D);
+}
+
+/// <summary>What the PC is doing, handed over about once a second. One entry per fan of the model.</summary>
+/// <param name="Rpm">NaN: not reading, so the fan stands still and its ring is dark.</param>
+/// <param name="Color">Each ring's colour, 0 to 1.</param>
+/// <param name="Hot">The hottest temperature, for the lights and the air leaving the case.</param>
+/// <param name="Flow">0 to 1: how much the air moves.</param>
+/// <param name="Lit">The one fan to pick out, the others fade back; null = all.</param>
+public sealed record SceneLive(float[] Rpm, Vector3[] Color, float Hot, float Flow, string? Lit);
+
+/// <summary>The 3D view. Its own thread owns the device, the swap chain and every frame; the page only sets the fields under
+/// "from the page". A lost device is built again; without one Windows draws in software.</summary>
+public sealed unsafe class Renderer
+{
+    // from the page
+    public volatile float MouseX = -1, MouseY = -1, Width, Height, Scale, Refresh = 60;
+    public volatile bool Focused = true, Leading = true, Tilt = true;
+    public volatile Leader[] Leaders = []; public volatile Palette Palette = Palette.Normal; public volatile BandView? Band;
+    public volatile PcModel Model; public volatile SceneLive? Live;
+    public Shot Shot { set { _shot = new(value); Touch(); } }
+    sealed record Box(Shot S); volatile Box _shot = new(default(Shot));
+    public bool Calm { get => _calm; set { _calm = value; _wake.Set(); } }
+    public bool Paused { get => _paused; set { if (_paused == value) return; _paused = value; if (!value) _wake.Set(); } }
+    /// <summary>Something is being touched: the next half second runs at the screen's full rate.</summary>
+    public void Touch() { Volatile.Write(ref _touched, Stopwatch.GetTimestamp()); if (_calm) _wake.Set(); }
+    /// <summary>Neither the graphics card nor Windows' software drawing works (on the render thread). It keeps trying.</summary>
+    public event Action<string?>? Failed;
+    public bool Software { get; private set; }
+
+    volatile bool _calm, _paused, _quit; long _touched;
+    readonly AutoResetEvent _wake = new(false); readonly Thread _thread;
+    readonly Action<nint> _show; // hands the swap chain to the panel, on its thread
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct FrameData { public Matrix4x4 VP, LightVP; public Vector4 Eye, Heat, Screen, Sun, Streak, Back; public Nine Glow, GlowColor; }
+    [InlineArray(9)] struct Nine { Vector4 _; }
+    [StructLayout(LayoutKind.Sequential)] struct Inst { public Vector4 X, Y, N, At, Light; }
+    [StructLayout(LayoutKind.Sequential)] struct Air { public Vector4 A, B, C, D; }
+
+    public Renderer(Action<nint> show, PcModel model, float width, float height, float scale)
+    {
+        _show = show; Model = model; Width = width; Height = height; Scale = scale;
+        _thread = new Thread(Run) { Name = "3D view", IsBackground = true, Priority = ThreadPriority.AboveNormal };
+    }
+    public void Start() => _thread.Start();
+    /// <summary>Ends the thread, which frees everything on the graphics card.</summary>
+    public void Stop() { _quit = true; _wake.Set(); _thread.Join(1000); }
+    int Px(float dips) => Math.Max(8, (int)MathF.Round(dips * Scale));
+
+    // ---- the device: everything here belongs to one, and goes with it
+    ID3D11Device _dev = null!; ID3D11DeviceContext _ctx = null!; IDXGISwapChain2 _swap = null!; nint _waitable;
+    readonly List<IDisposable> _own = []; T Own<T>(T x) where T : IDisposable { _own.Add(x); return x; }
+    ID3D11RenderTargetView? _rtv; ID3D11DepthStencilView? _dsv; ID3D11Texture2D? _msaa, _back; int _pw, _ph, _samples; float _atlasScale;
+    ID3D11VertexShader _sceneVS = null!, _frameVS = null!, _rotorVS = null!, _haloVS = null!, _airVS = null!, _flatVS = null!, _shadowVS = null!, _frameShadowVS = null!;
+    ID3D11PixelShader _scenePS = null!, _haloPS = null!, _airPS = null!, _flatPS = null!;
+    ID3D11InputLayout _sceneIL = null!, _fanIL = null!, _haloIL = null!, _airIL = null!, _flatIL = null!;
+    ID3D11Buffer _cb = null!, _frameVB = null!, _rotorVB = null!, _instVB = null!, _airVB = null!, _flatVB = null!, _flatIB = null!; ID3D11Buffer? _caseVB;
+    ID3D11BlendState _blend = null!; ID3D11DepthStencilState _write = null!, _read = null!, _off = null!; ID3D11RasterizerState _raster = null!;
+    ID3D11SamplerState _cmp = null!, _linear = null!; ID3D11ShaderResourceView _shadow = null!; ID3D11DepthStencilView _shadowDsv = null!; ID3D11ShaderResourceView? _atlas;
+    const SwapChainFlags Flags = SwapChainFlags.FrameLatencyWaitableObject; const int MostFans = 32, MostAir = 170;
+    static readonly Mesh FrameMesh = Mesh.Frame(), RotorMesh = Mesh.Rotor(); int _caseN; PcModel? _built;
+
+    static byte[] Code(string name)
+    {
+        using var s = typeof(Renderer).Assembly.GetManifestResourceStream(name + ".cso") ?? throw new InvalidOperationException($"shader {name} is missing");
+        var b = new byte[s.Length]; s.ReadExactly(b); return b;
+    }
+    ID3D11Buffer Static<T>(T[] data, BindFlags bind) where T : unmanaged => _dev.CreateBuffer(data, bind, ResourceUsage.Immutable);
+    ID3D11Buffer Dynamic(int bytes, BindFlags bind) => Own(_dev.CreateBuffer(new BufferDescription((uint)bytes, bind, ResourceUsage.Dynamic, CpuAccessFlags.Write)));
+
+    void Create(bool software)
+    {
+#if UITEST
+        if (Test == "none") throw new InvalidOperationException("no graphics device (test)");
+        software |= Test == "warp";
+#endif
+        D3D11.D3D11CreateDevice(null, software ? DriverType.Warp : DriverType.Hardware, DeviceCreationFlags.BgraSupport, [FeatureLevel.Level_11_0], out ID3D11Device? dev, out ID3D11DeviceContext? ctx).CheckError();
+        _dev = Own(dev!); _ctx = Own(ctx!); Software = software; _samples = software ? 1 : 4;
+        using (var dxgi = _dev.QueryInterface<IDXGIDevice1>())
+        using (var adapter = dxgi.GetAdapter())
+        using (var factory = adapter.GetParent<IDXGIFactory2>())
+        {
+            // "Microsoft Basic Render Driver": Windows has no driver for the card and draws in software anyway
+            if (!software && adapter.Description is { VendorId: 0x1414 }) { Software = true; _samples = 1; }
+            _pw = Px(Width); _ph = Px(Height);
+            using var sc = factory.CreateSwapChainForComposition(_dev, new SwapChainDescription1
+            {
+                Width = (uint)_pw, Height = (uint)_ph, Format = Format.B8G8R8A8_UNorm, SampleDescription = new(1, 0), BufferUsage = Usage.RenderTargetOutput,
+                BufferCount = 3, Scaling = Scaling.Stretch, SwapEffect = SwapEffect.FlipDiscard, AlphaMode = Vortice.DXGI.AlphaMode.Ignore, Flags = Flags,
+            });
+            _swap = Own(sc.QueryInterface<IDXGISwapChain2>()); _swap.MaximumFrameLatency = 1; _waitable = _swap.FrameLatencyWaitableObject;
+        }
+
+        ID3D11VertexShader VS(string n) => Own(_dev.CreateVertexShader(Code(n))); ID3D11PixelShader PS(string n) => Own(_dev.CreatePixelShader(Code(n)));
+        _sceneVS = VS("SceneVS"); _frameVS = VS("FrameVS"); _rotorVS = VS("RotorVS"); _haloVS = VS("HaloVS"); _airVS = VS("AirVS"); _flatVS = VS("FlatVS"); _shadowVS = VS("ShadowVS"); _frameShadowVS = VS("FrameShadowVS");
+        _scenePS = PS("ScenePS"); _haloPS = PS("HaloPS"); _airPS = PS("AirPS"); _flatPS = PS("FlatPS");
+        InputElementDescription[] vert = [new("POSITION", 0, Format.R32G32B32_Float, 0, 0), new("NORMAL", 0, Format.R32G32B32_Float, 12, 0), new("COLOR", 0, Format.R8G8B8A8_UNorm, 24, 0)];
+        InputElementDescription[] Per(string s, int n, uint slot) => [.. Enumerable.Range(0, n).Select(i => new InputElementDescription(s, (uint)i, Format.R32G32B32A32_Float, (uint)i * 16, slot, InputClassification.PerInstanceData, 1))];
+        _sceneIL = Own(_dev.CreateInputLayout(vert, Code("SceneVS"))); _fanIL = Own(_dev.CreateInputLayout([.. vert, .. Per("I", 5, 1)], Code("RotorVS")));
+        _haloIL = Own(_dev.CreateInputLayout(Per("I", 5, 0), Code("HaloVS"))); _airIL = Own(_dev.CreateInputLayout(Per("S", 4, 0), Code("AirVS")));
+        _flatIL = Own(_dev.CreateInputLayout([new("POSITION", 0, Format.R32G32_Float, 0, 0), new("UV", 0, Format.R32G32_Float, 8, 0), new("COLOR", 0, Format.R8G8B8A8_UNorm, 16, 0), new("K", 0, Format.R32_Float, 20, 0)], Code("FlatVS")));
+
+        _frameVB = Own(Static(FrameMesh.V.ToArray(), BindFlags.VertexBuffer)); _rotorVB = Own(Static(RotorMesh.V.ToArray(), BindFlags.VertexBuffer));
+        _cb = Dynamic((sizeof(FrameData) + 15) / 16 * 16, BindFlags.ConstantBuffer); _instVB = Dynamic(sizeof(Inst) * MostFans, BindFlags.VertexBuffer); _airVB = Dynamic(sizeof(Air) * MostAir, BindFlags.VertexBuffer);
+        _flatVB = Dynamic(sizeof(FlatVertex) * _flat.V.Length, BindFlags.VertexBuffer);
+        var ix = new ushort[Flat.MaxQuads * 6]; for (int i = 0; i < Flat.MaxQuads; i++) { int v = i * 4, k = i * 6; ix[k] = (ushort)v; ix[k + 1] = (ushort)(v + 1); ix[k + 2] = (ushort)(v + 2); ix[k + 3] = (ushort)v; ix[k + 4] = (ushort)(v + 2); ix[k + 5] = (ushort)(v + 3); }
+        _flatIB = Own(Static(ix, BindFlags.IndexBuffer));
+
+        _blend = Own(_dev.CreateBlendState(new BlendDescription(Blend.One, Blend.InverseSourceAlpha))); // colours arrive premultiplied; alpha 0 adds light
+        _write = Own(_dev.CreateDepthStencilState(DepthStencilDescription.Default)); _read = Own(_dev.CreateDepthStencilState(DepthStencilDescription.DepthRead)); _off = Own(_dev.CreateDepthStencilState(DepthStencilDescription.None));
+        _raster = Own(_dev.CreateRasterizerState(new RasterizerDescription(CullMode.None, FillMode.Solid) { MultisampleEnable = true, DepthClipEnable = true }));
+        _cmp = Own(_dev.CreateSamplerState(new SamplerDescription(Filter.ComparisonMinMagLinearMipPoint, TextureAddressMode.Clamp, TextureAddressMode.Clamp, TextureAddressMode.Clamp, 0, 1, ComparisonFunction.LessEqual, 0, 0)));
+        _linear = Own(_dev.CreateSamplerState(new SamplerDescription(Filter.MinMagMipLinear, TextureAddressMode.Clamp, TextureAddressMode.Clamp, TextureAddressMode.Clamp, 0, 1, ComparisonFunction.Never, 0, float.MaxValue)));
+        using (var tex = _dev.CreateTexture2D(new Texture2DDescription(Format.R32_Typeless, ShadowSize, ShadowSize, 1, 1, BindFlags.DepthStencil | BindFlags.ShaderResource)))
+        {
+            _shadowDsv = Own(_dev.CreateDepthStencilView(tex, new DepthStencilViewDescription(DepthStencilViewDimension.Texture2D, Format.D32_Float)));
+            _shadow = Own(_dev.CreateShaderResourceView(tex, new ShaderResourceViewDescription(ShaderResourceViewDimension.Texture2D, Format.R32_Float, 0, 1)));
+        }
+        var sun = Vector3.Normalize(new(-.38f, -.34f, 1)); _fd.Sun = new(sun, 0);
+        _fd.LightVP = Matrix4x4.CreateLookAt(sun * 1200, Vector3.Zero, Vector3.UnitY) * Matrix4x4.CreateOrthographic(1040, 1040, 500, 1900);
+    }
+
+    void Free()
+    {
+        try { _ctx?.ClearState(); _ctx?.Flush(); } catch { } // a lost device may refuse
+        foreach (IDisposable? d in (IDisposable?[])[_rtv, _dsv, _msaa, _back, _caseVB, _atlas]) d?.Dispose();
+        (_rtv, _dsv, _msaa, _back, _caseVB, _atlas) = (null, null, null, null, null, null);
+        for (int i = _own.Count; i-- > 0;) _own[i].Dispose();
+        _own.Clear(); if (_waitable != 0) Native.CloseHandle(_waitable); _waitable = 0; _atlasScale = 0; _built = null; _ctx = null!; _dev = null!; _swap = null!;
+    }
+
+    const uint ShadowSize = 1024;
+    /// <summary>Another PC to draw: its triangles, its fans, and its shadow, drawn once because neither light nor case ever moves.</summary>
+    void Build(PcModel m)
+    {
+        _caseVB?.Dispose(); _caseN = m.Case.V.Count; _caseVB = Static(m.Case.V.ToArray(), BindFlags.VertexBuffer);
+        if (_built is null || !ReferenceEquals(_built, m)) { Array.Clear(_speed); Array.Clear(_lit); }
+        _built = m; _fans = Math.Min(m.Fans.Length, MostFans); _framed = 0;
+        for (int i = 0; i < _fans; i++)
+        {
+            var f = m.Fans[i]; float r = f.Size / 2; if (f.Framed) _framed++;
+            _inst[i] = new() { X = new(f.X * r, i * .7f), Y = new(f.Y * r, 1), N = new(f.Normal * r, f.Framed ? .12f : .06f), At = new(f.At, 0), Light = new(HeatOf(40), 0) };
+        }
+        // ponytail: seven fans light what's around them; the shader has nine lights in all
+        for (int i = 0; i < 7; i++) _fd.Glow[i] = i < Math.Min(7, _framed) ? new(m.Fans[i].At + m.Fans[i].Normal * (m.Fans[i].Depth + 34), 0) : default;
+        _fd.Glow[7] = new(48, -130, -60, .7f); _fd.Glow[8] = new(-80, 100, 90, .8f);
+
+        Upload(_cb, ref _fd); Upload<Inst>(_instVB, _inst);
+        _ctx.PSSetShaderResource(0, null!); _ctx.ClearDepthStencilView(_shadowDsv, DepthStencilClearFlags.Depth, 1, 0); _ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!, _shadowDsv);
+        _ctx.OMSetDepthStencilState(_write); _ctx.RSSetState(_raster); _ctx.RSSetViewport(0, 0, ShadowSize, ShadowSize); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList); _ctx.PSSetShader(null); _ctx.VSSetConstantBuffer(0, _cb);
+        _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB, (uint)sizeof(Vertex)); _ctx.VSSetShader(_shadowVS); _ctx.Draw((uint)_caseN, 0);
+        if (_framed > 0) { Fans(_frameVB); _ctx.VSSetShader(_frameShadowVS); _ctx.DrawInstanced((uint)FrameMesh.V.Count, (uint)_framed, 0, 0); }
+        _ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!, null);
+        for (int i = 0; i < _air.Length; i++) { Born(i); _air[i].A.W = _rnd.NextSingle(); }
+    }
+    void Fans(ID3D11Buffer mesh) { _ctx.IASetInputLayout(_fanIL); _ctx.IASetVertexBuffer(0, mesh, (uint)sizeof(Vertex)); _ctx.IASetVertexBuffer(1, _instVB, (uint)sizeof(Inst)); }
+
+    void Targets()
+    {
+        int w = Px(Width), h = Px(Height); float scale = Scale;
+        if (_rtv != null && w == _pw && h == _ph && _atlasScale == scale) return;
+        _rtv?.Dispose(); _dsv?.Dispose(); _msaa?.Dispose(); _back?.Dispose(); (_rtv, _dsv, _msaa, _back) = (null, null, null, null); _ctx.ClearState(); _ctx.Flush();
+        if (w != _pw || h != _ph) { _pw = w; _ph = h; _swap.ResizeBuffers(0, (uint)w, (uint)h, Format.Unknown, Flags).CheckError(); }
+        _swap.MatrixTransform = Matrix3x2.CreateScale(1 / scale);
+        _back = _swap.GetBuffer<ID3D11Texture2D>(0);
+        if (_samples > 1) _msaa = _dev.CreateTexture2D(new Texture2DDescription(Format.B8G8R8A8_UNorm, (uint)w, (uint)h, 1, 1, BindFlags.RenderTarget, ResourceUsage.Default, CpuAccessFlags.None, (uint)_samples, 0));
+        _rtv = _dev.CreateRenderTargetView(_msaa ?? _back);
+        using var depth = _dev.CreateTexture2D(new Texture2DDescription(Format.D32_Float, (uint)w, (uint)h, 1, 1, BindFlags.DepthStencil, ResourceUsage.Default, CpuAccessFlags.None, (uint)_samples, 0)); _dsv = _dev.CreateDepthStencilView(depth);
+        if (_atlasScale != scale) { _atlas?.Dispose(); _atlas = _flat.BuildAtlas(_dev, scale); _atlasScale = scale; }
+    }
+
+    void Upload<T>(ID3D11Buffer b, ref T value) where T : unmanaged { var m = _ctx.Map(b, 0, MapMode.WriteDiscard); Unsafe.Write((void*)m.DataPointer, value); _ctx.Unmap(b, 0); }
+    void Upload<T>(ID3D11Buffer b, ReadOnlySpan<T> data) where T : unmanaged { var m = _ctx.Map(b, 0, MapMode.WriteDiscard); data.CopyTo(new Span<T>((void*)m.DataPointer, data.Length)); _ctx.Unmap(b, 0); }
+
+    // ---- the thread
+    void Run()
+    {
+        nint timer = Native.CreateWaitableTimerExW(0, 0, 2 /* high resolution */, 0x1F0003); int failures = 0; bool told = false;
+        while (!_quit)
+        {
+            long began = Stopwatch.GetTimestamp();
+            try
+            {
+                Create(software: failures >= 3); Targets(); _show(_swap.NativePointer);
+                if (told) { told = false; Failed?.Invoke(null); }
+                Loop(timer);
+            }
+            catch (Exception e) // the driver was updated or reset, the card was unplugged: start over
+            {
+                if (Stopwatch.GetElapsedTime(began).TotalMinutes > 1) failures = 0;
+                failures++; AppConfig.Log?.Invoke($"3D view, try {failures}: {e.Message}");
+                if (failures > 4 && !told) { told = true; Failed?.Invoke(e.Message); }
+            }
+            finally { Free(); }
+            if (!_quit && failures > 0) _wake.WaitOne(failures switch { 1 => 100, < 5 => 1000, _ => 60_000 });
+        }
+        Native.CloseHandle(timer);
+    }
+
+    void Loop(nint timer)
+    {
+        long last = Stopwatch.GetTimestamp(), next = last, begun = last;
+        while (!_quit)
+        {
+            if (_paused) { _wake.WaitOne(); last = next = Stopwatch.GetTimestamp(); continue; }
+            double hz = Math.Max(24, Refresh); bool touched = _moving || Stopwatch.GetElapsedTime(Volatile.Read(ref _touched)).TotalSeconds < .5;
+            int n = Software ? Math.Max(1, (int)Math.Ceiling(hz / 30 - .01)) : FramePacing.Refreshes(hz, touched, Focused);
+            if (_calm) _wake.WaitOne(250); // still pictures: when something is touched, and four a second for the history
+            else if (n > 4) // more refreshes than Present can wait for
+            {
+                next = Math.Max(next + (long)(Stopwatch.Frequency * n / hz), Stopwatch.GetTimestamp());
+                long due = -(next - Stopwatch.GetTimestamp()) * 10_000_000 / Stopwatch.Frequency; if (due < 0 && Native.SetWaitableTimer(timer, &due, 0, 0, 0, 0)) Native.WaitForSingleObject(timer, 100);
+            }
+            else next = Stopwatch.GetTimestamp();
+            Native.WaitForSingleObject(_waitable, 200);
+            long now = Stopwatch.GetTimestamp(); float dt = (now - last) / (float)Stopwatch.Frequency; last = now;
+            Targets(); Frame(MathF.Min(dt, .05f)); long done = Stopwatch.GetTimestamp();
+            _swap.Present(_calm || n > 4 ? 1u : (uint)n, PresentFlags.None).CheckError();
+#if UITEST
+            Count(dt, (done - now) / (float)Stopwatch.Frequency, n);
+            if (Test == "lose" && !_lost && Stopwatch.GetElapsedTime(begun).TotalSeconds > 4) { _lost = true; throw new InvalidOperationException("the device was lost (test)"); }
+#endif
+        }
+    }
+
+#if UITEST
+    // How the tests see the frame rate: one line a second (frames, mean, 95% and 99% times, work, refreshes per frame).
+    static readonly string? Test = Environment.GetEnvironmentVariable("RIGCONTROL_GPU"), Stats = Environment.GetEnvironmentVariable("RIGCONTROL_STATS");
+    bool _lost; readonly List<float> _times = []; float _sum, _work, _ns;
+    void Count(float dt, float work, int n)
+    {
+        if (Stats is null) return;
+        _times.Add(dt); _sum += dt; _work += work; _ns += n; if (_sum < 1) return;
+        _times.Sort(); File.AppendAllText(Stats, FormattableString.Invariant($"{DateTime.Now:HH:mm:ss} fps {_times.Count / _sum:0.0} p95 {_times[(int)(_times.Count * .95)] * 1000:0.00} p99 {_times[(int)(_times.Count * .99)] * 1000:0.00} work {_work / _times.Count * 1000:0.00} n {_ns / _times.Count:0.00}\n"));
+        _times.Clear(); _sum = _work = _ns = 0;
+    }
+#endif
+
+    // ---- one frame
+    FrameData _fd; readonly Inst[] _inst = new Inst[MostFans]; readonly float[] _speed = new float[MostFans], _lit = new float[MostFans]; int _fans, _framed;
+    readonly Flat _flat = new(); readonly Band _band = new(); readonly Air[] _air = new Air[MostAir]; readonly float[] _airSpeed = new float[MostAir]; readonly Random _rnd = new(3);
+    readonly Spring[] _cam = [new(20, 34, 10.5f), new(-22, 34, 10.5f), new(0, 34, 10.5f), new(60, 34, 10.5f), new(-900, 34, 10.5f), new(0, 34, 10.5f), new(0, 34, 10.5f), new(0, 34, 10.5f)];
+    Spring _mx = new(0, 40, 12), _my = new(0, 40, 12), _fade = new(1, 90, 19); float _hot = 40, _flow; bool _moving;
+    readonly Vector2[] _line = new Vector2[3];
+    static readonly float[] HeatT = [24, 42, 56, 70, 86]; static readonly Vector3[] HeatC = [new(159, 211, 234), new(223, 230, 223), new(255, 207, 107), new(255, 138, 60), new(255, 74, 50)];
+
+    /// <summary>A temperature's colour, 0 to 1 each.</summary>
+    public static Vector3 HeatOf(float t) { int i = 1; while (i < 4 && t > HeatT[i]) i++; return Vector3.Lerp(HeatC[i - 1], HeatC[i], Math.Clamp((t - HeatT[i - 1]) / (HeatT[i] - HeatT[i - 1]), 0, 1)) / 255; }
+    float Rnd(float a, float b) => a + _rnd.NextSingle() * (b - a);
+
+    /// <summary>A streak of air from a turning intake to a turning exhaust; without one, from the front or out at the back.</summary>
+    void Born(int i)
+    {
+        var m = _built!; var c = m.Center;
+        Vector3 In(bool intake, Vector3 other, out Vector3 normal)
+        {
+            int seen = 0, pick = -1;
+            for (int f = 0; f < _framed; f++)
+                if (_speed[f] > .05f && m.Fans[f].Place is var p && (intake ? p is PcPlace.Front or PcPlace.Bottom or PcPlace.Side : p is PcPlace.Top or PcPlace.Rear) && _rnd.Next(++seen) == 0) pick = f;
+            normal = pick < 0 ? (intake ? -Vector3.UnitX : Vector3.UnitX) : m.Fans[pick].Normal;
+            if (pick < 0) return other + new Vector3(0, Rnd(-150, 150), Rnd(-80, 110));
+            var fan = m.Fans[pick]; float a = Rnd(0, MathF.Tau), r = MathF.Sqrt(_rnd.NextSingle()) * fan.Size * .4f;
+            return fan.At + (fan.X * MathF.Cos(a) + fan.Y * MathF.Sin(a)) * r;
+        }
+        var from = In(true, new(m.Center.X * 2 + 330, c.Y, 0), out var ni); var to = In(false, new(-330, c.Y - 60, 0), out var no);
+        float reach = Rnd(150, 290); var bend = new Vector3(0, Rnd(-50, 50), Rnd(20, 90));
+        _air[i] = new() { A = new(from, 0), B = new(from + ni * reach + bend, 0), C = new(to + no * reach + bend, 0), D = new(to - no * 40, 0) }; _airSpeed[i] = Rnd(.75f, 1.25f);
+    }
+
+    void Frame(float dt)
+    {
+        var model = Model; if (!ReferenceEquals(model, _built)) Build(model);
+        float W = Width, H = Height; bool calm = _calm; var live = Live; var c = Palette; if (live?.Rpm.Length != model.Fans.Length) live = null; // for the model before
+        float ease = calm ? 1 : 1 - MathF.Exp(-dt / .5f); if (live != null) { _hot += (live.Hot - _hot) * ease; _flow += (live.Flow - _flow) * ease; }
+
+        var to = _shot.S; _moving = false;
+        for (int i = 0; i < 8; i++)
+        {
+            _cam[i].Target = i switch { 0 => to.Pitch, 1 => to.Yaw, 2 => to.X, 3 => to.Y, 4 => to.Z, _ => to.Pivot[i - 5] }; _cam[i].Step(dt, calm);
+            float near = i == 2 ? .0005f : .3f; _moving |= MathF.Abs(_cam[i].Target - _cam[i].X) > near || MathF.Abs(_cam[i].V) > near;
+        }
+        if (MouseX >= 0 && Tilt && !calm) { _mx.Target = (MouseX / W - .5f) * 9; _my.Target = (MouseY / H - .5f) * -5; } else _mx.Target = _my.Target = 0;
+        _mx.Step(dt, calm); _my.Step(dt, calm); _fade.Target = Leading ? 1 : 0; _fade.Step(dt, calm); _moving |= MathF.Abs(_mx.Target - _mx.X) + MathF.Abs(_my.Target - _my.X) > .05f || MathF.Abs(_fade.V) > .02f || _band.Moving;
+
+        _fd.VP = new Shot(_cam[0].X + _my.X, _cam[1].X + _mx.X, _cam[2].X, _cam[3].X, _cam[4].X, new(_cam[5].X, _cam[6].X, _cam[7].X)).Matrix(W, H, out var view); Matrix4x4.Invert(view, out var inv);
+        _fd.Eye = new(Vector3.Transform(Shot.Eye, inv), 0); _fd.Heat = new(HeatOf(_hot), 0); _fd.Screen = new(W, H, Scale, _hot); _fd.Streak = new(.05f + _flow * .05f, 1, .62f, 0);
+        _fd.Back = new((c.Back >> 16 & 255) / 255f, (c.Back >> 8 & 255) / 255f, (c.Back & 255) / 255f, 1); _fd.GlowColor[7] = _fd.GlowColor[8] = _fd.Heat;
+
+        for (int i = 0; i < _fans; i++)
+        {
+            ref var f = ref _inst[i]; float rpm = live?.Rpm[i] ?? float.NaN; bool runs = rpm > 0;
+            _speed[i] += ((runs ? Math.Clamp(rpm / 620, .25f, 4.2f) : 0) - _speed[i]) * ease; // slower than life, or it would seem to stand still
+            if (!calm) f.X.W = (f.X.W + _speed[i] * MathF.Tau * dt) % MathF.Tau;
+            float seen = live?.Lit is string lit && model.FanIds[i] != lit ? .28f : 1; f.Y.W += (seen - f.Y.W) * (calm ? 1 : 1 - MathF.Exp(-dt / .12f)); _moving |= MathF.Abs(seen - f.Y.W) > .02f;
+            _lit[i] += ((runs ? 1 : 0) - _lit[i]) * ease; f.At.W = f.N.W > .1f ? _lit[i] : 0;
+            // a ring that's off is a dull grey
+            if (live != null) f.Light = Vector4.Lerp(f.Light, new(Vector3.Lerp(new(.17f, .175f, .185f), live.Color[i], _lit[i]), 0), calm ? 1 : 1 - MathF.Exp(-dt / .25f));
+            if (i < Math.Min(7, _framed)) { _fd.Glow[i].W = .8f * _lit[i] * f.Y.W; _fd.GlowColor[i] = f.Light; }
+        }
+        Upload(_cb, ref _fd); Upload<Inst>(_instVB, _inst);
+        int streaks = calm || _flow < .02f || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(50 + _flow * 120));
+        for (int i = 0; i < streaks; i++) { _air[i].A.W += dt * _airSpeed[i] * (.08f + _flow * .5f); if (_air[i].A.W > 1.05f) Born(i); }
+        if (streaks > 0) Upload<Air>(_airVB, _air);
+
+        _flat.Quads = 0; _flat.Rect(0, 0, W, 44, Flat.Rgb(c.Back, .8f)); _flat.Fade(0, 44, W, 84, Flat.Rgb(c.Back, .8f), Flat.Rgb(c.Back, 0)); // keeps the title bar readable over the close-up
+        float show = Math.Clamp(_fade.X, 0, 1);
+        if (show > .02f) foreach (ref readonly var l in Leaders.AsSpan())
+        {
+            var a = Shot.Project(_fd.VP, l.Anchor, W, H); _line[0] = new(l.X0, l.Y); _line[1] = new(l.X1, l.Y); _line[2] = a;
+            uint ink = Flat.Rgb(c.Ink, show * .85f); _flat.Line(_line, 1.2f, ink); _flat.Dot(a, 4, ink);
+        }
+        if (Band is { Visible: true } band) _band.Draw(_flat, c, band, dt, calm, W, MouseX, MouseY);
+        Upload<FlatVertex>(_flatVB, _flat.V.AsSpan(0, _flat.Quads * 4));
+
+        _ctx.OMSetRenderTargets(_rtv!, _dsv); _ctx.ClearRenderTargetView(_rtv!, new Color4(_fd.Back)); _ctx.ClearDepthStencilView(_dsv!, DepthStencilClearFlags.Depth, 1, 0);
+        _ctx.RSSetViewport(0, 0, _pw, _ph); _ctx.RSSetState(_raster); _ctx.VSSetConstantBuffer(0, _cb); _ctx.PSSetConstantBuffer(0, _cb);
+        _ctx.PSSetShaderResource(0, _shadow); _ctx.PSSetShaderResource(1, _atlas!); _ctx.PSSetSampler(0, _cmp); _ctx.PSSetSampler(1, _linear);
+
+        _ctx.OMSetBlendState(null); _ctx.OMSetDepthStencilState(_write); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList); _ctx.PSSetShader(_scenePS);
+        _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB!, (uint)sizeof(Vertex)); _ctx.VSSetShader(_sceneVS); _ctx.Draw((uint)_caseN, 0);
+        if (_framed > 0) { Fans(_frameVB); _ctx.VSSetShader(_frameVS); _ctx.DrawInstanced((uint)FrameMesh.V.Count, (uint)_framed, 0, 0); }
+        Fans(_rotorVB); _ctx.VSSetShader(_rotorVS); _ctx.DrawInstanced((uint)RotorMesh.V.Count, (uint)_fans, 0, 0);
+
+        _ctx.OMSetBlendState(_blend); _ctx.OMSetDepthStencilState(_read); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
+        if (streaks > 0) { _ctx.IASetInputLayout(_airIL); _ctx.IASetVertexBuffer(0, _airVB, (uint)sizeof(Air)); _ctx.VSSetShader(_airVS); _ctx.PSSetShader(_airPS); _ctx.DrawInstanced(18, (uint)streaks, 0, 0); }
+        if (_framed > 0) { _ctx.IASetInputLayout(_haloIL); _ctx.IASetVertexBuffer(0, _instVB, (uint)sizeof(Inst)); _ctx.VSSetShader(_haloVS); _ctx.PSSetShader(_haloPS); _ctx.DrawInstanced(4, (uint)_framed, 0, 0); }
+
+        _ctx.OMSetDepthStencilState(_off); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList); _ctx.IASetInputLayout(_flatIL); _ctx.IASetVertexBuffer(0, _flatVB, (uint)sizeof(FlatVertex));
+        _ctx.IASetIndexBuffer(_flatIB, Format.R16_UInt, 0); _ctx.VSSetShader(_flatVS); _ctx.PSSetShader(_flatPS); _ctx.DrawIndexed((uint)_flat.Quads * 6, 0, 0);
+        if (_msaa != null) _ctx.ResolveSubresource(_back!, 0, _msaa, 0, Format.B8G8R8A8_UNorm);
+    }
+}

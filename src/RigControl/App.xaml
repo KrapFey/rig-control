@@ -9,29 +9,64 @@
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
 
-            <Color x:Key="AccentA">#7C5CFF</Color>
-            <Color x:Key="AccentB">#00D4FF</Color>
-            <Color x:Key="Hot">#FF5C7A</Color>
-
-            <LinearGradientBrush x:Key="AccentGradient" StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Offset="0" Color="{StaticResource AccentA}" />
-                <GradientStop Offset="1" Color="{StaticResource AccentB}" />
-            </LinearGradientBrush>
-            <SolidColorBrush x:Key="CardBrush" Color="#14FFFFFF" />
-            <SolidColorBrush x:Key="CardStroke" Color="#1FFFFFFF" />
-            <SolidColorBrush x:Key="Muted" Color="#99FFFFFF" />
+            <!-- The app's colours. High contrast takes the ones chosen in Windows; Palette (Scene/Flat.cs) is the 3D view's copy. -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="Back" Color="#1a1b1d" />
+                    <SolidColorBrush x:Key="Ink" Color="#f3f2ee" />
+                    <SolidColorBrush x:Key="OnInk" Color="#1a1b1d" />
+                    <SolidColorBrush x:Key="Muted" Color="#b3b2ab" />
+                    <SolidColorBrush x:Key="Band" Color="#222326" />
+                    <SolidColorBrush x:Key="Hover" Color="#2a2c2f" />
+                    <SolidColorBrush x:Key="Rule" Color="#34363a" />
+                    <SolidColorBrush x:Key="Strong" Color="#3b3d41" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="#f3f2ee" />
+                    <SolidColorBrush x:Key="TileBrush" Color="#34363a" />
+                    <SolidColorBrush x:Key="CardBrush" Color="#222326" />
+                    <SolidColorBrush x:Key="CardStroke" Color="#2e3033" />
+                    <SolidColorBrush x:Key="CpuBrush" Color="#ff8a5c" />
+                    <SolidColorBrush x:Key="GpuBrush" Color="#f3d56b" />
+                    <SolidColorBrush x:Key="LiquidBrush" Color="#79c4ea" />
+                    <SolidColorBrush x:Key="AirBrush" Color="#b3b2ab" />
+                    <LinearGradientBrush x:Key="CapBrush" StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Offset="0" Color="#f6f5f1" />
+                        <GradientStop Offset="0.46" Color="#cfcec8" />
+                        <GradientStop Offset="0.54" Color="#b3b2ac" />
+                        <GradientStop Offset="1" Color="#dddcd6" />
+                    </LinearGradientBrush>
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="Back" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="Ink" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="OnInk" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="Muted" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="Band" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="Hover" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="Rule" Color="{ThemeResource SystemColorGrayTextColor}" />
+                    <SolidColorBrush x:Key="Strong" Color="{ThemeResource SystemColorGrayTextColor}" />
+                    <SolidColorBrush x:Key="AccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="TileBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="CardBrush" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="CardStroke" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="CpuBrush" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="GpuBrush" Color="{ThemeResource SystemColorHotlightColor}" />
+                    <SolidColorBrush x:Key="LiquidBrush" Color="{ThemeResource SystemColorHighlightColor}" />
+                    <SolidColorBrush x:Key="AirBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+                    <SolidColorBrush x:Key="CapBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
 
             <!-- override the system accent so every control matches -->
-            <Color x:Key="SystemAccentColor">#7C5CFF</Color>
-            <Color x:Key="SystemAccentColorLight1">#9479FF</Color>
-            <Color x:Key="SystemAccentColorLight2">#AC97FF</Color>
-            <Color x:Key="SystemAccentColorLight3">#C4B5FF</Color>
+            <Color x:Key="SystemAccentColor">#d8d7d1</Color>
+            <Color x:Key="SystemAccentColorLight1">#e5e4df</Color>
+            <Color x:Key="SystemAccentColorLight2">#f3f2ee</Color>
+            <Color x:Key="SystemAccentColorLight3">#ffffff</Color>
 
             <Style x:Key="Card" TargetType="Border">
-                <Setter Property="Background" Value="{StaticResource CardBrush}" />
-                <Setter Property="BorderBrush" Value="{StaticResource CardStroke}" />
+                <Setter Property="Background" Value="{ThemeResource CardBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStroke}" />
                 <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="CornerRadius" Value="10" />
                 <Setter Property="Padding" Value="20" />
             </Style>
             <!-- A card that opens something: a real Button (Tab, Enter/Space, screen readers), drawn as nothing but its content -->
@@ -53,9 +88,78 @@
                 </Setter>
             </Style>
             <Style x:Key="Caption" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="Foreground" Value="{StaticResource Muted}" />
-                <Setter Property="CharacterSpacing" Value="60" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="Foreground" Value="{ThemeResource Muted}" />
+            </Style>
+            <!-- A row of choices where one is on: the tabs in the title bar, the history's span -->
+            <Style x:Key="Seg" TargetType="RadioButton">
+                <Setter Property="Foreground" Value="{ThemeResource Muted}" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="CornerRadius" Value="9" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="Bd" Height="36" Padding="13,0" CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent">
+                                <Border.BackgroundTransition><BrushTransition Duration="0:0:0.2" /></Border.BackgroundTransition>
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.85" /></VisualState.Setters></VisualState>
+                                        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.7" /></VisualState.Setters></VisualState>
+                                        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="CheckStates">
+                                        <VisualState x:Name="Unchecked" />
+                                        <VisualState x:Name="Checked"><VisualState.Setters>
+                                            <Setter Target="Bd.Background" Value="{ThemeResource Ink}" />
+                                            <Setter Target="Cp.Foreground" Value="{ThemeResource OnInk}" />
+                                            <Setter Target="Cp.FontWeight" Value="SemiBold" />
+                                        </VisualState.Setters></VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter x:Name="Cp" Content="{TemplateBinding Content}" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{TemplateBinding Foreground}" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- A button that is only its content, with a soft background under the pointer -->
+            <Style x:Key="Plain" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
+                <Setter Property="Padding" Value="10,6" />
+                <Setter Property="CornerRadius" Value="8" />
+                <Setter Property="HorizontalContentAlignment" Value="Left" />
+                <Setter Property="FocusVisualMargin" Value="0" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Bd" Padding="{TemplateBinding Padding}" CornerRadius="{TemplateBinding CornerRadius}" Background="Transparent">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Hover}" /></VisualState.Setters></VisualState>
+                                        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Rule}" /></VisualState.Setters></VisualState>
+                                        <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <ContentPresenter Content="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- The large readings -->
+            <Style x:Key="Figure" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI" />
+                <Setter Property="FontWeight" Value="Medium" />
+                <Setter Property="Foreground" Value="{ThemeResource Ink}" />
+                <Setter Property="FontSize" Value="30" />
+                <Setter Property="CharacterSpacing" Value="-20" />
+                <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
+                <Setter Property="LineHeight" Value="34" />
+                <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
             </Style>
             <Style x:Key="PageTitle" TargetType="TextBlock">
                 <Setter Property="FontSize" Value="30" />

@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
 using RigControl.Core;
 using RigControl.Pages;
+using RigControl.Scene;
 using Windows.Graphics;
 
 namespace RigControl;
@@ -26,28 +27,36 @@ public sealed partial class MainWindow : Window
         ["Lighting"] = typeof(LightingPage),
         ["Devices"] = typeof(DevicesPage),
         ["Settings"] = typeof(SettingsPage),
+        ["Setup"] = typeof(SetupPage), // no tab of its own: it opens from the Overview
     };
+    /// <summary>The pages laid over the 3D PC; the others have a plain background.</summary>
+    static readonly HashSet<Type> OnStage = [typeof(OverviewPage), typeof(CoolingPage), typeof(SetupPage)];
 
-    int _lastIndex;
+    /// <summary>The 3D view behind the pages.</summary>
+    public Scene.Stage Stage => View;
     readonly DispatcherTimer _statusTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public MainWindow()
     {
         InitializeComponent();
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(TitleBar);
+        SetTitleBar(DragArea);
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "RigControl.ico"));
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        var bar = AppWindow.TitleBar;
+        bar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        bar.ButtonBackgroundColor = bar.ButtonInactiveBackgroundColor = Microsoft.UI.Colors.Transparent;
+        bar.ButtonForegroundColor = bar.ButtonInactiveForegroundColor = ((Microsoft.UI.Xaml.Media.SolidColorBrush)Application.Current.Resources["Ink"]).Color;
         PlaceWindow();
 
         _statusTimer.Tick += (_, _) => UpdateStatus();
         _statusTimer.Start();
-        // Per-frame drawing only while the window can be seen (see Frames).
-        Frames.Visible = true;
-        VisibilityChanged += (_, e) => Frames.Visible = e.Visible && !Minimized;
-        AppWindow.Changed += (_, _) => Frames.Visible = AppWindow.IsVisible && !Minimized;
+        // Nothing is drawn while the window can't be seen: minimized, hidden, or under other windows (Stage looks).
+        View.Watch(this);
+        Root.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler((_, e) => View.PointerAt(e.GetCurrentPoint(Root).Position)), true);
+        Root.PointerExited += (_, _) => View.PointerAt(null);
         Closed += (_, _) =>
         {
+            View.Stop();
             Frames.Visible = false;
             _statusTimer.Stop();
             RememberPlacement();
@@ -55,11 +64,21 @@ public sealed partial class MainWindow : Window
         App.Instance!.UndoChanged += ShowUndo;
         Closed += (_, _) => App.Instance!.UndoChanged -= ShowUndo;
         ShowUndo();
-        Navigate("Overview", null);
+        Motion.Changed += ApplyMotion;
+        Closed += (_, _) => Motion.Changed -= ApplyMotion;
+        ApplyMotion();
+        Open("Overview", null);
         UpdateStatus();
     }
 
-    void ShowUndo() => UndoItem.IsEnabled = App.Instance!.CanUndo;
+    void ApplyMotion()
+    {
+        Cover.OpacityTransition = Motion.On ? new ScalarTransition { Duration = TimeSpan.FromSeconds(0.2) } : null;
+        ReloadPage(); // its colours, when high contrast changed
+    }
+
+    void ShowUndo() => UndoButton.IsEnabled = App.Instance!.CanUndo;
+    void Undo_Click(object sender, RoutedEventArgs e) => App.Instance!.Undo();
 
     /// <summary>Ctrl+Z, unless you're typing (a text box undoes its own text).</summary>
     void Undo_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
@@ -72,7 +91,6 @@ public sealed partial class MainWindow : Window
     void Search_Invoked(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        Nav.IsPaneOpen = true; // closed, it shows only a magnifier
         SearchBox.Focus(FocusState.Keyboard);
     }
 
@@ -88,8 +106,6 @@ public sealed partial class MainWindow : Window
         sender.ItemsSource = null;
         Open(found.Page, found.Parameter);
     }
-
-    bool Minimized => AppWindow.Presenter is OverlappedPresenter { State: OverlappedPresenterState.Minimized };
 
     RectInt32 _restored; // the window's bounds when last neither maximized nor minimized
 
@@ -135,51 +151,39 @@ public sealed partial class MainWindow : Window
     {
         var app = App.Instance!;
         StatusPill.Visibility = app.Engine.Paused ? Visibility.Visible : Visibility.Collapsed;
-        Status.Text = "Paused · FanControl is running";
-    }
-
-    void Nav_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
-    {
-        var tag = args.IsSettingsSelected ? "Settings" : (args.SelectedItemContainer?.Tag as string ?? "Overview");
-        Navigate(tag, args.RecommendedNavigationTransitionInfo);
+        AppName.Opacity = app.Engine.Paused ? 0 : 1; // the pill sits on it
     }
 
     /// <summary>
-    /// Clicking the item that's already selected (e.g. Lighting while a lighting device's page is open) still goes to
-    /// its page: selection doesn't change, so SelectionChanged doesn't fire.
+    /// A tab was chosen, or clicked again: that goes to its page too, e.g. from a lighting device's page back to Lighting.
     /// </summary>
-    void Nav_ItemInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args)
-    {
-        var tag = args.IsSettingsInvoked ? "Settings" : (args.InvokedItemContainer?.Tag as string);
-        if (tag == "Undo" && Environment.TickCount64 - _undoneAt > 150) { App.Instance!.Undo(); _undoneAt = Environment.TickCount64; } // one press can arrive twice
-        if (tag is not null && Pages.ContainsKey(tag)) Navigate(tag, null);
-    }
+    void Tab_Checked(object sender, RoutedEventArgs e) => Navigate((string)((FrameworkElement)sender).Tag);
 
-    long _undoneAt;
     object? _parameter; // for the next navigation (see Open)
 
-    /// <summary>Goes to a menu page with something to open there, e.g. Cooling with one fan's settings.</summary>
+    /// <summary>Goes to a page with something to open there, e.g. Cooling with one fan's settings.</summary>
     public void Open(string tag, object? parameter)
     {
-        var item = tag == "Settings" ? Nav.SettingsItem as NavigationViewItem : Nav.MenuItems.OfType<NavigationViewItem>().FirstOrDefault(i => i.Tag as string == tag);
-        if (item is null) return;
+        if (!Pages.ContainsKey(tag)) return;
         _parameter = parameter;
-        if (ReferenceEquals(Nav.SelectedItem, item)) Navigate(tag, null, force: true);
-        else Nav.SelectedItem = item; // navigates through SelectionChanged
+        var tab = Tabs.Children.OfType<RadioButton>().FirstOrDefault(t => (string)t.Tag == tag);
+        if (tab is null || tab.IsChecked == true) Navigate(tag, force: true);
+        else tab.IsChecked = true; // navigates through Checked
     }
 
-    void Navigate(string tag, NavigationTransitionInfo? _, bool force = false)
+    void Navigate(string tag, bool force = false)
     {
-        if (!force && ContentFrame.CurrentSourcePageType == Pages[tag]) return; // already there (both menu events can ask)
-        var index = Pages.Keys.ToList().IndexOf(tag);
-        // Going down the menu slides up from below; going back up drills in.
-        NavigationTransitionInfo info = index >= _lastIndex
-            ? new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromBottom }
-            : new DrillInNavigationTransitionInfo();
-        _lastIndex = index;
+        var page = Pages[tag];
+        if (!force && ContentFrame.CurrentSourcePageType == page) return; // already there (Checked and Click both ask)
+        bool stage = OnStage.Contains(page);
+        ContentFrame.Padding = stage ? default : new Thickness(44, 68, 44, 20);
         var parameter = _parameter;
         _parameter = null;
-        ContentFrame.Navigate(Pages[tag], parameter, info);
+        // The PC's own pages move with the camera (Motion.Enter); the others slide in over the plain background.
+        ContentFrame.Navigate(page, parameter, stage || !Motion.On ? new SuppressNavigationTransitionInfo() : new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromBottom });
+        ContentFrame.BackStack.Clear(); // the tabs are the way back
+        Cover.Opacity = stage ? 0 : 1;
+        View.Uncovered = stage;
     }
 
     /// <summary>Builds the open page again (after a rescan or Undo replaced what it shows), with the same thing open on it.</summary>

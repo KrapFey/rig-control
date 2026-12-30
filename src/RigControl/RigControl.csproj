@@ -7,6 +7,8 @@
     <RootNamespace>RigControl</RootNamespace>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- the 3D view (Scene) hands vertices to the graphics driver -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Platforms>x64</Platforms>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
@@ -40,9 +42,59 @@
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
     <PackageReference Include="H.NotifyIcon.WinUI" Version="2.4.1" />
+    <!-- Direct3D 11 and DirectWrite for the 3D view -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
+    <PackageReference Include="Vortice.Direct2D1" Version="3.9.0" />
     <ProjectReference Include="..\RigControl.Core\RigControl.Core.csproj" />
     <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- The 3D view's shaders, compiled here with the compiler every Windows has, so nothing is compiled when the app starts.
+       (The Windows SDK's fxc.exe isn't in any package this project uses.) -->
+  <UsingTask TaskName="CompileShaders" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Source ParameterType="System.String" Required="true" />
+      <Folder ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Code Type="Class" Language="cs"><![CDATA[
+using System; using System.IO; using System.Runtime.InteropServices; using System.Text.RegularExpressions;
+public class CompileShaders : Microsoft.Build.Utilities.Task
+{
+    public string Source { get; set; }
+    public string Folder { get; set; }
+    [ComImport, Guid("8BA5FB08-5195-40e2-AC58-0D989C3A0102"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IBlob { [PreserveSig] IntPtr Pointer(); [PreserveSig] UIntPtr Size(); }
+    [DllImport("d3dcompiler_47.dll")]
+    static extern int D3DCompile(byte[] data, UIntPtr size, [MarshalAs(UnmanagedType.LPStr)] string name, IntPtr defines, IntPtr include,
+        [MarshalAs(UnmanagedType.LPStr)] string entry, [MarshalAs(UnmanagedType.LPStr)] string target, uint flags, uint flags2, out IBlob code, out IBlob errors);
+    static byte[] Bytes(IBlob b) { var a = new byte[(int)b.Size()]; Marshal.Copy(b.Pointer(), a, 0, a.Length); return a; }
+    public override bool Execute()
+    {
+        Directory.CreateDirectory(Folder);
+        var text = File.ReadAllText(Source); var data = System.Text.Encoding.ASCII.GetBytes(text);
+        foreach (Match m in Regex.Matches(text, @"^\w+ (\w+(VS|PS))\(", RegexOptions.Multiline))
+        {
+            var entry = m.Groups[1].Value; IBlob code, errors;
+            int hr = D3DCompile(data, (UIntPtr)data.Length, Source, IntPtr.Zero, IntPtr.Zero, entry, m.Groups[2].Value == "VS" ? "vs_5_0" : "ps_5_0", 1 << 15 /* optimise most */, 0, out code, out errors);
+            if (hr < 0) { Log.LogError(entry + ": " + (errors == null ? "0x" + hr.ToString("X8") : System.Text.Encoding.ASCII.GetString(Bytes(errors)))); return false; }
+            File.WriteAllBytes(Path.Combine(Folder, entry + ".cso"), Bytes(code));
+        }
+        return true;
+    }
+}
+]]></Code>
+    </Task>
+  </UsingTask>
+  <Target Name="Shaders" BeforeTargets="BeforeBuild" Inputs="Scene\Shaders.hlsl;$(MSBuildProjectFile)" Outputs="$(IntermediateOutputPath)shaders\ScenePS.cso">
+    <CompileShaders Source="$(MSBuildProjectDirectory)\Scene\Shaders.hlsl" Folder="$(MSBuildProjectDirectory)\$(IntermediateOutputPath)shaders" />
+  </Target>
+  <Target Name="EmbedShaders" AfterTargets="Shaders" BeforeTargets="BeforeBuild">
+    <ItemGroup>
+      <Shader Include="$(IntermediateOutputPath)shaders\*.cso" />
+      <EmbeddedResource Include="@(Shader)" LogicalName="%(Filename).cso" />
+    </ItemGroup>
+  </Target>
 
   <!-- Bundled liquidctl runtime (tools\fetch-liquidctl.ps1 builds it into build\liquidctl). Without it the app
        still runs; only devices without a built-in driver go unsupported. -->

@@ -34,7 +34,7 @@ public static class Program
 
         // One instance owns the hardware. A second launch just brings the first one's window up.
         #if UITEST
-        var main = AppInstance.FindOrRegisterForKey("RigControl.UiTest");
+        var main = AppInstance.FindOrRegisterForKey("RigControl.UiTest" + Environment.GetEnvironmentVariable("RIGCONTROL_FOLDER"));
 #else
         var main = AppInstance.FindOrRegisterForKey("RigControl.Main");
 #endif

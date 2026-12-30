@@ -648,6 +648,8 @@ public partial class App : Application
 
     /// <summary>Goes to a page of the main window with something to open there (see <see cref="MainWindow.Open"/>).</summary>
     public void OpenPage(string tag, object? parameter) => _window?.Open(tag, parameter);
+    /// <summary>The 3D view behind the open window's pages.</summary>
+    public Scene.Stage? Stage => _window?.Stage;
 
     public void ShowWindow() => Ui.TryEnqueue(() =>
     {
@@ -764,11 +766,17 @@ public partial class App : Application
             DoubleClickCommand = new Command(() => Ui.TryEnqueue(ShowWindow)),
         };
         _logo = _tray.Icon;
+#if UITEST
+        _tray.Id = Guid.NewGuid(); // several test builds may run at once
+#endif
         _tray.ForceCreate(enablesEfficiencyMode: false);
         _trayTimer = Ui.CreateTimer();
         _trayTimer.Interval = TimeSpan.FromSeconds(2);
         _trayTimer.Tick += (_, _) => { UpdateTrayTooltip(); CheckStalls(); CheckAlerts(); CheckFanLoop(); ExpireExitNote(); };
-        // The overview's history lines: a sample a second (see History).
+#if UITEST
+        SampleHour();
+#endif
+        // The overview's history: a sample a second.
         _historyTimer = Ui.CreateTimer();
         _historyTimer.Interval = TimeSpan.FromSeconds(1);
         _historyTimer.Tick += (_, _) => SampleHistory();
@@ -800,15 +808,28 @@ public partial class App : Application
 #endif
     }
 
-    /// <summary>The overview's last 3 minutes (see <see cref="RigControl.History"/>).</summary>
-    public History History { get; } = new();
+    /// <summary>The overview's last hour, a reading a second (see <see cref="SensorHistory"/>).</summary>
+    public SensorHistory History { get; } = new();
+    long _historyTicks = -1, _historyMovedAt;
+#if UITEST
+    /// <summary>The tests: an hour to look at, with a gap in it. Never in the real app, which shows only what it recorded.</summary>
+    void SampleHour()
+    {
+        if (Environment.GetEnvironmentVariable("RIGCONTROL_HOUR") != "1") return;
+        long now = (long)SensorHistory.Now;
+        for (int i = 3400; i > 0; i--)
+            if (i is < 1500 or > 1720) { double g = i is > 500 and < 1300 ? 1 : i is > 2100 and < 2600 ? .7 : 0, n = Math.Sin(i * .9) + Math.Sin(i * .13) * 1.6; History.Add(now - i, 47 + g * 24 + n, 40 + g * 30 + n * .5, i is > 2800 and < 2960 ? null : 30 + g * 5 + n * .1, 36 + g * 28 + n); }
+    }
+#endif
 
     void SampleHistory()
     {
-        History.Add("cpu", Live.CpuSensor(Hub.Temps)?.Value);
-        History.Add("gpu", Live.GpuSensor(Hub.Temps)?.Value);
-        History.Add("liquid", Live.LiquidSensor(Hub.Temps)?.Value);
-        History.Add("air", Live.Airflow(Hub.Fans));
+        // While the drivers are being opened, or the fan loop stands still, the sensors only repeat their last value: a gap.
+        var (now, ticks) = (Environment.TickCount64, Engine.Ticks);
+        if (ticks != _historyTicks) (_historyTicks, _historyMovedAt) = (ticks, now);
+        bool fresh = !_openingFans && now - _historyMovedAt <= 2000 + Config.IntervalSeconds * 1000;
+        double? If(double? v) => fresh && v is double x && !double.IsNaN(x) ? v : null;
+        History.Add((long)SensorHistory.Now, If(Live.CpuSensor(Hub.Temps)?.Value), If(Live.GpuSensor(Hub.Temps)?.Value), If(Live.LiquidSensor(Hub.Temps)?.Value), If(Live.Airflow(Hub.Fans)));
     }
 
     readonly HashSet<string> _stallsShown = [];

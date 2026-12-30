@@ -1,15 +1,19 @@
+using System.Numerics;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using RigControl.Controls;
 using RigControl.Core;
+using RigControl.Scene;
 
 namespace RigControl.Pages;
 
 /// <summary>
-/// Everything at a glance: alerts, the main temperatures and airflow with their last 3 minutes, cooling curve by
-/// curve, lighting, and device batteries. Each part opens its own page.
+/// Everything at a glance: the PC in the middle with its temperatures and fans around it, each with a line to its
+/// part, the last hour under it, and cooling, lighting and devices along the foot. The PC and the history are drawn by
+/// <see cref="Stage"/>; this page puts the words over them.
 /// </summary>
 public sealed partial class OverviewPage : Page
 {
@@ -20,6 +24,7 @@ public sealed partial class OverviewPage : Page
     bool _loading;
 
     static App AppI => App.Instance!;
+    static Stage? View => App.Instance!.Stage;
 
     public OverviewPage()
     {
@@ -31,23 +36,30 @@ public sealed partial class OverviewPage : Page
     void OnLoaded(object sender, RoutedEventArgs e)
     {
         _live.Attach();
-        var fans = _live.Fans.Where(f => f.Present).ToList();
-        FanTiles.ItemsSource = fans;
-        _hasFans = fans.Count > 0;
-        LayoutStats();
-        ModeButton.Content = $"Mode: {AppI.Config.ActiveMode}";
+        ModeText.Text = AppI.Config.ActiveMode;
         BuildCurveRows();
         BuildNotices();
         AppI.UpdateFound += BuildNotices;
         AppI.NotesChanged += BuildNotices;
         AppI.LightingStateChanged += OnRefreshed;
         _live.Refreshed += OnRefreshed;
-        OnRefreshed();
-        LayoutCards(); // once they're filled: it goes by their height
+        if (View is { } v)
+        {
+            v.Arranged += Arrange;
+            v.Band = true;
+            v.Lit = null;
+            ((RadioButton)Spans.Children[v.Span]).IsChecked = true;
+        }
+        ShowParts();
+        Arrange();
+        Motion.Enter(Hud, x: -30);
+        Motion.Enter(Foot, y: 24);
+        Motion.Enter(History, y: 24);
     }
 
     void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        if (View is { } v) { v.Arranged -= Arrange; v.Lit = null; }
         _live.Refreshed -= OnRefreshed;
         AppI.UpdateFound -= BuildNotices;
         AppI.NotesChanged -= BuildNotices;
@@ -55,111 +67,253 @@ public sealed partial class OverviewPage : Page
         _live.Detach();
     }
 
-    /// <summary>One tile per reading this PC has: the liquid tile only with an AIO or loop that reports its coolant.</summary>
-    void LayoutStats()
+    // ---- the readings around the PC
+
+    /// <summary>One label: its button, what it reads, and the place on the PC its line goes to.</summary>
+    sealed class Reading(string name, bool big, bool left, Vector3? anchor, List<FanVm>? fans)
     {
-        var tiles = new List<FrameworkElement> { CpuTile, GpuTile };
-        if (Live.LiquidSensor(AppI.Hub.Temps) is not null) tiles.Add(LiquidTile); else LiquidTile.Visibility = Visibility.Collapsed;
-        tiles.Add(AirTile);
-        Stats.ColumnDefinitions.Clear();
-        for (int i = 0; i < tiles.Count; i++)
+        public string Name = name; public bool Big = big, Left = left; public Vector3? Anchor = anchor; public List<FanVm>? Fans = fans;
+        public required Button Box; public required TextBlock Title, Value; public TextBlock? Detail;
+    }
+    readonly List<Reading> _readings = [];
+    readonly List<FanVm> _more = []; // the fans whose group found no room
+
+    static string NameOf(PcPlace place, bool several) => place switch
+    {
+        PcPlace.Front => "Front intake", PcPlace.Rear => "Rear exhaust", PcPlace.Top => "Top exhaust", PcPlace.Bottom => "Bottom intake", PcPlace.Side => "Side intake",
+        PcPlace.Cpu => several ? "CPU fans" : "CPU fan", PcPlace.Pump => "Pump", _ => several ? "Graphics fans" : "Graphics fan",
+    };
+
+    /// <summary>Builds the labels for this PC and places them in two columns beside it; what doesn't fit goes under "more fans".</summary>
+    void Arrange()
+    {
+        if (View is not { ActualWidth: > 1 } v) return;
+        double w = v.ActualWidth, h = v.ActualHeight, band = v.BandHeight, foot = v.FooterHeight;
+        Foot.Height = foot; History.Height = band; History.Margin = new Thickness(0, 0, 0, foot);
+        // a narrow window: the legend's names take the lines' colours, and the lines go
+        bool narrow = w < 1160; Legend.Spacing = narrow ? 14 : 24;
+        foreach (var key in Legend.Children.OfType<StackPanel>())
         {
-            Stats.ColumnDefinitions.Add(new ColumnDefinition());
-            Grid.SetColumn(tiles[i], i);
+            var line = (Microsoft.UI.Xaml.Shapes.Rectangle)key.Children[0]; line.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+            ((TextBlock)key.Children[1]).Foreground = narrow ? line.Fill : (Brush)Application.Current.Resources["Muted"];
         }
+        NoticeBox.MaxWidth = Math.Clamp(w - 2 * 260, 360, 520); NoticeScroll.MaxHeight = Math.Max(120, h - band - foot - 130);
+        var m = v.Model; var hidden = AppI.Config.OverviewHidden; bool numbers = !hidden.Contains("readings"), groups = !hidden.Contains("fans");
+        Hud.Children.Clear(); _readings.Clear(); _more.Clear();
+        var shown = v.Shown; var radiator = m.Layout.RadiatorSpots();
+        double top = 72, room = h - band - foot - top - 8;
+
+        if (numbers)
+        {
+            if (shown[0]) Add(new("CPU", true, true, new(-150, -130, -55), null) { Box = null!, Title = null!, Value = null! });
+            if (shown[1]) Add(new("GPU", true, true, new(-280, 70, 45), null) { Box = null!, Title = null!, Value = null! });
+            if (shown[2]) Add(new("Liquid", true, false, radiator.Count > 0 ? Block(m.Spots.First(s => s.Id == radiator[^1])) : new(-70, -130, -70), null) { Box = null!, Title = null!, Value = null! });
+        }
+        if (groups)
+        {
+            var fans = _live.Fans.Where(f => f.Present).ToList(); var placed = new HashSet<FanVm>();
+            void Group(string name, bool left, Vector3? anchor, List<FanVm> of) { of.RemoveAll(placed.Contains); if (of.Count == 0) return; placed.UnionWith(of); Add(new(name, false, left, anchor, of) { Box = null!, Title = null!, Value = null! }); }
+            List<FanVm> On(Func<string, bool> spot) => [.. fans.Where(f => m.Layout.Fans.TryGetValue(f.Id, out var at) && at.Any(spot))];
+            Vector3? At(Func<string, bool> spot) { var on = m.Spots.Where(s => spot(s.Id) && m.Layout.Fans.Values.Any(a => a.Contains(s.Id))).ToList(); return on.Count == 0 ? null : Edge(on[on.Count / 2]); }
+            if (radiator.Count > 0) Group("Radiator", false, At(radiator.Contains), On(radiator.Contains));
+            foreach (var place in (PcPlace[])[PcPlace.Rear, PcPlace.Cpu, PcPlace.Gpu, PcPlace.Front, PcPlace.Side, PcPlace.Top, PcPlace.Bottom, PcPlace.Pump])
+            {
+                bool Here(string s) => PcLayout.PlaceOf(s) == place && !radiator.Contains(s);
+                var on = On(Here);
+                Group(NameOf(place, on.Count > 1), place is PcPlace.Rear or PcPlace.Cpu or PcPlace.Gpu, place == PcPlace.Gpu ? new(-206, 99, 0) : place == PcPlace.Pump ? new(-100, -94, -84) : At(Here), on);
+            }
+            Group("Other fans", false, null, [.. fans]);
+        }
+
+        // each column from the top in the order its parts are on the PC, so the lines don't cross
+        var leaders = new List<Leader>(); var overview = Shots.Overview(m, v.Lift); var view = overview.Matrix((float)w, (float)h, out _);
+        float Y(Reading r) => r.Anchor is { } a ? Shot.Project(view, a, (float)w, (float)h).Y : 9999;
+        static double Height(Reading r, bool tight) => r.Big ? tight ? 78 : 104 : tight ? 58 : 78;
+        foreach (var side in _readings.GroupBy(r => r.Left).OrderByDescending(g => g.Key).ToList())
+        {
+            var list = side.OrderBy(Y).ToList(); double need = list.Sum(r => Height(r, false)); bool tight = room < 420 || need > room;
+            double total() => list.Sum(r => Height(r, tight)); double free() => room - (_more.Count > 0 ? 36 : 0);
+            while (total() > free() && list.LastOrDefault(r => !r.Big) is { } last) { list.Remove(last); _readings.Remove(last); _more.AddRange(last.Fans!); }
+            double gap = Math.Min(64, (free() - total()) / list.Count), y = top + Math.Min(12, gap / 2);
+            foreach (var r in list)
+            {
+                // a short column needn't start at the top: each beside its part
+                if (list.Count < 3 && Y(r) < 9999) y = Math.Clamp(Y(r) - 40, y, Math.Max(y, top + free() - list.Skip(list.IndexOf(r)).Sum(x => Height(x, tight)) - 12));
+                Make(r, tight); double x = side.Key ? 34 : w - 34 - r.Box.Width;
+                Canvas.SetLeft(r.Box, x); Canvas.SetTop(r.Box, y); Hud.Children.Add(r.Box);
+                r.Title.Measure(new(400, 100)); float line = (float)y + 4 + (float)r.Title.DesiredSize.Height / 2 + 1, x0 = (float)(side.Key ? x + 10 + r.Title.DesiredSize.Width + 12 : x - 2);
+                if (r.Anchor is { } a) leaders.Add(new(a, x0, side.Key ? (float)Math.Max(x0 + 8, x + 176) : x0 - 26, line));
+                y += Height(r, tight) + gap;
+            }
+        }
+        if (_more.Count > 0)
+        {
+            var b = new Button { Style = (Style)Application.Current.Resources["Plain"], Content = $"{_more.Count} more fan{(_more.Count == 1 ? "" : "s")}", Width = 196, Foreground = (Brush)Application.Current.Resources["Muted"] };
+            b.Click += (_, _) => ListFans(b, "More fans", _more);
+            Canvas.SetLeft(b, w - 34 - 196); Canvas.SetTop(b, h - band - foot - 40); Hud.Children.Add(b);
+        }
+        v.Go(overview, [.. leaders], leading: true);
+        OnRefreshed();
+        BuildNotices(); // the view's own trouble is one
+
+        void Add(Reading r) => _readings.Add(r);
+        // the radiator itself, behind its fan
+        static Vector3 Block(Spot s) => s.At - s.Normal * 23 + (s.Place == PcPlace.Side ? new Vector3(-s.Size * .45f, s.Size * .3f, 0) : s.Place is PcPlace.Top or PcPlace.Bottom ? new(s.Size * .4f, 0, 118) : new(0, -s.Size * .4f, 118));
+        // the corner of a fan nearest to the eye
+        static Vector3 Edge(Spot s) => s.Place == PcPlace.Side ? s.At + new Vector3(-s.Size * .45f, 0, s.Depth) : s.At + s.Normal * s.Depth * .5f + new Vector3(0, 0, s.Place == PcPlace.Cpu ? 0 : s.Size * .42f);
     }
 
-    // ---- which cards, in what order (AppConfig.OverviewOrder and OverviewHidden)
-
-    bool _hasFans;
-    int _columns;
-
-    (string id, string name, FrameworkElement card)[] AllCards() =>
-        [("readings", "Temperatures and airflow", StatsCard), ("cooling", "Cooling", CoolingCard), ("lighting", "Lighting", LightingCard), ("fans", "Fans", FansCard), ("devices", "Devices", DevicesCard)];
-
-    /// <summary>In the order chosen; a card that isn't in it (new in an update) comes after them.</summary>
-    List<(string id, string name, FrameworkElement card)> OrderedCards()
+    void Make(Reading r, bool tight)
     {
-        var order = AppI.Config.OverviewOrder;
-        return [.. AllCards().OrderBy(c => order.IndexOf(c.id) is >= 0 and var i ? i : int.MaxValue)];
+        var res = Application.Current.Resources;
+        r.Title = new TextBlock { Text = r.Name, FontSize = 15, HorizontalAlignment = HorizontalAlignment.Left };
+        double size = r.Big ? tight ? 52 : 76 : tight ? 24 : 30;
+        r.Value = new TextBlock { Style = (Style)res["Figure"], FontSize = size, LineHeight = r.Big ? size : size + 4, CharacterSpacing = r.Big ? -45 : -20, Margin = new(r.Big ? -4 : 0, 0, 0, 0) };
+        var stack = new StackPanel { Children = { r.Title, r.Value } };
+        if (!r.Big && !tight) stack.Children.Add(r.Detail = new TextBlock { Style = (Style)res["Caption"], TextTrimming = TextTrimming.CharacterEllipsis });
+        r.Box = new Button { Style = (Style)res["Plain"], Padding = new(10, 4, 10, 4), Width = 196, Content = stack };
+        if (r.Fans is not { } fans) { r.Box.Click += (_, _) => AppI.OpenPage("Cooling", "sensors"); return; }
+        var ids = fans.Select(f => f.Id).ToList();
+        r.Box.PointerEntered += (_, _) => { if (View is { } v && ids.Count == 1) v.Lit = ids[0]; };
+        r.Box.PointerExited += (_, _) => { if (View is { } v) v.Lit = null; };
+        r.Box.Click += (_, _) => { if (fans.Count == 1) AppI.OpenPage("Cooling", fans[0].Id); else ListFans(r.Box, r.Name, fans); };
     }
 
-    void Cards_SizeChanged(object sender, SizeChangedEventArgs e)
+    void ReadNow()
     {
-        if ((ActualWidth >= 1500 ? 3 : 2) != _columns) LayoutCards();
+        var hub = AppI.Hub;
+        foreach (var r in _readings)
+        {
+            if (r.Fans is { } fans)
+            {
+                var turning = fans.Where(f => f.Channel.Rpm is not null).ToList();
+                Set(r.Value, turning.Count > 0 ? $"{turning.Average(f => f.Channel.Rpm!.Value):N0} rpm" : fans.Any(f => f.DutyKnown) ? $"{fans.Where(f => f.DutyKnown).Average(f => f.Duty.Target):0}%" : "\u2013");
+                var known = fans.Where(f => f.DutyKnown).ToList(); var modes = fans.Select(f => f.Mode.StartsWith("Manual") ? "fixed" : f.Mode).Distinct().ToList();
+                var detail = string.Join(", ", new[] { fans.Count > 1 ? $"{fans.Count} fans" : null, known.Count > 0 ? $"{known.Average(f => f.Duty.Target):0}%" : null, modes.Count == 1 ? modes[0] : null }.OfType<string>());
+                bool guess = View is { } v && AppI.Config.Pc is null && fans.All(f => v.Guessed.Contains(f.Id));
+                if (r.Detail is not null) Set(r.Detail, detail);
+                r.Box.Tag ??= Tip(r.Box); ((TextBlock)r.Box.Tag).Text = string.Join("\n", fans.Select(f => $"{f.Name}: {f.Channel.Rpm:0} rpm")) + (guess ? "\nIts place is a guess: set it under Your PC." : "");
+                AutomationProperties.SetName(r.Box, $"{r.Name}, {r.Value.Text}, {detail}");
+                bool bad = fans.Any(f => f.Error is not null); r.Title.Foreground = (Brush)Application.Current.Resources[bad ? "SystemFillColorCriticalBrush" : "Ink"];
+                continue;
+            }
+            var sensor = r.Name switch { "CPU" => Live.CpuSensor(hub.Temps), "GPU" => Live.GpuSensor(hub.Temps), _ => Live.LiquidSensor(hub.Temps) };
+            Set(r.Value, sensor?.Value is float t ? $"{t:0}°" : "\u2013");
+            r.Box.Tag ??= Tip(r.Box); ((TextBlock)r.Box.Tag).Text = sensor is null ? "No sensor found" : $"{AppI.SensorLabel(sensor)}, {sensor.Device}\nOpens every temperature sensor";
+            AutomationProperties.SetName(r.Box, $"{r.Name} temperature, {r.Value.Text}");
+        }
+        static TextBlock Tip(Button on) { var t = new TextBlock(); ToolTipService.SetToolTip(on, t); return t; }
     }
 
-    /// <summary>The cards from left to right, then down: each in the shortest column so far, of two (three in a wide window). The readings always go across the top.</summary>
-    void LayoutCards()
+    static void Set(TextBlock t, string s) { if (t.Text != s) t.Text = s; }
+
+    /// <summary>The fans of one group, each with its speed; a click opens its settings.</summary>
+    void ListFans(FrameworkElement at, string title, List<FanVm> fans)
     {
-        _columns = ActualWidth >= 1500 ? 3 : 2;
+        var rows = new StackPanel { MinWidth = 330, Spacing = 2, Children = { new TextBlock { Text = title, FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new(6, 0, 0, 6) } } };
+        var flyout = new Flyout { Content = new ScrollViewer { Content = rows, MaxHeight = 460 } };
+        foreach (var f in fans)
+        {
+            var g = new Grid { Padding = new Thickness(6), ColumnSpacing = 14 };
+            g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new() { Width = new(44) });
+            var names = new StackPanel { Children = { new TextBlock { Text = f.Name, TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = f.Caption, Style = (Style)Application.Current.Resources["Caption"], TextTrimming = TextTrimming.CharacterEllipsis } } };
+            var rpm = new TextBlock { VerticalAlignment = VerticalAlignment.Center }; var duty = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
+            void Now() { rpm.Text = f.Channel.Rpm is float r ? Fmt.Rpm(r) : "no speed reading"; duty.Text = Fmt.Duty(f.Duty.Target, f.DutyKnown); }
+            Now(); _live.Refreshed += Now; flyout.Closed += (_, _) => _live.Refreshed -= Now;
+            Grid.SetColumn(rpm, 1); Grid.SetColumn(duty, 2); g.Children.Add(names); g.Children.Add(rpm); g.Children.Add(duty);
+            var row = Row(g, $"{f.Name}, {rpm.Text}, {duty.Text}", () => { flyout.Hide(); AppI.OpenPage("Cooling", f.Id); });
+            row.PointerEntered += (_, _) => { if (View is { } v) v.Lit = f.Id; }; row.PointerExited += (_, _) => { if (View is { } v) v.Lit = null; };
+            rows.Children.Add(row);
+        }
+        flyout.ShowAt(at, new() { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Auto });
+    }
+
+    // ---- the history
+
+    static readonly string[] SpanNames = ["Last 3 minutes", "Last 15 minutes", "Last hour"], Series = ["CPU", "GPU", "Liquid", "Airflow"];
+    double _ago = -1; // what the crosshair is on, seconds ago
+
+    void Span_Checked(object sender, RoutedEventArgs e)
+    {
+        if (View is { } v) v.Span = Spans.Children.IndexOf((UIElement)sender);
+        _ago = -1; ShowHistory();
+    }
+
+    void Chart_PointerMoved(object sender, PointerRoutedEventArgs e) => Cross((float)e.GetCurrentPoint(View).Position.X);
+    void Chart_PointerExited(object sender, PointerRoutedEventArgs e) { _ago = -1; ShowHistory(); }
+    void Cross(float x) { if (View is not { } v) return; _ago = Band.AgoAt(x, (float)v.ActualWidth, v.Span); ShowHistory(); }
+
+    /// <summary>The arrow keys move the crosshair, as the pointer does: a hundredth of the width at a time.</summary>
+    void Chart_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (View is not { } v || e.Key is not (Windows.System.VirtualKey.Left or Windows.System.VirtualKey.Right or Windows.System.VirtualKey.Escape)) return;
+        e.Handled = true; float left = 84, right = (float)v.ActualWidth - 148;
+        if (e.Key == Windows.System.VirtualKey.Escape) { v.PointerAt(null); _ago = -1; ShowHistory(); return; }
+        float at = _ago < 0 ? right : right - (float)((_ago - Band.Lag) / Band.Spans[v.Span]) * (right - left);
+        at = Math.Clamp(at + (e.Key == Windows.System.VirtualKey.Left ? -1 : 1) * (right - left) / 100, left, right);
+        v.PointerAt(new(at, v.ActualHeight - v.FooterHeight - 60)); Cross(at);
+        if (Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.FromElement(When) is { } peer) peer.RaiseAutomationEvent(Microsoft.UI.Xaml.Automation.Peers.AutomationEvents.LiveRegionChanged);
+    }
+    void Chart_LostFocus(object sender, RoutedEventArgs e) { if (_ago >= 0 && Chart.FocusState == FocusState.Unfocused) { View?.PointerAt(null); _ago = -1; ShowHistory(); } }
+
+    /// <summary>The words over the chart: each line's lowest and highest, or its value under the crosshair.</summary>
+    void ShowHistory()
+    {
+        if (View is not { } v) return;
+        var h = AppI.History; int span = Band.Spans[v.Span], ago = (int)Math.Round(_ago); bool on = _ago >= 0; var shown = v.Shown;
+        Set(When, !on ? SpanNames[v.Span] : ago < 60 ? $"{ago} s ago" : $"{ago / 60} min {(ago % 60 > 0 ? ago % 60 + " s " : "")}ago");
+        TextBlock[] at = [CpuKey, GpuKey, LiquidKey, AirKey]; StackPanel[] keys = [CpuLegend, GpuLegend, LiquidLegend, AirLegend]; var said = new List<string>();
+        for (int k = 0; k < 4; k++)
+        {
+            keys[k].Visibility = shown[k] ? Visibility.Visible : Visibility.Collapsed; if (!shown[k]) continue;
+            var u = k == 3 ? "%" : "°"; string text;
+            if (on) text = Band.Value(h, k, SensorHistory.Now - _ago, span / 360) is var x && float.IsNaN(x) ? "no reading" : $"{x:0}{u}";
+            else text = h.Range(k, span) is not { } r ? "no reading" : $"{r.Lo:0}" == $"{r.Hi:0}" ? $"{r.Lo:0}{u}" : $"{r.Lo:0} to {r.Hi:0}{u}";
+            Set(at[k], text); said.Add($"{Series[k]} {text}");
+        }
+        AutomationProperties.SetName(When, $"{When.Text}: {string.Join(", ", said)}");
+        AutomationProperties.SetName(Chart, $"History, {When.Text.ToLower()}: {string.Join(", ", said)}. The left and right arrow keys move through it.");
+    }
+
+    // ---- what's on the page
+
+    static readonly (string id, string name)[] Parts = [("readings", "Temperatures"), ("fans", "Fans"), ("cooling", "Cooling, along the foot"), ("lighting", "Lighting, along the foot"), ("devices", "Devices, along the foot")];
+
+    void ShowParts()
+    {
         var hidden = AppI.Config.OverviewHidden;
-        var shown = OrderedCards().Where(c => !hidden.Contains(c.id) && (c.card != FansCard || _hasFans)).ToList();
-        StatsCard.Visibility = shown.Any(c => c.card == StatsCard) ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var column in Columns.Children.OfType<StackPanel>()) column.Children.Clear();
-        Unplaced.Children.Clear();
-        Columns.Children.Clear();
-        Columns.ColumnDefinitions.Clear();
-        shown.RemoveAll(c => c.card == StatsCard);
-        for (int i = 0; i < Math.Min(_columns, shown.Count); i++)
-        {
-            Columns.ColumnDefinitions.Add(new ColumnDefinition());
-            var column = new StackPanel { Spacing = 14 };
-            Grid.SetColumn(column, i);
-            Columns.Children.Add(column);
-        }
-        foreach (var c in shown)
-        {
-            Columns.Children.OfType<StackPanel>().MinBy(p => p.Children.Sum(x => x.ActualSize.Y))!.Children.Add(c.card);
-            Columns.UpdateLayout();
-        }
+        foreach (var (id, part) in ((string, UIElement)[])[("cooling", CoolingButton), ("lighting", LightingButton), ("devices", DevicesButton)]) part.Visibility = hidden.Contains(id) ? Visibility.Collapsed : Visibility.Visible;
+        PcHint.Text = AppI.Config.Pc is { Skipped: false } ? "Your PC" : "Set up your PC";
     }
 
-    // Buttons rather than dragging: Windows' own drag and drop doesn't start in a program run as administrator.
-    void Customise_Opening(object sender, object e) => ShowCardChoices();
-
-    void ShowCardChoices()
+    void Customise_Opening(object sender, object e)
     {
-        var cfg = AppI.Config;
-        CardChoices.Children.Clear();
-        CardChoices.Children.Add(new TextBlock { Text = "Cards on this page", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
-        var cards = OrderedCards();
-        foreach (var (id, name, card) in cards)
+        var cfg = AppI.Config; PartChoices.Children.Clear();
+        PartChoices.Children.Add(new TextBlock { Text = "On this page", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold });
+        foreach (var (id, name) in Parts)
         {
-            var row = new Grid { ColumnSpacing = 4 };
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var show = new CheckBox { Content = name, IsChecked = !cfg.OverviewHidden.Contains(id) };
             show.Click += (_, _) =>
             {
                 cfg.OverviewHidden.Remove(id);
                 if (show.IsChecked != true) cfg.OverviewHidden.Add(id);
-                AppI.ConfigChanged();
-                LayoutCards();
+                AppI.ConfigChanged(); ShowParts(); Arrange();
             };
-            row.Children.Add(show);
-            if (card != StatsCard) // always across the top
-                foreach (var (by, glyph, what) in new[] { (-1, "\uE70E", "up"), (1, "\uE70D", "down") })
-                {
-                    int to = cards.FindIndex(c => c.id == id) + by;
-                    var move = new Button { Content = new FontIcon { Glyph = glyph, FontSize = 11 }, Padding = new Thickness(8, 6, 8, 6), IsEnabled = to >= 0 && to < cards.Count && cards[to].card != StatsCard };
-                    AutomationProperties.SetName(move, $"Move {name} {what}");
-                    Grid.SetColumn(move, by < 0 ? 1 : 2);
-                    move.Click += (_, _) =>
-                    {
-                        var ids = cards.Select(c => c.id).ToList();
-                        ids.Remove(id);
-                        ids.Insert(to, id);
-                        cfg.OverviewOrder = ids;
-                        AppI.ConfigChanged();
-                        LayoutCards();
-                        ShowCardChoices();
-                    };
-                    row.Children.Add(move);
-                }
-            CardChoices.Children.Add(row);
+            PartChoices.Children.Add(show);
         }
+        var rings = new CheckBox { Content = "Rings show the lighting's colours", IsChecked = cfg.Pc?.RingsShowLighting == true };
+        ToolTipService.SetToolTip(rings, "Otherwise each ring has the colour of the temperature its fan goes by");
+        rings.Click += (_, _) => { (cfg.Pc ??= new() { Skipped = true }).RingsShowLighting = rings.IsChecked == true; AppI.ConfigChanged(); _live.Refresh(); };
+        PartChoices.Children.Add(rings);
+    }
+
+    void OpenSetup_Click(object sender, RoutedEventArgs e) => Leave("Setup", null);
+
+    /// <summary>Closes the open panel, then goes: it would stay over the next page.</summary>
+    void Leave(string page, string? parameter)
+    {
+        foreach (var b in (Button[])[CoolingButton, LightingButton, DevicesButton, PcButton]) b.Flyout?.Hide();
+        AppI.OpenPage(page, parameter);
     }
 
     // ---- modes
@@ -223,38 +377,20 @@ public sealed partial class OverviewPage : Page
     void OnRefreshed()
     {
         var app = AppI;
-        var hub = app.Hub;
-        Summary.Text = app.Engine.Paused
-            ? "FanControl is running, so RigControl is only watching. Exit FanControl to take over."
-            : $"{hub.Temps.Count} sensors · {_live.Fans.Count} fan channels · updated every {app.Config.IntervalSeconds:0.#} s";
-
-        Stat(Live.CpuSensor(hub.Temps), CpuValue, CpuName, CpuLine, CpuRange, "cpu");
-        Stat(Live.GpuSensor(hub.Temps), GpuValue, GpuName, GpuLine, GpuRange, "gpu");
-        Stat(Live.LiquidSensor(hub.Temps), LiquidValue, LiquidName, LiquidLine, LiquidRange, "liquid");
-        var air = Live.Airflow(hub.Fans);
-        AirValue.Text = air is double a ? $"{a:0}%" : "–";
-        AirText.Text = $"{_live.Fans.Count(f => f.Present)} fans · {_live.Fans.Count(f => f.Active)} driven";
-        AirLine.SetValues(app.History.Of("air"), app.History.Added("air"));
-        AirRange.Text = Range(app.History.Of("air"), "%");
-
+        Summary.Text = $"{app.Hub.Temps.Count} sensors, {_live.Fans.Count} fan channels, updated every {app.Config.IntervalSeconds:0.#} s";
+        ReadNow();
+        ShowHistory();
         UpdateCurveRows();
         UpdateLighting();
         UpdateDevices();
+        Set(CoolingText, $"{app.Config.ActiveCooling}{(Live.Airflow(app.Hub.Fans) is double air ? $", airflow {air:0}%" : "")}");
+
+        AutomationProperties.SetName(ModeButton, $"Mode: {ModeText.Text}");
+        AutomationProperties.SetName(CoolingButton, $"Cooling: {CoolingText.Text}");
+        AutomationProperties.SetName(LightingButton, $"Lighting: {LightingShort.Text}");
 
         var stalled = app.Engine.Status.Where(s => s.Value.Stalled).Select(s => s.Key).ToHashSet();
         if (!stalled.SetEquals(_stalled)) { _stalled = stalled; BuildNotices(); }
-    }
-
-    /// <summary>"41–63°": the lowest and highest of a tile's line, so the line has a scale.</summary>
-    static string Range(IReadOnlyList<double> values, string unit) =>
-        values.Count < 2 ? "" : $"{values.Min():0}–{values.Max():0}{unit}";
-
-    void Stat(TempSensor? sensor, TextBlock value, TextBlock name, Sparkline line, TextBlock range, string key)
-    {
-        range.Text = Range(AppI.History.Of(key), "°");
-        value.Text = sensor?.Value is float v ? $"{v:0}°" : "–";
-        name.Text = sensor is null ? "no sensor found" : $"{AppI.SensorLabel(sensor)} · {sensor.Device}";
-        line.SetValues(AppI.History.Of(key), AppI.History.Added(key));
     }
 
     // ---- cooling
@@ -277,20 +413,20 @@ public sealed partial class OverviewPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-            grid.Children.Add(new FontIcon { Glyph = new CurveGroup(def).Glyph, FontSize = 16, Foreground = (Brush)Application.Current.Resources["AccentGradient"] });
+            grid.Children.Add(new FontIcon { Glyph = new CurveGroup(def).Glyph, FontSize = 16, Foreground = (Brush)Application.Current.Resources["AccentBrush"] });
             var detail = new TextBlock { Style = (Style)Application.Current.Resources["Caption"], TextTrimming = TextTrimming.CharacterEllipsis };
             var names = new StackPanel { Children = { new TextBlock { Text = def.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, detail } };
             Grid.SetColumn(names, 1);
             grid.Children.Add(names);
             var bar = new ScaleTransform();
-            var track = new Grid { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x1A, 255, 255, 255)) };
-            track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = (Brush)Application.Current.Resources["AccentGradient"], RenderTransform = bar });
+            var track = new Grid { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Background = (Brush)Application.Current.Resources["Rule"] };
+            track.Children.Add(new Border { CornerRadius = new CornerRadius(2), Background = (Brush)Application.Current.Resources["AccentBrush"], RenderTransform = bar });
             Grid.SetColumn(track, 2);
             grid.Children.Add(track);
             var value = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(value, 3);
             grid.Children.Add(value);
-            CurveRows.Children.Add(Row(grid, def.Name, () => AppI.OpenPage("Cooling", "curve:" + def.Name)));
+            CurveRows.Children.Add(Row(grid, def.Name, () => Leave("Cooling", "curve:" + def.Name)));
             _curveRows.Add((def, detail, value, bar));
         }
     }
@@ -333,11 +469,6 @@ public sealed partial class OverviewPage : Page
         AppI.CoolingProfileChanged(); // builds this page again
     }
 
-    void Fan_Click(object sender, RoutedEventArgs e)
-    {
-        if (((FrameworkElement)sender).DataContext is FanVm fan) AppI.OpenPage("Cooling", fan.Id);
-    }
-
     // ---- lighting
 
     void UpdateLighting()
@@ -357,6 +488,9 @@ public sealed partial class OverviewPage : Page
             : targets.Count == 0 ? "No lighting devices found."
             : $"{EffectEditor.LabelOf(cfg.Current.Sync.Kind)} · {targets.Count} device{(targets.Count == 1 ? "" : "s")}";
 
+        Set(LightingShort, app.LightingNotice is not null ? "Not running" : !cfg.Enabled ? "Off" : targets.Count == 0 ? "No lights found" : cfg.Profiles.Count > 1 ? cfg.Current.Name : EffectEditor.LabelOf(cfg.Current.Sync.Kind));
+        FootSwatches.Visibility = targets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         // A swatch per device showing its LEDs now (a few of them, left to right), so a rainbow looks like one.
         var shown = targets.Take(16).ToList();
         if (Swatches.Children.Count != shown.Count)
@@ -371,6 +505,8 @@ public sealed partial class OverviewPage : Page
                 Swatches.Children.Add(b);
             }
         }
+        while (FootSwatches.Children.Count > Math.Min(6, shown.Count)) FootSwatches.Children.RemoveAt(FootSwatches.Children.Count - 1);
+        while (FootSwatches.Children.Count < Math.Min(6, shown.Count)) FootSwatches.Children.Add(new Border { Width = 26, Height = 6, CornerRadius = new CornerRadius(3) });
         var frames = app.Lighting.Frames;
         var off = Windows.UI.Color.FromArgb(0x26, 255, 255, 255);
         for (int i = 0; i < shown.Count; i++)
@@ -384,6 +520,7 @@ public sealed partial class OverviewPage : Page
                 brush.GradientStops.Add(new GradientStop { Offset = k / (double)(SwatchStops - 1), Color = c is { } led ? Windows.UI.Color.FromArgb(255, led.R, led.G, led.B) : off });
             }
             ((Border)Swatches.Children[i]).Background = brush;
+            if (i < FootSwatches.Children.Count) ((Border)FootSwatches.Children[i]).Background = brush;
             ToolTipService.SetToolTip(Swatches.Children[i], shown[i].Name);
         }
     }
@@ -432,7 +569,7 @@ public sealed partial class OverviewPage : Page
                 var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { glyph, battery } };
                 Grid.SetColumn(right, 2);
                 grid.Children.Add(right);
-                var open = Row(grid, d.Name, () => AppI.OpenPage("Devices", d.Key));
+                var open = Row(grid, d.Name, () => Leave("Devices", d.Key));
                 if (d.Caps.Dpi) DeviceRows.Children.Add(WithDpi(open, d)); else DeviceRows.Children.Add(open);
                 _deviceRows.Add((d.Key, battery, glyph));
             }
@@ -448,6 +585,7 @@ public sealed partial class OverviewPage : Page
             glyph.Glyph = hasBattery ? PeripheralCard.BatteryGlyphFor(s!) : "";
             glyph.Visibility = hasBattery ? Visibility.Visible : Visibility.Collapsed;
         }
+        ShowBatteries(devices, states);
     }
 
     readonly List<(IPeripheral device, ComboBox box)> _dpi = [];
@@ -495,32 +633,47 @@ public sealed partial class OverviewPage : Page
         }
     }
 
+    /// <summary>In the footer: each battery at a glance.</summary>
+    void ShowBatteries(IReadOnlyList<IPeripheral> devices, IReadOnlyDictionary<string, PeripheralState> states)
+    {
+        var with = devices.Where(d => states.GetValueOrDefault(d.Key)?.BatteryPercent is not null).ToList(); int low = AppI.Config.LowBatteryAlert;
+        while (Batteries.Children.Count > with.Count) Batteries.Children.RemoveAt(Batteries.Children.Count - 1);
+        while (Batteries.Children.Count < with.Count) Batteries.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { new FontIcon { FontSize = 15 }, new TextBlock() } });
+        for (int i = 0; i < with.Count; i++)
+        {
+            var s = states[with[i].Key]; var row = (StackPanel)Batteries.Children[i]; var text = (TextBlock)row.Children[1];
+            ((FontIcon)row.Children[0]).Glyph = PeripheralCard.GlyphFor(with[i].Kind); Set(text, $"{s.BatteryPercent}%{(s.Charging == true ? " charging" : "")}");
+            text.Foreground = (Brush)Application.Current.Resources[s.BatteryPercent <= low && s.Charging != true ? "SystemFillColorCriticalBrush" : "Ink"];
+        }
+        Batteries.Visibility = with.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DevicesText.Visibility = with.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
+        Set(DevicesText, devices.Count == 0 ? "None found" : devices.Count == 1 ? devices[0].Name : $"{devices.Count} devices");
+        var said = string.Join(", ", with.Select(d => $"{d.Name} {states[d.Key].BatteryPercent}%"));
+        AutomationProperties.SetName(DevicesButton, said.Length > 0 ? $"Devices: {said}" : "Devices"); ToolTipService.SetToolTip(DevicesButton, said.Length > 0 ? said : null);
+    }
+
     // ---- rows and links
 
     /// <summary>A clickable row (a real button: Tab, Enter, screen readers) with a soft highlight on hover.</summary>
     static Button Row(Grid content, string name, Action open)
     {
-        content.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        content.CornerRadius = new CornerRadius(6);
-        var b = new Button { Style = (Style)Application.Current.Resources["TileButton"], Content = content };
+        var b = new Button { Style = (Style)Application.Current.Resources["Plain"], Padding = new(0), CornerRadius = new(6), HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = content };
         AutomationProperties.SetName(b, name);
-        b.PointerEntered += (_, _) => content.Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0x10, 255, 255, 255));
-        b.PointerExited += (_, _) => content.Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         b.Click += (_, _) => open();
         return b;
     }
 
-    void OpenCooling_Click(object sender, RoutedEventArgs e) => AppI.OpenPage("Cooling", null);
-    /// <summary>A temperature tile: every sensor, to see them all or rename one.</summary>
-    void Sensors_Click(object sender, RoutedEventArgs e) => AppI.OpenPage("Cooling", "sensors");
-    void OpenLighting_Click(object sender, RoutedEventArgs e) => AppI.OpenPage("Lighting", null);
-    void OpenDevices_Click(object sender, RoutedEventArgs e) => AppI.OpenPage("Devices", null);
+    void OpenCooling_Click(object sender, RoutedEventArgs e) => Leave("Cooling", null);
+    void OpenLighting_Click(object sender, RoutedEventArgs e) => Leave("Lighting", null);
+    void OpenDevices_Click(object sender, RoutedEventArgs e) => Leave("Devices", null);
 
     // ---- notices
 
     void BuildNotices()
     {
         Notices.Children.Clear();
+        if (View?.Problem is { } why)
+            Notices.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = "The 3D view and the history can't be drawn", Message = $"{why} It's tried again every minute; everything else works." });
         var app = AppI;
 
         // A fan that stopped comes first: it's the one thing here that can't wait.
@@ -599,5 +752,19 @@ public sealed partial class OverviewPage : Page
             bar.ActionButton = button;
             Notices.Children.Add(bar);
         }
+        ShowNotices();
     }
+
+    bool _allNotices;
+
+    /// <summary>One at a time over the PC, the most urgent first; the rest on request.</summary>
+    void ShowNotices()
+    {
+        int n = Notices.Children.Count;
+        for (int i = 0; i < n; i++) Notices.Children[i].Visibility = i == 0 || _allNotices ? Visibility.Visible : Visibility.Collapsed;
+        MoreNotices.Visibility = n > 1 ? Visibility.Visible : Visibility.Collapsed;
+        MoreNotices.Content = _allNotices ? "Show one" : n == 2 ? "1 more notice" : $"{n - 1} more notices";
+    }
+
+    void MoreNotices_Click(object sender, RoutedEventArgs e) { _allNotices = !_allNotices; ShowNotices(); }
 }

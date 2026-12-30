@@ -69,8 +69,8 @@
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition />
                                 </Grid.ColumnDefinitions>
-                                <Border Width="34" Height="34" CornerRadius="10" Background="{StaticResource AccentGradient}">
-                                    <FontIcon Glyph="&#xE895;" FontSize="16" Foreground="White" />
+                                <Border Width="34" Height="34" CornerRadius="10" Background="{ThemeResource TileBrush}">
+                                    <FontIcon Glyph="&#xE895;" FontSize="16" Foreground="{ThemeResource Ink}" />
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Synced effect" FontWeight="SemiBold" />
@@ -145,8 +145,8 @@
                                         <ColumnDefinition />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="48" Height="48" CornerRadius="14" Background="{StaticResource AccentGradient}">
-                                        <FontIcon Glyph="{x:Bind Card.Glyph, Mode=OneWay}" FontSize="22" Foreground="White" />
+                                    <Border Width="48" Height="48" CornerRadius="14" Background="{ThemeResource TileBrush}">
+                                        <FontIcon Glyph="{x:Bind Card.Glyph, Mode=OneWay}" FontSize="22" Foreground="{ThemeResource Ink}" />
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                                         <TextBlock Text="{x:Bind Card.Name, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

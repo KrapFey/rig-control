@@ -10,6 +10,19 @@ public sealed class SensorHistory
     public const int Seconds = 3600, Cpu = 0, Gpu = 1, Liquid = 2, Air = 3, Series = 4;
     const int Size = Seconds + 128; // spare room: a reader at the old end never meets the second being overwritten
 
+    static readonly System.Diagnostics.Stopwatch Fine = System.Diagnostics.Stopwatch.StartNew();
+    static double _offset = Environment.TickCount64 / 1000.0 - Fine.Elapsed.TotalSeconds;
+    /// <summary>The clock the seconds are of: Windows' own, sleep included, but smooth between its ticks.</summary>
+    public static double Now
+    {
+        get
+        {
+            double fine = Fine.Elapsed.TotalSeconds, coarse = Environment.TickCount64 / 1000.0;
+            if (Math.Abs(fine + _offset - coarse) > 0.1) _offset = coarse - fine;
+            return fine + _offset;
+        }
+    }
+
     readonly float[][] _values = [.. Enumerable.Range(0, Series).Select(_ => { var a = new float[Size]; Array.Fill(a, float.NaN); return a; })];
     long _last = -1, _first = -1;
 

@@ -1,0 +1,67 @@
+<Page
+    x:Class="RigControl.Pages.SetupPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="{x:Null}">
+
+    <Page.Resources>
+        <Style x:Key="Step" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </Page.Resources>
+
+    <Grid>
+        <!-- A button on each place a fan can go, over the PC behind (Place) -->
+        <Canvas x:Name="Spots" />
+
+        <Grid x:Name="Panel" Width="400" HorizontalAlignment="Left" Margin="34,68,0,0" RowSpacing="14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Margin="14,0,0,0">
+                <TextBlock Text="Your PC" Style="{StaticResource Figure}" />
+                <TextBlock Text="Make the PC on the Overview look like yours. The parts are generic, not a copy." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
+            </StackPanel>
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="1,0,12,0">
+                <StackPanel Spacing="22" Margin="13,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Case" Style="{StaticResource Step}" />
+                        <StackPanel x:Name="Cases" Orientation="Horizontal" Spacing="4" Margin="-13,0,0,0">
+                            <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Tower" Tag="Tower" Checked="Shape_Changed" ToolTipService.ToolTip="Fans at the front, the power supply under a cover" />
+                            <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Compact" Tag="Compact" Checked="Shape_Changed" ToolTipService.ToolTip="A smaller tower" />
+                            <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Showcase" Tag="Showcase" Checked="Shape_Changed" ToolTipService.ToolTip="Glass at the front, fans at the side" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="CPU cooler" Style="{StaticResource Step}" />
+                        <StackPanel x:Name="Coolers" Orientation="Horizontal" Spacing="4" Margin="-13,0,0,0">
+                            <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Air" Tag="Air" AutomationProperties.Name="Air cooler" Checked="Shape_Changed" />
+                            <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Liquid" Tag="Liquid" AutomationProperties.Name="Liquid cooler" Checked="Shape_Changed" />
+                        </StackPanel>
+                        <StackPanel x:Name="RadiatorRow" Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
+                            <ComboBox x:Name="RadiatorAt" Header="Radiator at the" MinWidth="140" SelectionChanged="Shape_Changed" />
+                            <ComboBox x:Name="RadiatorSize" Header="Length" MinWidth="140" SelectionChanged="Shape_Changed" />
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="Fans" Style="{StaticResource Step}" Margin="0" />
+                        <TextBlock x:Name="FansHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                        <ListView x:Name="FanList" SelectionMode="Single" SelectionChanged="FanList_SelectionChanged" Margin="-12,0,0,0"
+                                  ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Fans" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="14,0,0,20">
+                <Button x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" MinWidth="96" Click="Save_Click" />
+                <Button x:Name="CancelButton" Content="Cancel" MinWidth="96" Click="Cancel_Click" />
+                <Button x:Name="ResetButton" Content="Guess again" Click="Reset_Click" ToolTipService.ToolTip="Forgets the places you've set and guesses them from the fans' names" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>

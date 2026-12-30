@@ -25,6 +25,7 @@ static class Search
         var app = App.Instance!;
         foreach (var page in new[] { "Overview", "Cooling", "Lighting", "Devices", "Settings" }) yield return new(page, "Page", page);
         yield return new("Modes", "Overview", "Overview", null, "profile gaming quiet switch shortcut hotkey keys");
+        yield return new("Your PC", "Overview · the 3D PC", "Setup", null, "case fans places radiator cooler setup 3d");
         yield return new("Cooling profiles", "Cooling", "Cooling", null, "silent balanced performance preset");
         yield return new("Temperature sensors", "Cooling", "Cooling", "sensors", "rename");
         foreach (var c in app.Config.Curves) yield return new(c.Name, "Cooling · curve", "Cooling", "curve:" + c.Name);
