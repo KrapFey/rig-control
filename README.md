@@ -19,9 +19,13 @@ Windows 10 (1904x) or 11, x64. More in [Getting started](docs/getting-started.md
 ## Before you start
 
 - RigControl runs **as administrator**: fans and sensors can't be reached otherwise.
-- **A lost temperature sensor means 100 %** for the fans that follow it. **Pumps never go below 50 %.**
+- **A lost temperature sensor means 100 %** for the fans whose curve follows it. Graphics card fans go back to the card if its
+  temperature can't be read.
+- **Pumps:** RigControl keeps a pump at 50 % or more only on coolers it runs through liquidctl. On a motherboard header a curve can go
+  lower, so set the pump's **Minimum** to what its maker advises. [More](docs/cooling.md#pumps)
 - **Graphics card fans stay on the card's own control** until you switch them over in Cooling.
-- When RigControl stops, fans go back to the hardware. NZXT controllers can't do that, so they're set to 60 %.
+- When RigControl exits, fans go back to the hardware. NZXT controllers and liquidctl devices can't do that: their fans are set to
+  60 %, pumps to 100 %.
 
 ## Overview
 
