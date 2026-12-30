@@ -12,7 +12,7 @@ public sealed record Found(string Title, string Where, string Page, string? Para
 static class Search
 {
     /// <summary>The cards on the Settings page by their titles (the page scrolls to them), with other words for them.</summary>
-    static readonly (string title, string words)[] Settings =
+    internal static readonly (string Title, string Words)[] Settings =
     [
         ("Start with Windows", "autostart boot logon startup"), ("Tray icon shows", "taskbar temperature notification area"), ("Dark while Windows is locked", "lights off lock"),
         ("Low battery", "notification alert warning"), ("CPU or graphics card hot", "temperature notification alert warning"), ("Switch profiles while a game or program runs", "app rules games automatic mode"),

@@ -4,19 +4,51 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Background="Transparent">
 
+    <Page.Resources>
+        <!-- One setting: a line under it, no box around it -->
+        <Style x:Key="Line" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{ThemeResource Rule}" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="Padding" Value="0,18" />
+        </Style>
+        <Style x:Key="GroupTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
+        </Style>
+    </Page.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Spacing="12" MaxWidth="900" HorizontalAlignment="Left" Padding="0,0,0,24">
-            <StackPanel.ChildrenTransitions>
-                <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="40" IsStaggeringEnabled="True" />
-                </TransitionCollection>
-            </StackPanel.ChildrenTransitions>
-
-            <TextBlock Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,4" />
-
-            <TextBlock Text="GENERAL" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+    <Grid ColumnSpacing="44">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+        <StackPanel Spacing="16" Margin="-10,0,0,0">
+            <TextBox x:Name="Query" PlaceholderText="Find a setting" Margin="10,0,0,0" TextChanged="Query_TextChanged" AutomationProperties.Name="Find a setting" />
+            <StackPanel x:Name="List" Spacing="6" AutomationProperties.Name="Groups of settings" />
+        </StackPanel>
+    <ScrollViewer x:Name="Scroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Groups" Spacing="36" MaxWidth="860" HorizontalAlignment="Left" Padding="0,2,24,24">
+            <StackPanel Tag="Your PC">
+                <TextBlock Text="Your PC" Style="{StaticResource GroupTitle}" />
+                <Border Style="{StaticResource Line}">
+                    <Grid ColumnSpacing="16">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Case, cooler and fan places" FontWeight="SemiBold" />
+                            <TextBlock x:Name="PcText" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Content="Set up your PC" Click="YourPc_Click" VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+            <StackPanel Tag="General">
+                <TextBlock Text="General" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -26,10 +58,10 @@
                         <TextBlock Text="Start with Windows" FontWeight="SemiBold" />
                         <TextBlock Text="Starts in the tray at logon, with admin rights and no UAC prompt (a scheduled task)." Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <ToggleSwitch x:Name="AutoStart" Grid.Column="1" Toggled="AutoStart_Toggled" />
+                    <ToggleSwitch x:Name="AutoStart" MinWidth="0" AutomationProperties.Name="Start with Windows" Grid.Column="1" Toggled="AutoStart_Toggled" />
                 </Grid>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -47,7 +79,7 @@
                     </ComboBox>
                 </Grid>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -57,11 +89,13 @@
                         <TextBlock Text="Dark while Windows is locked" FontWeight="SemiBold" />
                         <TextBlock Text="Every light RigControl drives goes off when you lock the PC and comes back when you unlock it." Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <ToggleSwitch x:Name="DarkLocked" Grid.Column="1" Toggled="DarkLocked_Toggled" AutomationProperties.Name="Lights off while Windows is locked" />
+                    <ToggleSwitch x:Name="DarkLocked" MinWidth="0" Grid.Column="1" Toggled="DarkLocked_Toggled" AutomationProperties.Name="Lights off while Windows is locked" />
                 </Grid>
             </Border>
-            <TextBlock Text="NOTIFICATIONS" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+            </StackPanel>
+            <StackPanel Tag="Notifications">
+                <TextBlock Text="Notifications" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -75,7 +109,7 @@
                                ValueChanged="Alert_ValueChanged" AutomationProperties.Name="Low battery notification, percent" />
                 </Grid>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -89,8 +123,10 @@
                                ValueChanged="Alert_ValueChanged" AutomationProperties.Name="Hot notification, degrees Celsius" />
                 </Grid>
             </Border>
-            <TextBlock Text="PROFILES THAT FOLLOW APPS" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+            </StackPanel>
+            <StackPanel Tag="Games and programs">
+                <TextBlock Text="Games and programs" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <StackPanel Spacing="10">
                     <StackPanel>
                         <TextBlock Text="Switch profiles while a game or program runs" FontWeight="SemiBold" />
@@ -110,8 +146,10 @@
                     </Button>
                 </StackPanel>
             </Border>
-            <TextBlock Text="FANS AND SENSORS" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+            </StackPanel>
+            <StackPanel Tag="Fans and sensors">
+                <TextBlock Text="Fans and sensors" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -121,14 +159,14 @@
                         <TextBlock Text="Update interval" FontWeight="SemiBold" />
                         <TextBlock Text="How often sensors are read and fans adjusted." Style="{StaticResource Caption}" />
                     </StackPanel>
-                    <ComboBox x:Name="Interval" Grid.Column="1" Width="140" SelectionChanged="Interval_SelectionChanged">
+                    <ComboBox x:Name="Interval" AutomationProperties.Name="Update interval" VerticalAlignment="Center" Grid.Column="1" Width="140" SelectionChanged="Interval_SelectionChanged">
                         <x:String>0.5 s</x:String>
                         <x:String>1 s</x:String>
                         <x:String>2 s</x:String>
                     </ComboBox>
                 </Grid>
             </Border>
-            <Border x:Name="DriversCard" Style="{StaticResource Card}" Visibility="Collapsed">
+            <Border x:Name="DriversCard" Style="{StaticResource Line}" Visibility="Collapsed">
                 <StackPanel Spacing="10">
                     <StackPanel>
                         <TextBlock Text="Fan controller drivers" FontWeight="SemiBold" />
@@ -138,7 +176,7 @@
                     <StackPanel x:Name="DriversList" Spacing="8" />
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -148,11 +186,13 @@
                         <TextBlock Text="Import from FanControl" FontWeight="SemiBold" />
                         <TextBlock x:Name="ImportHint" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                     </StackPanel>
-                    <Button x:Name="ImportButton" Grid.Column="1" Content="Import…" Click="Import_Click" />
+                    <Button x:Name="ImportButton" Grid.Column="1" Content="Import…" VerticalAlignment="Center" Click="Import_Click" />
                 </Grid>
             </Border>
-            <TextBlock Text="BACKUPS" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+            </StackPanel>
+            <StackPanel Tag="Backups and files">
+                <TextBlock Text="Backups and files" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <Grid ColumnSpacing="16">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -169,8 +209,23 @@
                     </DropDownButton>
                 </Grid>
             </Border>
-            <TextBlock Text="UPDATES" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Line}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Settings folder" FontWeight="SemiBold" />
+                        <TextBlock x:Name="FolderText" Style="{StaticResource Caption}" IsTextSelectionEnabled="True" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Open" AutomationProperties.Name="Open the settings folder" VerticalAlignment="Center" Click="OpenFolder_Click" />
+                </Grid>
+            </Border>
+            </StackPanel>
+            <StackPanel Tag="Updates">
+                <TextBlock Text="Updates" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <StackPanel Spacing="10">
                     <Grid ColumnSpacing="16">
                         <Grid.ColumnDefinitions>
@@ -181,7 +236,7 @@
                             <TextBlock Text="Updates" FontWeight="SemiBold" />
                             <TextBlock Text="Asks GitHub for a newer release at start and once a day. Nothing about you or your PC is sent." Style="{StaticResource Caption}" TextWrapping="Wrap" />
                         </StackPanel>
-                        <ToggleSwitch x:Name="AutoUpdate" Grid.Column="1" Toggled="AutoUpdate_Toggled" />
+                        <ToggleSwitch x:Name="AutoUpdate" MinWidth="0" AutomationProperties.Name="Look for updates" Grid.Column="1" Toggled="AutoUpdate_Toggled" />
                     </Grid>
                     <StackPanel Orientation="Horizontal" Spacing="10">
                         <Button x:Name="CheckNow" Content="Check now" Click="CheckNow_Click" />
@@ -191,8 +246,10 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
-            <TextBlock Text="ABOUT" Style="{StaticResource Caption}" Margin="2,14,0,2" />
-            <Border Style="{StaticResource Card}">
+            </StackPanel>
+            <StackPanel Tag="About">
+                <TextBlock Text="About" Style="{StaticResource GroupTitle}" />
+            <Border Style="{StaticResource Line}">
                 <StackPanel Spacing="6">
                     <Grid ColumnSpacing="16">
                         <Grid.ColumnDefinitions>
@@ -214,19 +271,9 @@
                     </TextBlock>
                 </StackPanel>
             </Border>
-            <Border Style="{StaticResource Card}">
-                <Grid ColumnSpacing="16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <StackPanel>
-                        <TextBlock Text="Settings folder" FontWeight="SemiBold" />
-                        <TextBlock x:Name="FolderText" Style="{StaticResource Caption}" IsTextSelectionEnabled="True" />
-                    </StackPanel>
-                    <Button Grid.Column="1" Content="Open" Click="OpenFolder_Click" />
-                </Grid>
-            </Border>
+            </StackPanel>
+            <TextBlock x:Name="NoMatch" Text="No setting has these words." Style="{StaticResource Caption}" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>
+    </Grid>
 </Page>

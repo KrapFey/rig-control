@@ -5,7 +5,7 @@ using RigControl.Core;
 
 namespace RigControl.Pages;
 
-public sealed partial class SettingsPage : Page
+public sealed partial class SettingsPage : Page, IKeepsPlace
 {
     static readonly double[] Intervals = [0.5, 1, 2];
     bool _loading = true;
@@ -13,6 +13,13 @@ public sealed partial class SettingsPage : Page
     public SettingsPage()
     {
         InitializeComponent();
+        foreach (var g in Groups.Children.OfType<StackPanel>())
+        {
+            var row = new RadioButton { Style = (Style)Application.Current.Resources["ListRow"], GroupName = "settings", Padding = new(14, 9, 10, 9), Content = new TextBlock { Text = (string)g.Tag, FontSize = 15 }, Tag = g.Tag };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(row, (string)g.Tag);
+            row.Checked += (_, _) => { if (Query.Text.Length > 0) Query.Text = ""; Show(); };
+            List.Children.Add(row);
+        }
         Loaded += (_, _) =>
         {
             _ = ShowAutoStartAsync();
@@ -25,6 +32,7 @@ public sealed partial class SettingsPage : Page
                 : "FanControl's config wasn't found on this PC.";
             FolderText.Text = AppConfig.Folder;
             AboutTitle.Text = $"RigControl {typeof(App).Assembly.GetName().Version?.ToString(3)}";
+            PcText.Text = Yours();
             BuildDrivers();
             AutoUpdate.IsOn = App.Instance.Config.CheckForUpdates;
             TrayShowsBox.SelectedIndex = (int)App.Instance.Config.TrayShows;
@@ -91,7 +99,7 @@ public sealed partial class SettingsPage : Page
         const string Keep = "No change";
         RulesList.Children.Clear();
         TextBlock Head(string text) => new() { Text = text, Style = (Style)Application.Current.Resources["Caption"] };
-        RulesList.Children.Add(RuleRow(Head("WHILE THIS RUNS"), Head("MODE"), Head("COOLING PROFILE"), Head("LIGHTING PROFILE")));
+        RulesList.Children.Add(RuleRow(Head("While this runs"), Head("Mode"), Head("Cooling profile"), Head("Lighting profile")));
         ComboBox Pick(string what, List<string> names, string? now, Action<string?> set, bool on = true)
         {
             var box = new ComboBox { HorizontalAlignment = HorizontalAlignment.Stretch, ItemsSource = names.Prepend(Keep).ToList(), IsEnabled = on };
@@ -241,7 +249,6 @@ public sealed partial class SettingsPage : Page
     void BuildDrivers()
     {
         var choices = App.Instance!.Hub.DriverChoices;
-        DriversCard.Visibility = choices.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DriversList.Children.Clear();
         foreach (var choice in choices)
         {
@@ -281,6 +288,7 @@ public sealed partial class SettingsPage : Page
             row.Children.Add(box);
             DriversList.Children.Add(row);
         }
+        Show();
     }
 
     void Interval_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -296,23 +304,57 @@ public sealed partial class SettingsPage : Page
     void Supported_Click(object sender, RoutedEventArgs e) =>
         Frame.Navigate(typeof(SupportedPage), null, new Microsoft.UI.Xaml.Media.Animation.DrillInNavigationTransitionInfo());
 
-    string? _find;
-    /// <summary>A card's title (from the search box) scrolls to that card.</summary>
+    // ---- the groups: one at a time, or every setting that has the words typed
+
+    /// <summary>The group that's open, for when the page is built again.</summary>
+    public string? Place => _open;
+    static string _open = "General";
+    static string Words(Border line) => string.Join(' ', Texts(line).Select(t => t.Text)) is var all && Search.Settings.FirstOrDefault(x => all.Contains(x.Title)) is { Title: not null } more ? $"{all} {more.Words}" : all;
+
+    void Show()
+    {
+        if (List.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true) is { } on) _open = (string)on.Tag;
+        var typed = Query.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries); bool any = false;
+        foreach (var g in Groups.Children.OfType<StackPanel>())
+        {
+            bool shown = false;
+            foreach (var line in g.Children.OfType<Border>())
+            {
+                bool fits = typed.Length > 0 && Words(line) is var words && typed.All(t => words.Contains(t, StringComparison.CurrentCultureIgnoreCase)) || typed.Length == 0 && (string)g.Tag == _open;
+                if (line == DriversCard && DriversList.Children.Count == 0) fits = false; // nothing to choose on this PC
+                line.Visibility = fits ? Visibility.Visible : Visibility.Collapsed; shown |= fits;
+            }
+            g.Visibility = shown ? Visibility.Visible : Visibility.Collapsed; any |= shown;
+        }
+        NoMatch.Visibility = any ? Visibility.Collapsed : Visibility.Visible; Scroll.ChangeView(null, 0, null, true);
+    }
+    void Query_TextChanged(object sender, TextChangedEventArgs e) => Show();
+
+    /// <summary>Opens a group, or the one with a setting's title (from the search box) and scrolls to that.</summary>
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
-        _find = e.Parameter as string;
-        if (_find is not null) Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
-            Texts(this).FirstOrDefault(t => t.Text == _find)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0.2 }));
+        var find = e.Parameter as string; TextBlock? at = null;
+        var group = Groups.Children.OfType<StackPanel>().FirstOrDefault(g => (string)g.Tag == find || find is not null && (at = Texts(g).FirstOrDefault(t => t.Text == find)) is not null);
+        var name = (string?)group?.Tag ?? _open;
+        List.Children.OfType<RadioButton>().First(r => (string)r.Tag == name).IsChecked = true;
+        if (at is not null) Loaded += (_, _) => DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => at.StartBringIntoView(new() { VerticalAlignmentRatio = 0.2 }));
     }
 
-    static IEnumerable<TextBlock> Texts(DependencyObject from)
+    /// <summary>Every text in a setting. From the elements themselves: a group that isn't open has nothing drawn to look through.</summary>
+    static IEnumerable<TextBlock> Texts(object? from) => from switch
     {
-        for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(from); i++)
-        {
-            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(from, i);
-            if (child is TextBlock t) yield return t;
-            foreach (var inner in Texts(child)) yield return inner;
-        }
+        TextBlock t => [t],
+        Panel p => p.Children.SelectMany(Texts),
+        Border b => Texts(b.Child),
+        ContentControl c => Texts(c.Content),
+        _ => [],
+    };
+
+    void YourPc_Click(object sender, RoutedEventArgs e) => App.Instance!.OpenPage("Setup", null);
+    static string Yours()
+    {
+        var fans = App.Instance!.Config.Pc is { } pc ? pc.Fans.Count(f => f.Value.Count > 0) : 0;
+        return "The 3D PC is drawn from this: the case, how the processor is cooled, and where each fan sits and which way it blows. " + (fans > 0 ? $"{fans} fan{(fans == 1 ? "" : "s")} placed by you." : "The places are suggested from the fans' names until you set them.");
     }
 
     void Backups_Opening(object sender, object e)
