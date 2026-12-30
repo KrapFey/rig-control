@@ -168,7 +168,7 @@ public sealed partial class OverviewPage : Page
         }
         v.Go(overview, [.. leaders], leading: true, glide: glide);
 
-        double spare = Math.Min(leftAt, w - rightAt - wide) - 34 - 44 * _scale; _paneWide = spare >= 264 ? Math.Min(spare, 350 * _scale) : 0;
+        double spare = Math.Min(leftAt, w - rightAt - wide) - 34 - 44 * _scale; _paneWide = spare >= 240 ? Math.Min(spare, 350 * _scale) : 0;
         FanPane.Width = MorePane.Width = Math.Max(1, _paneWide); FanPane.MaxHeight = MorePane.MaxHeight = Math.Max(1, room);
         OnRefreshed();
         BuildNotices(); // the view's own trouble is one
@@ -287,6 +287,8 @@ public sealed partial class OverviewPage : Page
     /// <summary>The curve a fan follows; null: its own speed, or the hardware's.</summary>
     static CurveDef? CurveOf(FanVm f) => AppI.Config.Fans.TryGetValue(f.Id, out var s) && s is { Enabled: true, Manual: null } ? AppI.Config.Curves.FirstOrDefault(c => c.Name == s.Curve) : null;
 
+    /// <summary>Little room for the lists: the names before the units.</summary>
+    bool Slim => _paneWide < 300 * _scale;
     void ShowPanes()
     {
         FanPane.Visibility = _paneWide > 0 && !AppI.Config.OverviewHidden.Contains("fans") ? Visibility.Visible : Visibility.Collapsed; MorePane.Visibility = _paneWide > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -294,13 +296,13 @@ public sealed partial class OverviewPage : Page
         var app = AppI; var fans = _live.Fans.Where(f => View?.Here(f.Id) ?? f.Present).ToList(); var hidden = app.Config.OverviewHidden;
         var main = new[] { Live.CpuSensor(app.Hub.Temps), Live.GpuSensor(app.Hub.Temps), Live.LiquidSensor(app.Hub.Temps) };
         var temps = app.Hub.Temps.Where(t => !main.Contains(t) && t.Value is not null).Take(9).ToList();
-        var key = string.Join('|', fans.Select(f => f.Id + f.Name + (CurveOf(f)?.Name ?? f.Mode))) + string.Join('|', temps.Select(t => t.Id + app.SensorLabel(t))) + string.Join('|', app.Lighting.Targets.Select(t => t.Key)) + string.Join('|', app.Peripherals.Devices.Select(d => d.Key)) + string.Join('|', hidden) + _scale;
+        var key = Slim + string.Join('|', fans.Select(f => f.Id + f.Name + (CurveOf(f)?.Name ?? f.Mode))) + string.Join('|', temps.Select(t => t.Id + app.SensorLabel(t))) + string.Join('|', app.Lighting.Targets.Select(t => t.Key)) + string.Join('|', app.Peripherals.Devices.Select(d => d.Key)) + string.Join('|', hidden) + _scale;
         if (key != _panes) { _panes = key; BuildPanes(fans, temps); }
 
         foreach (var r in _fanRows)
         {
-            Set(r.Rpm, r.Fan.Channel.Rpm is float x ? $"{x:N0} rpm" : "no reading"); Set(r.Duty, Fmt.Duty(r.Fan.Duty.Target, r.Fan.DutyKnown));
-            AutomationProperties.SetName(r.Row, $"{r.Fan.Name}, {r.Rpm.Text}, {r.Duty.Text}");
+            Set(r.Rpm, r.Fan.Channel.Rpm is float x ? Slim ? $"{x:N0}" : $"{x:N0} rpm" : Slim ? "\u2013" : "no reading"); Set(r.Duty, Fmt.Duty(r.Fan.Duty.Target, r.Fan.DutyKnown));
+            AutomationProperties.SetName(r.Row, $"{r.Fan.Name}, {r.Rpm.Text}{(Slim ? " rpm" : "")}, {r.Duty.Text}");
         }
         foreach (var (def, now) in _groups)
             Set(now, (app.Engine.CurveInputs.TryGetValue(def.Name, out var i) && def.Kind == CurveKind.Graph ? $"{i:0}°   " : "") + (app.Engine.CurveOutputs.TryGetValue(def.Name, out var o) ? $"{o:0}%" : "\u2013"));
@@ -324,7 +326,7 @@ public sealed partial class OverviewPage : Page
 
         void Fan(FanVm f)
         {
-            var (row, figures) = Line(FanList, Say(f.Name), [92, 44], f.Name, () => app.OpenPage("Cooling", f.Id)); Picks(row, () => f.Id);
+            var (row, figures) = Line(FanList, Say(f.Name), Slim ? [46, 38] : [92, 44], f.Name, () => app.OpenPage("Cooling", f.Id)); Picks(row, () => f.Id);
             ToolTipService.SetToolTip(row, f.Device); _fanRows.Add(new(f, row, figures[0], figures[1]));
         }
         foreach (var def in app.Config.Curves)
@@ -349,7 +351,7 @@ public sealed partial class OverviewPage : Page
             var (_, state) = Line(MoreList, Say("Lighting", strong: true), [0], "Open lighting", () => app.OpenPage("Lighting", null), head: true); _facts.Add((() => LightingShort.Text, state[0]));
             foreach (var t in app.Lighting.Targets.Take(8))
             {
-                var g = new Grid { Padding = new(10, 3 * k, 10, 3 * k), ColumnSpacing = 14 }; g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = new(96 * k) });
+                var g = new Grid { Padding = new(10, 3 * k, 10, 3 * k), ColumnSpacing = 14 }; g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = new((Slim ? 60 : 96) * k) });
                 var bar = new Border { Height = 8 * k, CornerRadius = new(4 * k), VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(bar, 1); g.Children.Add(Say(t.Name)); g.Children.Add(bar);
                 MoreList.Children.Add(Row(g, $"{t.Name}, lighting", () => app.OpenPage("Lighting", null))); _lights.Add((t.Key, bar));
             }
@@ -428,7 +430,8 @@ public sealed partial class OverviewPage : Page
     void ShowSuggested()
     {
         int n = View is { } v ? v.Guessed.Count(id => v.Here(id) && v.Model.Layout.Fans.GetValueOrDefault(id)?.Count > 0) : 0;
-        SuggestedButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; Set(SuggestedText, $"{n} fan place{(n == 1 ? "" : "s")} suggested");
+        SuggestedButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; PcButton.Visibility = n > 0 && ActualWidth < 1200 ? Visibility.Collapsed : Visibility.Visible; // no room for both; Change opens the same page
+        Set(SuggestedText, $"{n} fan place{(n == 1 ? "" : "s")} suggested");
     }
     void UseSuggested_Click(object sender, RoutedEventArgs e) { SuggestedButton.Flyout.Hide(); AppI.EditPc((pc, shown) => pc.Accept(shown, View!.Guessed)); ShowParts(); Arrange(); }
 

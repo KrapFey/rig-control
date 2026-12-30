@@ -32,7 +32,7 @@
         <ScrollViewer x:Name="MorePane" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,34,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel x:Name="MoreList" /></ScrollViewer>
 
         <!-- What needs attention, over the PC -->
-        <StackPanel x:Name="NoticeBox" Margin="0,68,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" Spacing="4">
+        <StackPanel x:Name="NoticeBox" Background="{ThemeResource Back}" CornerRadius="8" Margin="0,68,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" Spacing="4">
             <ScrollViewer x:Name="NoticeScroll" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="Notices" Spacing="6" />
             </ScrollViewer>

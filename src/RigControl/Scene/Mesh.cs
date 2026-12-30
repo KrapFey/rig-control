@@ -89,7 +89,7 @@ public sealed class PcModel
     {
         const int Metal = Mesh.Metal, Gloss = Mesh.Gloss, Soft = Mesh.Soft;
         var m = new Mesh(); float R = _right, B = _bottom, h = B - Top, cx = Center.X, cy = Center.Y, back = Behind, deep = 142 - back, mz = (142 + back) / 2; bool compact = Layout.Case == PcCase.Compact, white = Layout.Color == PcColor.White;
-        int shell = white ? 0xd6d8d9 : 0x2b2e31, inside = white ? 0xc3c6c8 : 0x26292c, trim = (white ? 0xf0f1f1 : 0x3b3f43) | Gloss, dark = 0x141517;
+        int shell = white ? 0xaeb1b3 : 0x2b2e31, inside = white ? 0x94989b : 0x26292c, trim = (white ? 0xc8cbcc : 0x3b3f43) | Gloss, dark = 0x141517;
         bool sides = Layout.Case == PcCase.Showcase || Layout.Fans.Values.Any(a => a.Any(s => PcLayout.PlaceOf(s) == PcPlace.Side)) || Layout.RadiatorSpots().Any(s => PcLayout.PlaceOf(s) == PcPlace.Side);
 
         // ---- the case: tray, floor, roof, front, feet

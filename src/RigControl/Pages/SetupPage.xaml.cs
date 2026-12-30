@@ -108,7 +108,7 @@ public sealed partial class SetupPage : Page
         foreach (var f in _fans)
         {
             var at = _shown.Fans.GetValueOrDefault(f.Id) ?? [];
-            var where = (at.Count == 0 ? "Not on the PC" : string.Join(", ", at.Select(Say))) + (_suggested.Contains(f.Id) ? ", suggested" : "");
+            var where = at.Count == 0 ? _suggested.Contains(f.Id) ? "No place left for it" : "Not shown" : string.Join(", ", at.Select(Say)) + (_suggested.Contains(f.Id) ? ", suggested" : "");
             var g = new Grid { ColumnSpacing = 10, Padding = new(0, 6, 0, 6) };
             g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             g.Children.Add(new StackPanel { Children = { new TextBlock { Text = $"{_fans.IndexOf(f) + 1}  {f.Name}", TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = where, Style = (Style)Application.Current.Resources["Caption"], TextWrapping = TextWrapping.Wrap } } });
