@@ -209,7 +209,11 @@ public sealed class Live
     int _listeners;
     FanEngine? _engine; // the one listened to (a rescan replaces the app's engine)
 
-    Live() => Fill();
+    Live()
+    {
+        Fill();
+        Frames.VisibleChanged += () => { if (Frames.Visible && _listeners > 0) Refresh(); }; // what was missed meanwhile
+    }
 
     void Fill()
     {
@@ -247,7 +251,8 @@ public sealed class Live
         Refresh();
     }
 
-    void OnEngine() => App.Instance!.Ui.TryEnqueue(Refresh);
+    /// <summary>Not while the window can't be seen: the engine, the tray and the history don't need the pages.</summary>
+    void OnEngine() { if (Frames.Visible) App.Instance!.Ui.TryEnqueue(Refresh); }
 
     public void Refresh()
     {

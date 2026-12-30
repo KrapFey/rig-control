@@ -672,7 +672,7 @@ public sealed partial class OverviewPage : Page
     {
         Notices.Children.Clear();
         if (View?.Problem is { } why)
-            Notices.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = "The 3D view and the history can't be drawn", Message = $"{why} It's tried again every minute; everything else works." });
+            Notices.Children.Add(new InfoBar { IsOpen = true, IsClosable = false, Severity = InfoBarSeverity.Warning, Title = "The 3D view and the history can't be drawn", Message = $"Everything else works, and it's tried again every minute. Reason: {why}" });
         var app = AppI;
 
         // A fan that stopped comes first: it's the one thing here that can't wait.

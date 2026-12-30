@@ -227,13 +227,19 @@ public sealed unsafe class Renderer
         Native.CloseHandle(timer);
     }
 
+#if UITEST
+    static readonly bool Touching = Environment.GetEnvironmentVariable("RIGCONTROL_TOUCH") == "1"; // as if the pointer never rested
+#else
+    const bool Touching = false;
+#endif
+
     void Loop(nint timer)
     {
         long last = Stopwatch.GetTimestamp(), next = last, begun = last;
         while (!_quit)
         {
             if (_paused) { _wake.WaitOne(); last = next = Stopwatch.GetTimestamp(); continue; }
-            double hz = Math.Max(24, Refresh); bool touched = _moving || Stopwatch.GetElapsedTime(Volatile.Read(ref _touched)).TotalSeconds < .5;
+            double hz = Math.Max(24, Refresh); bool touched = _moving || Touching || Stopwatch.GetElapsedTime(Volatile.Read(ref _touched)).TotalSeconds < .5;
             int n = Software ? Math.Max(1, (int)Math.Ceiling(hz / 30 - .01)) : FramePacing.Refreshes(hz, touched, Focused);
             if (_calm) _wake.WaitOne(250); // still pictures: when something is touched, and four a second for the history
             else if (n > 4) // more refreshes than Present can wait for

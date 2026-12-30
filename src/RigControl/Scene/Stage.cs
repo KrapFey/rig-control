@@ -14,7 +14,11 @@ static class Motion
 {
     static readonly Windows.UI.ViewManagement.UISettings Ui = new(); // a field: collected, it stops telling
     static Microsoft.UI.System.ThemeSettings? _theme;
+#if UITEST
+    public static bool On => Ui.AnimationsEnabled && Environment.GetEnvironmentVariable("RIGCONTROL_CALM") != "1"; // the tests don't change Windows' setting
+#else
     public static bool On => Ui.AnimationsEnabled;
+#endif
     public static bool Contrast => _theme?.HighContrast == true;
     /// <summary>One of them changed (on the UI thread).</summary>
     public static event Action? Changed;
@@ -24,8 +28,11 @@ static class Motion
     public static void Watch(Window window)
     {
         _theme = Microsoft.UI.System.ThemeSettings.CreateForWindowId(window.AppWindow.Id);
-        _theme.Changed += (_, _) => window.DispatcherQueue.TryEnqueue(() => Changed?.Invoke());
+        _theme.Changed += OnTheme;
+        window.Closed += (_, _) => { if (_theme is { } t) t.Changed -= OnTheme; _theme = null; }; // it would keep the closed window
     }
+
+    static void OnTheme(Microsoft.UI.System.ThemeSettings sender, object args) => App.Instance!.Ui.TryEnqueue(() => Changed?.Invoke());
 
     /// <summary>A part of a page comes in from a little aside, fading in; it follows the camera.</summary>
     public static void Enter(UIElement e, float x = 0, float y = 0, double seconds = .5)
@@ -98,6 +105,12 @@ public sealed class Stage : SwapChainPanel
         window.Activated += (_, e) => { if (_view != null) _view.Focused = e.WindowActivationState != WindowActivationState.Deactivated || Keep; Look(); };
         _watch.Start(); Look();
     }
+#if UITEST
+    // pixels for another scaling than this screen's
+    float DrawScale => float.TryParse(Environment.GetEnvironmentVariable("RIGCONTROL_SCALE"), System.Globalization.CultureInfo.InvariantCulture, out var s) ? s : CompositionScaleX;
+#else
+    float DrawScale => CompositionScaleX;
+#endif
     // the tests measure without taking the focus from whoever is working
 #if UITEST
     static readonly bool Keep = Environment.GetEnvironmentVariable("RIGCONTROL_FOCUSED") == "1";
@@ -124,7 +137,7 @@ public sealed class Stage : SwapChainPanel
         if (_view != null || ActualWidth < 1) return;
         Live.Instance.Attach(); Live.Instance.Refreshed += OnLive;
         Remodel();
-        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, CompositionScaleX) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true };
+        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true };
         _view.Failed += why => DispatcherQueue.TryEnqueue(() => { Problem = why; Arranged?.Invoke(); });
         Dress(); ShowBand(); Push(); Pause(); _view.Start();
     }
@@ -148,6 +161,7 @@ public sealed class Stage : SwapChainPanel
         _watch.Stop(); _rings.Stop(); _cover.Stop(); _window = null;
         if (_view is null) return;
         Live.Instance.Refreshed -= OnLive; Live.Instance.Detach();
+        try { Native.SetSwapChain(this, 0); } catch (Exception e) { App.Log($"3D view: {e.Message}"); } // the panel would keep the graphics device
         _view.Stop(); _view = null;
     }
 
@@ -155,7 +169,7 @@ public sealed class Stage : SwapChainPanel
     {
         if (_view is null) { Begin(); return; }
         if (ActualWidth < 1 || ActualHeight < 1) return;
-        _view.Scale = CompositionScaleX; _view.Width = (float)ActualWidth; _view.Height = (float)ActualHeight; _view.Touch();
+        _view.Scale = DrawScale; _view.Width = (float)ActualWidth; _view.Height = (float)ActualHeight; _view.Touch();
         ShowBand(); Arranged?.Invoke();
     }
 
