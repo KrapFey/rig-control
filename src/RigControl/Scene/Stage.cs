@@ -342,7 +342,7 @@ static class Shots
         if (part is null && several) at.Clear(); // all over the PC: all of it
         if (at.Count == 0) at.AddRange(m.Corners());
         var side = part is null && !several && only is { } one ? one : part is PcPlace.Top or PcPlace.Bottom or PcPlace.Rear or PcPlace.Side or PcPlace.Front && !several ? part.Value : PcPlace.Cpu;
-        var (pitch, yaw) = side switch { PcPlace.Top => (16f, 24f), PcPlace.Bottom => (-22f, 24f), PcPlace.Rear => (4f, 48f), PcPlace.Side => (3f, 16f), PcPlace.Front => (3f, 40f), _ => part is PcPlace.Gpu ? (-9f, 26f) : (-1f, 34f) };
+        var (pitch, yaw) = side switch { PcPlace.Top => (16f, 24f), PcPlace.Bottom => (-22f, 24f), PcPlace.Rear => (4f, 48f), PcPlace.Side => (3f, 16f), PcPlace.Front => (3f, 40f), _ => part is PcPlace.Gpu ? (-9f, 26f) : m.Layout.Cooler == PcCooler.Liquid ? (2f, 10f) : (-1f, 34f) };
         var mid = (at.Aggregate(Vector3.Min) + at.Aggregate(Vector3.Max)) / 2;
         return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, mid), at, w, h, free.Y, free.W, free.Z - free.X, 260);
     }
