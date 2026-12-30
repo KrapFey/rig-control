@@ -216,12 +216,15 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         Unloaded += (_, _) =>
         {
             _covered.Stop(); _calibration?.Cancel();
-            if (View is { } v) { v.Arranged -= LayoutPanels; v.Lit = null; }
+            if (View is { } v) v.Arranged -= LayoutPanels;
             Live.Instance.Refreshed -= OnLive; Live.Instance.Detach();
         };
     }
 
     /// <summary>"curve:Name" selects that curve; a fan id opens that fan's settings; "sensors" opens the Sensors view.</summary>
+    /// <summary>What this page did to the PC ends before the next page arranges it (a page is unloaded only after the next has loaded).</summary>
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) { if (View is { } v) { v.Arranged -= LayoutPanels; v.Lit = null; } }
+
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {
         if (e.Parameter is not string p) return;
@@ -309,20 +312,25 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         OnLive();
     }
 
-    /// <summary>The camera goes to the part that the curve's temperature comes from.</summary>
-    static void LookAt(CurveTab? c)
+    /// <summary>The camera goes to the part that the curve's temperature comes from and the curve's fans, which are lit; or to the open fan.</summary>
+    void LookAt(CurveTab? c)
     {
-        if (View is not { } v) return;
+        if (View is not { } v || ActualWidth < 1) return;
         var kind = c?.Def is { Kind: CurveKind.Graph, Source: { } id } ? CoolingPresets.KindOf(id, SensorName(id)) : SensorKind.Other;
-        var m = v.Model;
-        v.Go(kind switch { SensorKind.Cpu => Shots.Cpu(m, v.Lift), SensorKind.Gpu => Shots.Gpu(m, v.Lift), SensorKind.Liquid => Shots.Liquid(m, v.Lift), _ => Shots.Case(m, v.Lift) }, [], leading: false);
+        PcPlace? part = kind switch { SensorKind.Cpu => PcPlace.Cpu, SensorKind.Gpu => PcPlace.Gpu, SensorKind.Liquid => v.Model.Layout.Cooler == PcCooler.Air ? PcPlace.Cpu : v.Model.Layout.Radiator, _ => null };
+        List<string> fans = [.. v.Model.FanIds.Where(f => f.Length > 0 && Cfg.Fans.GetValueOrDefault(f) is { Enabled: true } s && s.Curve == c?.Title)];
+        if (_fan is { } open && !_sensors) (part, fans) = (null, [open.Live.Id]);
+        _lit = _sensors || fans.Count == 0 ? null : string.Join('|', fans); v.Lit = _lit;
+        double right = ActualWidth - (FanCard.Visibility == Visibility.Visible ? FanPanelWidth + 14 : 26), left = Math.Min(44 + CurvesColumn.Width + 40, right - 260), foot = v.FooterHeight + TrayRow.Height.Value;
+        v.Go(Shots.About(v.Model, part, fans, (float)ActualWidth, (float)ActualHeight, new((float)left, 66, (float)right, (float)(ActualHeight - foot - 14))), [], leading: false);
     }
+    string? _lit;
 
     // ---- the strips
 
     void Strip_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is FanStrip s) ShowFan(s.Live); }
     void Strip_Entered(object sender, PointerRoutedEventArgs e) { if (View is { } v && (sender as FrameworkElement)?.DataContext is FanStrip s) v.Lit = s.Live.Id; }
-    void Strip_Exited(object sender, PointerRoutedEventArgs e) { if (View is { } v) v.Lit = null; }
+    void Strip_Exited(object sender, PointerRoutedEventArgs e) { if (View is { } v) v.Lit = _lit; }
     void Key_Checked(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is CurveKey k) k.Press(); }
 
     // ---- the selected fan

@@ -9,8 +9,7 @@ namespace RigControl.Pages;
 
 /// <summary>
 /// Your PC: the case's shape, the cooler, and which fan is where. A fan is chosen in the list and put on a place by
-/// clicking it on the PC. Two fans change places when
-/// one is put where the other is. Everything starts from a suggestion and nothing is saved before Save.
+/// clicking it on the PC, or dragged there. Two fans change places when one is put where the other is. Everything starts from a suggestion and nothing is saved before Save.
 /// </summary>
 public sealed partial class SetupPage : Page
 {
@@ -45,12 +44,15 @@ public sealed partial class SetupPage : Page
         Unloaded += (_, _) =>
         {
             _spun.Stop();
-            if (View is { } v) { v.Arranged -= Place; v.Trying = null; v.Lit = null; v.Band = true; }
+            if (View is { } v) v.Arranged -= Place;
             Live.Instance.Detach();
         };
     }
 
-    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) => _wanted = e.Parameter as string;
+    /// <summary>What this page did to the PC ends before the next page arranges it (a page is unloaded only after the next has loaded).</summary>
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) { if (View is { } v) { v.Arranged -= Place; v.Trying = null; v.Lit = null; v.Band = true; } }
+
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) { _wanted = e.Parameter as string; _listed = _wanted is not null; }
 
     void Start(PcLayout? from) => _chosen = from is null ? new() { Skipped = true, RingsShowLighting = AppI.Config.Pc?.RingsShowLighting ?? false } : Copy(from);
     static PcLayout Copy(PcLayout l) => System.Text.Json.JsonSerializer.Deserialize<PcLayout>(System.Text.Json.JsonSerializer.Serialize(l))!;
@@ -137,7 +139,10 @@ public sealed partial class SetupPage : Page
     void Place()
     {
         if (View is not { ActualWidth: > 1 } v || v.Trying is null) return;
-        var m = v.Model; v.Go(Shots.Setup(m), [], leading: false, tilt: false);
+        float w = (float)v.ActualWidth, h = (float)v.ActualHeight; bool beside = w >= 1200;
+        if ((ChosenFan.Parent == Side) != beside) { ((Microsoft.UI.Xaml.Controls.Panel)ChosenFan.Parent).Children.Clear(); (beside ? Side : Under).Children.Add(ChosenFan); }
+        float left = 450, right = w - (beside ? 310 : 24);
+        var m = v.Model; v.Go(Shots.Setup(m, w, h, 78, h - 26, right - left, ((left + right) / 2 - w / 2) / w), [], leading: false, tilt: false);
         var spots = m.Spots.Select(s => (s.Id, At: s.At + s.Normal * s.Depth * .8f)).Append(("gpu1", new System.Numerics.Vector3(-70, 72, 45))).ToList();
         if (!spots.Select(s => s.Item1).SequenceEqual(_buttons.Select(b => b.spot)))
         {
@@ -156,7 +161,8 @@ public sealed partial class SetupPage : Page
     /// <summary>Each place says who's there: the fan's number in the list, filled in for the chosen fan.</summary>
     void Mark()
     {
-        var fan = Selected; if (View is { } v && IsLoaded) v.Lit = fan is not null && _shown.Fans.GetValueOrDefault(fan.Id)?.Any(s => PcLayout.PlaceOf(s) is not PcPlace.Pump and not PcPlace.Gpu) == true ? fan.Id : null;
+        var fan = Selected; if (FanList.SelectedItem is ListViewItem { IsLoaded: true } row) row.StartBringIntoView(new() { VerticalAlignmentRatio = double.NaN }); ChosenName.Text = fan is null ? "" : $"{_fans.IndexOf(fan) + 1}  {fan.Name}"; ChosenFan.Visibility = fan is null ? Visibility.Collapsed : Visibility.Visible;
+        if (View is { } v && IsLoaded) v.Lit = fan is not null && _shown.Fans.GetValueOrDefault(fan.Id)?.Any(s => PcLayout.PlaceOf(s) is not PcPlace.Pump and not PcPlace.Gpu) == true ? fan.Id : null;
         var res = Application.Current.Resources;
         foreach (var (spot, b) in _buttons)
         {
@@ -165,11 +171,11 @@ public sealed partial class SetupPage : Page
             b.Background = (Brush)res[mine ? "Ink" : "Back"]; b.Foreground = (Brush)res[mine ? "OnInk" : "Ink"]; b.BorderBrush = (Brush)res[here.Count > 0 ? "Ink" : "Muted"]; b.Opacity = here.Count > 0 ? 1 : .8; b.BorderThickness = new(_from == spot ? 4 : 2);
             b.IsEnabled = fan is not null;
             var who = here.Count == 0 ? "no fan" : string.Join(", ", here.Select(f => f.Name));
-            AutomationProperties.SetName(b, $"{Say(spot)}: {who}"); ToolTipService.SetToolTip(b, $"{Say(spot)}: {who}" + (fan is null ? "" : mine ? _listed || _from == spot ? $"\nClick to take {fan.Name} off" : $"\nClick to pick {fan.Name} up" : here.Count > 0 && !_listed && _from is null ? $"\nClick to pick {here[0].Name} up" : here.Count > 0 ? $"\nClick to swap it with {fan.Name}" : $"\nClick to put {fan.Name} here"));
+            AutomationProperties.SetName(b, $"{Say(spot)}: {who}"); ToolTipService.SetToolTip(b, $"{Say(spot)}: {who}" + (fan is null ? "" : mine ? _listed || _from == spot ? $"\nClick to take {fan.Name} off" : $"\nClick to pick {fan.Name} up" : here.Count > 0 && !_listed && _from is null ? $"\nClick to pick {here[0].Name} up" : here.Count > 0 ? $"\nClick to swap it with {fan.Name}" : _listed || _from is not null ? $"\nClick to put {fan.Name} here" : "\nChoose a fan first"));
         }
     }
 
-    string? _from; bool _listed = true, _dragged; // the place a fan was picked up from on the PC; or it was chosen in the list
+    string? _from; bool _listed, _dragged; // the place a fan was picked up from on the PC; or it was chosen in the list
 
     void Put(string spot)
     {
@@ -177,6 +183,7 @@ public sealed partial class SetupPage : Page
         if (Selected is not { } fan) return;
         bool mine = _shown.Fans.GetValueOrDefault(fan.Id)?.Contains(spot) == true;
         if (here is not null && !armed) { _showing = true; FanList.SelectedIndex = _fans.IndexOf(mine ? fan : here); _showing = false; _from = spot; Chosen.Fan = Selected?.Id; Mark(); return; }
+        if (!armed) return; // an empty place, and no fan picked for it
         if (mine) _chosen.LeavePlace(fan.Id, spot, _shown); else _chosen.SetPlace(fan.Id, spot, _shown, _from, also: Several.IsChecked == true);
         _from = null; _listed = Several.IsChecked == true; Show();
     }

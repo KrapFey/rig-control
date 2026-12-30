@@ -70,8 +70,6 @@ public sealed class Stage : SwapChainPanel
     public PcLayout? Trying { get; set { field = value; Remodel(); } }
 
     public Shot Shot { get; private set; } = Shots.Overview(new(new()), 1360, 860, 60, 540, 900);
-    /// <summary>How far the middle of the free part, between the title bar and the history, is above the window's.</summary>
-    public float Lift => (float)(60 - BandHeight - FooterHeight) / 2;
     /// <summary>The view's size and the band's place at its foot; a low window gets lower ones.</summary>
     public double FooterHeight => ActualHeight < 760 ? 56 : 72;
     public double BandHeight => Math.Clamp(ActualHeight * .28, 176, 240);
@@ -303,44 +301,50 @@ public sealed class Stage : SwapChainPanel
     }
 }
 
-/// <summary>Where the camera stands for what's looked at. Lift: how far the free part of the window is from its middle.</summary>
+/// <summary>Where the camera stands for what's looked at.</summary>
 static class Shots
 {
     /// <summary>The PC as large as the free part of the window lets it be: between two heights, and no wider than given.</summary>
-    public static Shot Overview(PcModel m, float w, float h, float top, float bottom, float widest, float x = 0) => Fit(new(-2, 30, x, 0, 0, m.Center), m, w, h, top, bottom, widest);
+    public static Shot Overview(PcModel m, float w, float h, float top, float bottom, float widest, float x = 0) => Fit(new(-2, 30, x, 0, 0, m.Center), m.Corners(), w, h, top, bottom, widest);
 
     /// <summary>Where in the window the PC is.</summary>
-    public static (Vector2 Lo, Vector2 Hi) Bounds(Shot s, PcModel m, float w, float h)
+    public static (Vector2 Lo, Vector2 Hi) Bounds(Shot s, PcModel m, float w, float h) => Bounds(s, m.Corners(), w, h);
+    static (Vector2 Lo, Vector2 Hi) Bounds(Shot s, IEnumerable<Vector3> of, float w, float h)
     {
         var vp = s.Matrix(w, h, out _); Vector2 lo = new(1e9f), hi = new(-1e9f);
-        foreach (var c in m.Corners()) { var p = Shot.Project(vp, c, w, h); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+        foreach (var c in of) { var p = Shot.Project(vp, c, w, h); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
         return (lo, hi);
     }
 
-    static Shot Fit(Shot s, PcModel m, float w, float h, float top, float bottom, float widest)
+    static Shot Fit(Shot s, IEnumerable<Vector3> of, float w, float h, float top, float bottom, float widest, float nearest = 300)
     {
-        float far = -4000, near = 300;
-        for (int i = 0; i < 24; i++) { float z = (far + near) / 2; var (lo, hi) = Bounds(s with { Z = z }, m, w, h); if (hi.Y - lo.Y > (bottom - top) || hi.X - lo.X > widest) near = z; else far = z; }
-        s = s with { Z = far };
-        for (int i = 0; i < 3; i++) { var (lo, hi) = Bounds(s, m, w, h); s = s with { Y = s.Y + (top + bottom - lo.Y - hi.Y) / 2 }; }
+        of = [.. of]; float far = -4000, near = nearest;
+        for (int i = 0; i < 24; i++) { float z = (far + near) / 2; var (lo, hi) = Bounds(s with { Z = z }, of, w, h); if (hi.Y - lo.Y > (bottom - top) || hi.X - lo.X > widest) near = z; else far = z; }
+        s = s with { Z = far }; float middle = (s.X + .5f) * w;
+        for (int i = 0; i < 3; i++) { var (lo, hi) = Bounds(s, of, w, h); s = s with { Y = s.Y + (top + bottom - lo.Y - hi.Y) / 2, X = s.X + (middle - (lo.X + hi.X) / 2) / w }; }
         return s;
     }
-    public static Shot Setup(PcModel m) => new(9, 27, .17f, 20, -557, m.Center);
-    public static Shot Cpu(PcModel m, float lift) => new(5, 15, .30f, lift - 14, 242, m.Middle(PcPlace.Cpu) + new Vector3(30, -10, 0));
-    public static Shot Gpu(PcModel m, float lift) => new(30, 20, .30f, lift, 66, m.Middle(PcPlace.Gpu));
-    public static Shot Case(PcModel m, float lift) => new(6, 50, .30f, lift, -660, m.Center + new Vector3(30, 0, 0));
-    /// <summary>The radiator, from the side its fans can be seen from; with an air cooler the CPU's.</summary>
-    public static Shot Liquid(PcModel m, float lift)
+    public static Shot Setup(PcModel m, float w, float h, float top, float bottom, float widest, float x) => Fit(new(9, 27, x, 0, 0, m.Center), m.Corners(), w, h, top, bottom, widest);
+
+    /// <summary>
+    /// A part and its fans, as near as the free part of the window lets them be: the CPU's cooler, the graphics card or the
+    /// radiator with every fan of the curve, wherever those are; without a part the fans alone, or the whole PC.
+    /// </summary>
+    /// <param name="free">Left, top, right, bottom of what nothing covers.</param>
+    public static Shot About(PcModel m, PcPlace? part, IReadOnlyCollection<string> fans, float w, float h, Vector4 free)
     {
-        if (m.Layout.Cooler == PcCooler.Air) return Cpu(m, lift);
-        var at = m.Middle(m.Layout.Radiator, radiatorOnly: true);
-        return m.Layout.Radiator switch
-        {
-            PcPlace.Top => new(40, 12, .30f, lift - 25, 7, at + new Vector3(0, 60, 0)),
-            PcPlace.Bottom => new(-32, 14, .30f, lift, -44, at),
-            PcPlace.Side => new(6, 12, .29f, lift, -161, at),
-            PcPlace.Rear => new(8, -34, .30f, lift, 44, at),
-            _ => new(6, 48, .30f, lift, -191, at),
-        };
+        var at = new List<Vector3>(); void Box(Vector3 mid, Vector3 half) { foreach (var x in (int[])[-1, 1]) foreach (var y in (int[])[-1, 1]) foreach (var z in (int[])[-1, 1]) at.Add(mid + half * new Vector3(x, y, z)); }
+        void Fan(Spot f, float room) => Box(f.At, (f.X.Abs() + f.Y.Abs()) * f.Size * .5f + f.Normal.Abs() * f.Depth + new Vector3(room));
+        if (part is PcPlace.Cpu) Box(m.Middle(PcPlace.Cpu), new(95, 85, 70)); else if (part is PcPlace.Gpu && !m.Layout.NoCard) Box(m.Middle(PcPlace.Gpu), new(m.Layout.ShortCard ? 130 : 200, 45, 75));
+        else if (part is { } p) foreach (var f in m.Spots.Where(f => m.Layout.RadiatorSpots().Contains(f.Id))) Fan(f, 20);
+        PcPlace? only = null; bool several = false;
+        for (int i = 0; i < m.Fans.Length; i++) if (m.Fans[i].Id != "wait" && fans.Contains(m.FanIds[i])) { Fan(m.Fans[i], part is null && fans.Count == 1 ? 45 : 8); several |= only is { } o && o != m.Fans[i].Place; only = m.Fans[i].Place; }
+        if (part is null && several) at.Clear(); // all over the PC: all of it
+        if (at.Count == 0) at.AddRange(m.Corners());
+        var side = part is null && !several && only is { } one ? one : part is PcPlace.Top or PcPlace.Bottom or PcPlace.Rear or PcPlace.Side or PcPlace.Front && !several ? part.Value : PcPlace.Cpu;
+        var (pitch, yaw) = side switch { PcPlace.Top => (16f, 24f), PcPlace.Bottom => (-22f, 24f), PcPlace.Rear => (4f, 48f), PcPlace.Side => (3f, 16f), PcPlace.Front => (3f, 40f), _ => part is PcPlace.Gpu ? (-9f, 26f) : (-1f, 34f) };
+        var mid = (at.Aggregate(Vector3.Min) + at.Aggregate(Vector3.Max)) / 2;
+        return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, mid), at, w, h, free.Y, free.W, free.Z - free.X, 260);
     }
+    static Vector3 Abs(this Vector3 v) => Vector3.Abs(v);
 }

@@ -57,9 +57,12 @@ public sealed partial class OverviewPage : Page
         Motion.Enter(History, y: 24);
     }
 
+    /// <summary>What this page did to the PC ends before the next page arranges it (a page is unloaded only after the next has loaded).</summary>
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) { if (View is { } v) { v.Arranged -= Arrange; v.Lit = null; } }
+
     void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        if (View is { } v) { v.Arranged -= Arrange; v.Lit = null; }
+        if (View is { } v) v.Arranged -= Arrange;
         _live.Refreshed -= OnRefreshed;
         AppI.UpdateFound -= BuildNotices;
         AppI.NotesChanged -= BuildNotices;
@@ -234,7 +237,7 @@ public sealed partial class OverviewPage : Page
                 Set(r.Value, turning.Count > 0 ? $"{turning.Average(f => f.Channel.Rpm!.Value):N0} rpm" : fans.Any(f => f.DutyKnown) ? $"{fans.Where(f => f.DutyKnown).Average(f => f.Duty.Target):0}%" : "\u2013");
                 var known = fans.Where(f => f.DutyKnown).ToList(); var modes = fans.Select(f => f.Mode.StartsWith("Manual") ? "fixed" : f.Mode).Distinct().ToList();
                 bool guess = View is { } v && fans.Any(f => v.Guessed.Contains(f.Id));
-                var detail = string.Join(", ", new[] { fans.Count > 1 ? $"{fans.Count} fans" : null, known.Count > 0 ? $"{known.Average(f => f.Duty.Target):0}%" : null, modes.Count == 1 ? modes[0] : null, guess ? "place suggested" : null }.OfType<string>());
+                var detail = string.Join(", ", new[] { fans.Count > 1 ? $"{fans.Count} fans" : null, known.Count > 0 ? $"{known.Average(f => f.Duty.Target):0}%" : null, guess ? "suggested" : modes.Count == 1 ? modes[0] : null }.OfType<string>());
                 if (r.Detail is not null) Set(r.Detail, detail);
                 r.Box.Tag ??= Tip(r.Box); ((TextBlock)r.Box.Tag).Text = string.Join("\n", fans.Select(f => $"{f.Name}: {f.Channel.Rpm:0} rpm")) + (guess ? fans.Count > 1 ? "\nSome of their places are only suggested. Set them under Your PC, or in the fan's settings." : "\nIts place is only suggested. Set it under Your PC, or in the fan's settings." : "");
                 AutomationProperties.SetName(r.Box, $"{r.Name}, {r.Value.Text}, {detail}");

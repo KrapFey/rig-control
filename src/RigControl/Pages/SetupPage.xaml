@@ -17,6 +17,9 @@
         <!-- A button on each place a fan can go, over the PC behind (Place) -->
         <Canvas x:Name="Spots" />
 
+        <!-- The chosen fan, beside the PC where there's room, else under the list -->
+        <StackPanel x:Name="Side" Width="250" HorizontalAlignment="Right" Margin="0,76,38,0" />
+
         <Grid x:Name="Panel" Width="400" HorizontalAlignment="Left" Margin="34,68,0,0" RowSpacing="14">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
@@ -61,8 +64,13 @@
                         <TextBlock x:Name="FansHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8" />
                         <ListView x:Name="FanList" SelectionMode="Single" SelectionChanged="FanList_SelectionChanged" Margin="-12,0,0,0"
                                   ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Fans" />
-                        <CheckBox x:Name="Several" Content="The chosen fan's channel drives several: add places" Margin="0,6,0,0" />
-                        <c:FanPlace x:Name="Chosen" Margin="0,8,0,0" />
+                        <StackPanel x:Name="Under">
+                            <StackPanel x:Name="ChosenFan" Spacing="10" Margin="0,14,0,0">
+                                <TextBlock x:Name="ChosenName" Style="{StaticResource Step}" Margin="0" TextTrimming="CharacterEllipsis" />
+                                <c:FanPlace x:Name="Chosen" />
+                                <CheckBox x:Name="Several" Content="Add places to this fan" ToolTipService.ToolTip="For one channel that drives several fans: the places you click are added to it" />
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
