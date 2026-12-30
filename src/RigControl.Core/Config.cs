@@ -107,6 +107,8 @@ public sealed class AppConfig
     /// <summary>The overview's cards in order; one that isn't named comes after them.</summary>
     public List<string> OverviewOrder { get; set; } = [];
     public List<string> OverviewHidden { get; set; } = [];
+    /// <summary>The 3D PC on the overview (Your PC); null = never set up, so it's a guess. Older versions leave this out.</summary>
+    public PcLayout? Pc { get; set; }
     /// <summary>Where the main window was when it last closed; null = the default size.</summary>
     public WindowPlacement? Window { get; set; }
     /// <summary>Per-device driver: device key (e.g. "nzxt-hue2/&lt;serial&gt;") -> "liquidctl". Missing = built-in.</summary>

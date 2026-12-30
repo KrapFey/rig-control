@@ -1890,6 +1890,76 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     Directory.Delete(dir, true);
 }
 
+// --- the overview's hour of history: gaps stay gaps, nothing is made up
+{
+    var hist = new SensorHistory();
+    Check(hist.Last == -1 && hist.Range(0, 180) is null && float.IsNaN(hist.At(0, 5)), "history: empty at first");
+    for (int t = 1000; t < 1010; t++) hist.Add(t, t - 960, 50, null, 30);
+    hist.Add(1015, 60, null, null, 30); // five seconds missed
+    Check(hist.At(0, 1009) == 49 && float.IsNaN(hist.At(0, 1012)) && hist.At(0, 1015) == 60, "history: seconds that were skipped are a gap");
+    Check(float.IsNaN(hist.At(2, 1005)) && hist.Range(2, 3600) is null && float.IsNaN(hist.At(1, 1015)), "history: a sensor without a reading is a gap");
+    Check(hist.Range(0, 3600) == (40f, 60f) && hist.Range(0, 1) == (60f, 60f), "history: lowest and highest of the seconds asked for");
+    var c = new float[3]; hist.Columns(0, 1008, 4, c);
+    Check(c[0] == 48.5f && c[1] == 60 && float.IsNaN(c[2]), "history: columns average what's there and stay empty where nothing is");
+    hist.Add(900, 99); hist.Add(1015, 61);
+    Check(hist.Last == 1015 && hist.At(0, 1015) == 61 && float.IsNaN(hist.At(0, 900)), "history: time never goes back; the same second again replaces it");
+    hist.Add(1015 + 20 * 3600, 42); // a long sleep
+    Check(hist.Range(0, 3600) == (42f, 42f) && float.IsNaN(hist.At(0, 1015)) && hist.First == 1000, "history: after a long sleep only the new reading is left");
+    for (long t = 100_000; t < 110_000; t++) hist.Add(t, t % 100);
+    Check(hist.At(0, 109_999 - 3599) == (109_999 - 3599) % 100 && float.IsNaN(hist.At(0, 109_999 - 3700)), "history: a full hour is kept, and no more");
+    long before = GC.GetAllocatedBytesForCurrentThread();
+    for (long t = 110_000; t < 120_000; t++) hist.Add(t, 1, 2, 3, 4);
+    Check(GC.GetAllocatedBytesForCurrentThread() - before < 1000, "history: recording takes no new memory");
+}
+
+// --- frame pacing: whole refreshes, 60 to 83 frames a second when nothing is touched
+{
+    double Fps(double hz, bool touched = false, bool focused = true) => hz / FramePacing.Refreshes(hz, touched, focused);
+    Check(Fps(165) == 82.5 && Fps(144) == 72 && Fps(120) == 60 && Fps(240) == 80 && Fps(360) == 72 && Fps(60) == 60 && Fps(75) == 75, "pacing: 60 to 83 when nothing is touched");
+    Check(Fps(90) == 90 && Fps(100) == 50 && Fps(59.94) == 59.94, "pacing: never far below 60 on a screen in between");
+    Check(new[] { 60d, 144, 165, 360 }.All(hz => Fps(hz, touched: true) == hz), "pacing: every refresh while touched");
+    Check(Fps(165, focused: false) is > 25 and < 31 && Fps(60, true, false) == 30 && Fps(0) == 0, "pacing: about 30 behind another window");
+}
+
+// --- your PC: guesses by name, the saved layout as it is, and room made on a spot
+{
+    List<StarterFan> fans = [new("/lpc/0", "CPU fan", "Board"), new("/x/1", "Pump", "AIO"), new("/x/2", "Fan 1", "AIO"), new("/x/3", "Fan 2", "AIO"),
+        new("/h/4", "Front 1", "Hub"), new("/h/5", "Front 2", "Hub"), new("/lpc/7", "Rear exhaust", "Board"), new("/gpu-nvidia/0/1", "GPU Fan 1", "Card"), new("/lpc/8", "Fan #5", "Board")];
+    var g = PcLayout.Resolve(null, fans, "AIO", out var guessed);
+    string At(string id) => string.Join(",", g.Fans[id]);
+    Check(g is { Cooler: PcCooler.Liquid, Radiator: PcPlace.Top, RadiatorFans: 2 } && At("/x/1") == "pump1" && At("/x/2") == "top2" && At("/x/3") == "top3", "your PC: the cooler's fans go on the radiator, its pump on the CPU");
+    Check(At("/lpc/0") == "cpu1" && At("/h/4") == "front1" && At("/h/5") == "front2" && At("/lpc/7") == "rear1" && At("/gpu-nvidia/0/1") == "gpu1" && At("/lpc/8") == "front3", "your PC: names say where a fan is; the rest fill free spots");
+    Check(guessed.Count == fans.Count, "your PC: all of it is marked as a guess before the setup");
+    g = PcLayout.Resolve(null, [new("/lpc/0", "CPU Fan", "Board"), new("/lpc/1", "AIO Pump", "Board")], null, out _);
+    Check(g.Cooler == PcCooler.Liquid && At("/lpc/0") == "top2,top3", "your PC: with a pump and no other fan for the radiator, the CPU header drives it");
+    g = PcLayout.Resolve(null, [new("/lpc/0", "CPU Fan", "Board"), .. Enumerable.Range(1, 20).Select(i => new StarterFan($"/lpc/{i}", $"Fan #{i}", "Board"))], null, out _);
+    var used = g.Fans.Values.SelectMany(a => a).Where(a => !PcLayout.Shared(a)).ToList();
+    Check(g.Cooler == PcCooler.Air && used.Count == used.Distinct().Count() && g.Fans.Count == 21 && g.Fans["/lpc/20"].Count == 0, "your PC: no spot is given twice, and fans beyond the spots stay out of the picture");
+
+    var mine = new PcLayout { Case = PcCase.Showcase, Cooler = PcCooler.Liquid, Radiator = PcPlace.Side, RadiatorFans = 3, Fans = new() { ["/h/4"] = ["bottom1", "bottom2"], ["/h/5"] = [], ["gone"] = ["rear1"] } };
+    g = PcLayout.Resolve(mine, fans, "AIO", out guessed);
+    Check(g is { Case: PcCase.Showcase, Radiator: PcPlace.Side } && At("/h/4") == "bottom1,bottom2" && At("/h/5") == "" && !guessed.Contains("/h/4") && !guessed.Contains("/h/5") && guessed.Contains("/lpc/7") && At("/lpc/7") == "rear1",
+        "your PC: what was set stays, a fan put nowhere stays nowhere, and only new fans are guessed");
+    Check(mine.Fans.Count == 3, "your PC: showing it doesn't change the saved layout");
+    mine.Toggle("/h/5", "bottom1"); mine.Toggle("a", "cpu1"); mine.Toggle("b", "cpu1");
+    Check(mine.Fans["/h/4"].SequenceEqual(["bottom2"]) && mine.Fans["/h/5"].SequenceEqual(["bottom1"]) && mine.Fans["a"].Contains("cpu1") && mine.Fans["b"].Contains("cpu1"), "your PC: a case spot holds one fan, the CPU's can hold more");
+    mine.Toggle("/h/5", "bottom1");
+    Check(mine.Fans["/h/5"].Count == 0, "your PC: the same spot again takes it off");
+    foreach (var kind in Enum.GetValues<PcCase>())
+        foreach (var (place, most) in PcLayout.RadiatorPlaces(kind))
+            for (int n = 1; n <= most; n++)
+                if (new PcLayout { Case = kind, Cooler = PcCooler.Liquid, Radiator = place, RadiatorFans = n }.RadiatorSpots().Count != n) Check(false, $"your PC: a radiator of {n} at the {place} of a {kind}");
+    Check(PcLayout.Resolve(new PcLayout { Case = PcCase.Showcase, Cooler = PcCooler.Liquid, Radiator = PcPlace.Front, RadiatorFans = 9 }, fans, null, out _) is { Radiator: PcPlace.Top, RadiatorFans: 3 }, "your PC: a radiator where the case has no room goes to the top");
+
+    // An older config has no Pc; an older version leaves out what it doesn't know (as this one does here).
+    Check(AppConfig.FromSnapshot("""{ "Curves": [ { "Name": "CPU" } ], "HotAlert": 90 }""") is { Pc: null, HotAlert: 90, Curves.Count: 1 }, "config: one from before Your PC loads as it was");
+    Check(!new AppConfig().Snapshot().Contains("\"Pc\""), "config: nothing about it is written until it's set up");
+    var c = new AppConfig { Pc = mine, HotAlert = 88 };
+    var again = AppConfig.Load(WriteTemp(c));
+    Check(again.Pc is { Case: PcCase.Showcase, Radiator: PcPlace.Side, RadiatorFans: 3 } && again.Pc.Fans["/h/4"].SequenceEqual(["bottom2"]) && again.Snapshot() == c.Snapshot(), "config: Your PC is saved and loaded");
+    Check(AppConfig.FromSnapshot(c.Snapshot().Replace("\"Pc\"", "\"FromANewerVersion\"")) is { Pc: null, HotAlert: 88 }, "config: a version that doesn't know a setting loads the rest");
+}
+
 Console.WriteLine(failed == 0 ? "\nall checks passed" : $"\n{failed} check(s) FAILED");
 return failed == 0 ? 0 : 1;
 

@@ -7,6 +7,8 @@ namespace RigControl.Core;
 public static class Demo
 {
     public static bool On { get; set; }
+    /// <summary>Another PC to show: "air" (no liquid cooling) or "many" (14 fans, 7 curves).</summary>
+    public static string Variant { get; set; } = "";
 
     static readonly DateTime Start = DateTime.UtcNow;
     static double T => (DateTime.UtcNow - Start).TotalSeconds;
@@ -28,7 +30,8 @@ public static class Demo
         }
     }
 
-    static readonly List<(TempSensor sensor, double baseTemp, double swing, double period)> Temps =
+    static IEnumerable<(TempSensor sensor, double baseTemp, double swing, double period)> Temps => Variant == "air" ? AllTemps.Where(t => t.sensor.Name != "Liquid") : AllTemps;
+    static readonly List<(TempSensor sensor, double baseTemp, double swing, double period)> AllTemps =
     [
         (new("/demo/cpu/temperature/0", "CPU Package", "CPU"), 52, 9, 47),
         (new("/demo/cpu/temperature/1", "Core Max", "CPU"), 55, 10, 47),
@@ -40,7 +43,11 @@ public static class Demo
         (new("/demo/nvme/temperature/0", "Composite", "NVMe SSD"), 39, 3, 100),
     ];
 
-    static readonly List<DemoFan> Fans =
+    static List<DemoFan> Fans => Variant switch { "air" => AirFans, "many" => ManyFans, _ => UsualFans };
+    static readonly List<DemoFan> AirFans = [new("/demo/fan/0", "CPU fan", "Motherboard", 1900), new("/demo/fan/4", "Front 1", "Fan hub", 1500), new("/demo/fan/5", "Front 2", "Fan hub", 1500), new("/demo/fan/7", "Rear", "Motherboard", 1400)];
+    static readonly List<DemoFan> ManyFans = [.. Usual(), new("/demo/gpu/fan/1", "GPU Fan 1", "Graphics card", 2100), .. Enumerable.Range(8, 5).Select(i => new DemoFan($"/demo/fan/{i}", $"Fan #{i} on the second controller", "Fan hub 2", 1500))];
+    static readonly List<DemoFan> UsualFans = Usual();
+    static List<DemoFan> Usual() =>
     [
         new("/demo/fan/0", "CPU fan", "Motherboard", 1900),
         new("/demo/fan/1", "Pump", "AIO cooler", 2800),
@@ -66,7 +73,23 @@ public static class Demo
     }
 
     /// <summary>A config that puts the demo fans on curves, so the dashboard looks like a set-up PC.</summary>
-    public static AppConfig Config() => new()
+    public static AppConfig Config()
+    {
+        var c = UsualConfig();
+        var ids = Fans.Select(f => f.Id).ToHashSet();
+        foreach (var id in c.Fans.Keys.Where(id => !ids.Contains(id)).ToList()) c.Fans.Remove(id);
+        if (Variant == "air") c.Curves.RemoveAll(x => x.Name == "Liquid");
+        if (Variant == "many")
+        {
+            c.Curves.Add(new() { Name = "Steady", Kind = CurveKind.Flat, Percent = 45 });
+            c.Curves.Add(new() { Name = "Drives and voltage regulators", Source = "/demo/nvme/temperature/0", Points = [new(30, 25), new(60, 100)] });
+            c.Curves.Add(new() { Name = "Quiet nights", Kind = CurveKind.Mix, Inputs = ["CPU", "GPU", "Liquid"], Mix = MixFunction.Average });
+            foreach (var f in Fans.Skip(9)) c.Fans[f.Id] = new() { Enabled = true, Curve = "Drives and voltage regulators" };
+        }
+        return c;
+    }
+
+    static AppConfig UsualConfig() => new()
     {
         Curves =
         [

@@ -68,8 +68,10 @@ public partial class App : Application
     public static void UseBuildFolder()
     {
 #if UITEST
-        Demo.On = Environment.GetEnvironmentVariable("RIGCONTROL_DEMO") == "1";
-        AppConfig.Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Demo.On ? "RigControl-demo" : "RigControl-uitest");
+        Demo.Variant = Environment.GetEnvironmentVariable("RIGCONTROL_DEMO") ?? "";
+        Demo.On = Demo.Variant is "1" or "air" or "many";
+        AppConfig.Folder = Environment.GetEnvironmentVariable("RIGCONTROL_FOLDER") is { Length: > 0 } folder ? folder
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Demo.On ? "RigControl-demo" : "RigControl-uitest");
 #endif
     }
 
