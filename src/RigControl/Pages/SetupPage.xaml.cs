@@ -33,7 +33,7 @@ public sealed partial class SetupPage : Page
         Loaded += (_, _) =>
         {
             Live.Instance.Attach();
-            _fans = [.. Live.Instance.Fans.Where(f => View?.Here(f.Id) ?? f.Present)];
+            _fans = [.. Live.Instance.Fans.Where(f => !f.Channel.Card && (View?.Here(f.Id) ?? f.Present))]; // a graphics card's fans are on the card
             Start(AppI.Config.Pc is { Skipped: false } saved ? saved : null);
             CancelButton.Content = AppI.Config.Pc is null ? "Skip" : "Cancel";
             if (AppI.Config.Pc is null) ToolTipService.SetToolTip(CancelButton, "Keeps the suggestions. You can set this up later from the Overview.");
@@ -64,7 +64,11 @@ public sealed partial class SetupPage : Page
         _shown = v.Resolve(_chosen, out _suggested);
         _showing = true; bool liquid = _shown.Cooler == PcCooler.Liquid;
         foreach (RadioButton b in Cases.Children) b.IsChecked = (string)b.Tag == _shown.Case.ToString();
-        foreach (RadioButton b in Coolers.Children) b.IsChecked = (string)b.Tag == (liquid ? "Liquid" : _shown.DualTower ? "Twin" : "Air");
+        foreach (RadioButton b in Coolers.Children) b.IsChecked = (string)b.Tag == (liquid ? "Liquid" : _shown.Stock ? "Stock" : _shown.DualTower ? "Twin" : "Air");
+        CoolerNote.Text = _chosen is { Skipped: false, CoolerChosen: true, Stock: true } && !_shown.Stock ? "You chose a small cooler, but two fans are on the CPU, and those only fit on a tower. So a tower is shown."
+            : _shown.CoolerChosen || _shown.Cooler == PcCooler.Liquid || _shown.DualTower ? "" : _shown.Stock ? "No fan has the CPU as its place, so a small cooler is shown. Pick one to keep it." : "Follows the fans on the CPU. Pick one to keep it.";
+        CoolerNote.Visibility = CoolerNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowCard();
         CaseColor.SelectedIndex = (int)_shown.Color; Memory.SelectedIndex = _shown.Memory - 1; Card.SelectedIndex = _shown.NoCard ? 0 : _shown.ShortCard ? 1 : 2;
         GlassFront.IsChecked = _shown.GlassFront; GlassFront.Visibility = _shown.Case == PcCase.Showcase ? Visibility.Collapsed : Visibility.Visible;
         RadiatorRow.Visibility = liquid ? Visibility.Visible : Visibility.Collapsed;
@@ -81,7 +85,8 @@ public sealed partial class SetupPage : Page
         if (_showing || !IsLoaded) return;
         _chosen.KeepShape(_shown);
         if (sender is RadioButton { GroupName: "Case", Tag: string c }) _chosen.Case = Enum.Parse<PcCase>(c);
-        else if (sender is RadioButton { Tag: string k }) (_chosen.Cooler, _chosen.DualTower) = (k == "Liquid" ? PcCooler.Liquid : PcCooler.Air, k == "Twin");
+        else if (sender is RadioButton { Tag: string k }) (_chosen.Cooler, _chosen.DualTower, _chosen.Stock, _chosen.CoolerChosen) = (k == "Liquid" ? PcCooler.Liquid : PcCooler.Air, k == "Twin", k == "Stock", true);
+        else if (ReferenceEquals(sender, CardFans) && CardFans.SelectedItem is int n) (_chosen.CardFans, _chosen.CardFanOf) = (n, []);
         else if (ReferenceEquals(sender, RadiatorAt) && RadiatorAt.SelectedItem is string at) _chosen.Radiator = Enum.Parse<PcPlace>(at);
         else if (ReferenceEquals(sender, RadiatorSize) && RadiatorSize.SelectedIndex >= 0) _chosen.RadiatorFans = RadiatorSize.SelectedIndex + 1;
         else if (ReferenceEquals(sender, CaseColor)) _chosen.Color = (PcColor)Math.Max(0, CaseColor.SelectedIndex);
@@ -90,6 +95,25 @@ public sealed partial class SetupPage : Page
         else if (ReferenceEquals(sender, GlassFront)) _chosen.GlassFront = GlassFront.IsChecked == true;
         else return;
         DispatcherQueue.TryEnqueue(Show); // not from within the box's own event
+    }
+
+    /// <summary>How many fans the graphics card has, and, where it reports fewer, which of them share a channel.</summary>
+    void ShowCard()
+    {
+        List<FanVm> channels = [.. Live.Instance.Fans.Where(f => f.Channel.Card)]; int fans = _shown.CardFans;
+        CardFansRow.Visibility = _shown.NoCard ? Visibility.Collapsed : Visibility.Visible;
+        CardFans.ItemsSource = Enumerable.Range(1, 3).Where(n => n >= Math.Min(3, channels.Count)).ToList(); CardFans.SelectedItem = fans;
+        CardChannels.Children.Clear(); bool shared = channels.Count > 1 && fans > channels.Count;
+        for (int i = 0; shared && i < fans; i++)
+        {
+            int at = i; var box = new ComboBox { Header = i == 0 ? "Back" : i == fans - 1 ? "Front" : "Middle", MinWidth = 72, ItemsSource = channels.Select((_, k) => k + 1).ToList(), SelectedIndex = channels.FindIndex(c => c.Id == _shown.CardFanOf[i]) };
+            AutomationProperties.SetName(box, $"{box.Header} fan of the graphics card, group");
+            box.SelectionChanged += (_, _) => { if (_showing || box.SelectedIndex < 0) return; _chosen.KeepShape(_shown); _chosen.CardFans = _shown.CardFans; _chosen.CardFanOf = [.. _shown.CardFanOf]; _chosen.CardFanOf[at] = channels[box.SelectedIndex].Id; DispatcherQueue.TryEnqueue(Show); };
+            CardChannels.Children.Add(box);
+        }
+        CardNote.Text = channels.Count == 0 || fans <= channels.Count ? "" : $"The card reports {fans} fans as {(channels.Count == 1 ? "one: they share one speed" : $"{channels.Count} groups: {string.Join(", ", channels.Select((c, i) => $"{i + 1} is {c.Name}"))}")}."
+            + (_shown.CardSuggested && shared ? " Which fan is in which group is a guess, as no card says it. Fans of one group start together." : "");
+        CardNote.Visibility = CardNote.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- the fans
@@ -143,7 +167,7 @@ public sealed partial class SetupPage : Page
         if ((ChosenFan.Parent == Side) != beside) { ((Microsoft.UI.Xaml.Controls.Panel)ChosenFan.Parent).Children.Clear(); (beside ? Side : Under).Children.Add(ChosenFan); }
         float left = 450, right = w - (beside ? 310 : 24);
         var m = v.Model; v.Go(Shots.Setup(m, w, h, 78, h - 26, right - left, ((left + right) / 2 - w / 2) / w), [], leading: false, tilt: false);
-        var spots = m.Spots.Select(s => (s.Id, At: s.At + s.Normal * s.Depth * .8f)).Append(("gpu1", new System.Numerics.Vector3(-70, 72, 45))).ToList();
+        var spots = m.Spots.Select(s => (s.Id, At: s.At + s.Normal * s.Depth * .8f)).ToList();
         if (!spots.Select(s => s.Item1).SequenceEqual(_buttons.Select(b => b.spot)))
         {
             Spots.Children.Clear(); _buttons.Clear();
@@ -216,6 +240,7 @@ public sealed partial class SetupPage : Page
     void Save_Click(object sender, RoutedEventArgs e)
     {
         _chosen.Accept(_shown, _suggested); // what's shown is what's saved
+        (_chosen.CardFans, _chosen.CardFanOf) = (_shown.CardFans, [.. _shown.CardFanOf]);
         AppI.Config.Pc = _chosen; AppI.ConfigChanged();
         AppI.OpenPage("Overview", null);
     }

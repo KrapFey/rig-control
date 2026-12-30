@@ -101,6 +101,12 @@ public static partial class FanControlImport
             };
         }
 
+        // Never taken over by an import: your own switch in Cooling does that.
+        if (cfg.Fans.Where(f => FanChannel.OnCard(f.Key) && f.Value.Enabled).ToList() is { Count: > 0 } cards)
+        {
+            foreach (var (_, f) in cards) f.Enabled = false;
+            notes.Add("The graphics card's fans stay on Automatic. Their settings are imported too; switch the fans to RigControl on the Cooling page to use them.");
+        }
         notes.AddRange(map.Ambiguous());
         return new(cfg, notes);
     }

@@ -238,7 +238,7 @@ public sealed class Stage : SwapChainPanel
     public PcLayout Resolve(PcLayout? saved, out HashSet<string> guessed)
     {
         var temps = App.Instance!.Hub.Temps; var fans = KnownFans();
-        return PcLayout.Resolve(saved, fans, Live.LiquidSensor(temps)?.Device, out guessed, card: Live.GpuSensor(temps) is not null || fans.Any(f => f.Id.Contains("gpu", StringComparison.OrdinalIgnoreCase)));
+        return PcLayout.Resolve(saved, fans, Live.LiquidSensor(temps)?.Device, out guessed, card: Live.GpuSensor(temps) is not null || fans.Any(f => FanChannel.OnCard(f.Id)));
     }
 
     void Remodel()
@@ -249,6 +249,7 @@ public sealed class Stage : SwapChainPanel
         var key = JsonSerializer.Serialize(layout) + string.Join('|', guessed.Order()) + string.Join('|', waiting) + (Trying is null);
         if (key == _modelIs) return;
         _modelIs = key; Guessed = guessed; Waiting = waiting; Model = new(layout, Trying is null ? waiting : null);
+        foreach (var f in Live.Instance.Fans) f.Count = Math.Max(1, Model.FanIds.Count(id => id == f.Id));
         if (_view != null) _view.Model = Model;
         Push(); Arranged?.Invoke();
     }
@@ -274,7 +275,7 @@ public sealed class Stage : SwapChainPanel
             rpm[i] = fan is null ? float.NaN : fan.Channel.Rpm is float r ? r : fan.DutyKnown ? (float)fan.Duty.Target * 14 : float.NaN;
             if (lights is not null) { var led = lights[i * (lights.Length - 1) / Math.Max(1, ids.Length - 1)]; color[i] = new Vector3(led.R, led.G, led.B) / 255; continue; }
             app.Config.Fans.TryGetValue(ids[i], out var s);
-            color[i] = Renderer.HeatOf((float)(Model.Fans[i].Place == PcPlace.Gpu ? gpu ?? hot : (s is { Enabled: true, Manual: null } ? Input(s.Curve) : null) ?? hot));
+            color[i] = Renderer.HeatOf((float)(Model.Fans[i].Place == PcPlace.Gpu ? gpu ?? hot : (app.Config.Drives(ids[i]) && s!.Manual is null ? Input(s.Curve) : null) ?? hot));
         }
         _view.Live = new(rpm, color, (float)hot, Lit?.Split('|'));
     }
@@ -342,7 +343,7 @@ static class Shots
         if (part is null && several) at.Clear(); // all over the PC: all of it
         if (at.Count == 0) at.AddRange(m.Corners());
         var side = part is null && !several && only is { } one ? one : part is PcPlace.Top or PcPlace.Bottom or PcPlace.Rear or PcPlace.Side or PcPlace.Front && !several ? part.Value : PcPlace.Cpu;
-        var (pitch, yaw) = side switch { PcPlace.Top => (16f, 24f), PcPlace.Bottom => (-22f, 24f), PcPlace.Rear => (4f, 48f), PcPlace.Side => (3f, 16f), PcPlace.Front => (3f, 40f), _ => part is PcPlace.Gpu ? (-9f, 26f) : m.Layout.Cooler == PcCooler.Liquid ? (2f, 10f) : (-1f, 34f) };
+        var (pitch, yaw) = side switch { PcPlace.Top => (16f, 24f), PcPlace.Bottom => (-22f, 24f), PcPlace.Rear => (4f, 48f), PcPlace.Side => (3f, 16f), PcPlace.Front => (3f, 40f), PcPlace.Gpu => (30f, 20f) /* its fans face down */, _ => part is PcPlace.Gpu ? (-9f, 26f) : m.Layout.Cooler == PcCooler.Liquid ? (2f, 10f) : (-1f, 34f) };
         var mid = (at.Aggregate(Vector3.Min) + at.Aggregate(Vector3.Max)) / 2;
         return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, mid), at, w, h, free.Y, free.W, free.Z - free.X, 260);
     }

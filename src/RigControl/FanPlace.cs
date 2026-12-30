@@ -35,7 +35,7 @@ public sealed class FanPlace : StackPanel
     static string NameOf(PcPlace? p) => p switch { PcPlace.Rear => "Back", PcPlace.Cpu => "CPU cooler", PcPlace.Gpu => "Graphics card", { } x => x.ToString(), _ => NotShown };
     /// <summary>A spot in words: "Front, upper".</summary>
     public static string Say(PcLayout l, string spot) => PcLayout.SayAt(spot, On(l, SideOf(l, spot)).Count) is { Length: > 0 } at ? $"{SideOf(l, spot)}, {at.ToLower()}" : SideOf(l, spot);
-    static List<string> On(PcLayout l, string side) => [.. PcLayout.Spots(l.Case, l.Cooler, l.DualTower).Where(s => SideOf(l, s) == side)];
+    static List<string> On(PcLayout l, string side) => [.. l.AllSpots().Where(s => SideOf(l, s) == side)];
 
     void Go(string side)
     {
@@ -50,8 +50,17 @@ public sealed class FanPlace : StackPanel
     {
         if (Fan is null || App.Instance?.Stage is null) return;
         (_shown, var suggested) = Read(); _showing = true;
-        var mine = _shown.Fans.GetValueOrDefault(Fan) ?? []; bool card = Fan.Contains("gpu", StringComparison.OrdinalIgnoreCase);
-        List<string> sides = [.. PcLayout.Spots(_shown.Case, _shown.Cooler, _shown.DualTower).Select(s => SideOf(_shown, s)).Distinct().Where(s => card || s != "Graphics card")];
+        var mine = _shown.Fans.GetValueOrDefault(Fan) ?? [];
+        if (FanChannel.OnCard(Fan))
+        {
+            foreach (var c in Children) c.Visibility = c == _note ? Visibility.Visible : Visibility.Collapsed;
+            int groups = _shown.Fans.Keys.Count(FanChannel.OnCard), at = _shown.CardFanOf.Count(f => f == Fan);
+            _note.Text = "On the graphics card." + (groups >= _shown.CardFans ? "" : $" The card reports its {_shown.CardFans} fans as {(groups == 1 ? "one" : groups)}, so this speed is for {(at == _shown.CardFans ? "all of them" : at == 1 ? "one of them" : $"{at} of them")}."
+                + (_shown.CardSuggested ? " Which ones is a guess, since no card says it. Set it under Your PC." : ""));
+            _showing = false; return;
+        }
+        _side.Visibility = Visibility.Visible;
+        List<string> sides = [.. _shown.AllSpots().Select(s => SideOf(_shown, s)).Distinct().Where(s => s != "Graphics card")];
         foreach (var more in (string[])[Radiator, "Pump"]) if (!sides.Contains(more)) sides.Add(more);
         sides.Add(NotShown); _side.ItemsSource = sides;
         var side = mine.Count == 0 ? NotShown : SideOf(_shown, mine[0]); _side.SelectedItem = side;

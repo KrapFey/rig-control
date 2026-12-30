@@ -22,10 +22,23 @@ public sealed class PcLayout
     public int Memory { get; set; } = 2;
     /// <summary>A short graphics card with two fans instead of a long one with three.</summary>
     public bool ShortCard { get; set; }
+    /// <summary>The graphics card's fans, 1 to 3; 0: as many as a card of that size has. A card can report fewer: two of them on one channel.</summary>
+    public int CardFans { get; set; }
+    /// <summary>Which channel drives each of the card's fans, from the back to the front; "" or missing: not set.</summary>
+    public List<string> CardFanOf { get; set; } = [];
+    /// <summary>In a layout to show: which fans share a channel is only suggested. No card says so itself.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool CardSuggested { get; private set; }
     /// <summary>No graphics card (before the setup: there's no sensor or fan of one).</summary>
     public bool NoCard { get; set; }
     /// <summary>An air cooler with two fin stacks, and room for a third fan.</summary>
     public bool DualTower { get; set; }
+    /// <summary>A small cooler with a fan of its own, as it comes with a processor. Only with <see cref="PcCooler.Air"/>.</summary>
+    public bool Stock { get; set; }
+    /// <summary>
+    /// The cooler was picked by you. Without this it follows the fans. The first builds saved Air as a default without
+    /// saying so, so that counts as not picked; a liquid cooler or a twin tower was never a default.
+    /// </summary>
+    public bool CoolerChosen { get; set; }
     /// <summary>The setup was skipped: the layout stays a guess, and nothing asks again.</summary>
     public bool Skipped { get; set; }
     /// <summary>The fans' rings show the lighting's colours instead of the temperature.</summary>
@@ -40,7 +53,7 @@ public sealed class PcLayout
     public PcAir AirOf(string fan, string spot) => Airflow.TryGetValue(fan, out var a) ? a : Usual(PlaceOf(spot) ?? PcPlace.Front);
 
     /// <summary>The spots a case has for fans, "front1" and so on, the ones filled first at the front.</summary>
-    public static IReadOnlyList<string> Spots(PcCase c, PcCooler cooler, bool dual = false) =>
+    public static IReadOnlyList<string> Spots(PcCase c, PcCooler cooler, bool dual = false, bool stock = false) =>
     [
         .. c switch
         {
@@ -48,8 +61,11 @@ public sealed class PcLayout
             PcCase.Showcase => ["side1", "side2", "side3", "rear1", "top1", "top2", "top3", "bottom1", "bottom2", "bottom3"],
             _ => ["front1", "front2", "front3", "rear1", "top1", "top2", "top3", "bottom1", "bottom2", "bottom3", "side1", "side2", "side3", "rear2"],
         },
-        .. cooler == PcCooler.Liquid ? (string[])["cpu1", "pump1"] : dual ? ["cpu1", "cpu2", "cpu3"] : ["cpu1", "cpu2"], "gpu1",
+        .. cooler == PcCooler.Liquid ? (string[])["cpu1", "pump1"] : stock ? ["cpu1"] : dual ? ["cpu1", "cpu2", "cpu3"] : ["cpu1", "cpu2"], "gpu1",
     ];
+
+    /// <summary>The spots of this PC.</summary>
+    public IReadOnlyList<string> AllSpots() => Spots(Case, Cooler, DualTower, Stock);
 
     public static PcPlace? PlaceOf(string spot) => Enum.TryParse<PcPlace>(spot.TrimEnd('1', '2', '3'), true, out var p) && spot[^1] is >= '1' and <= '3' ? p : null;
 
@@ -177,7 +193,7 @@ public sealed class PcLayout
     public static PcLayout Resolve(PcLayout? saved, IReadOnlyList<StarterFan> fans, string? liquidDevice, out HashSet<string> suggested, bool card = true)
     {
         static bool Has(StarterFan f, params string[] words) => words.Any(w => f.Name.Contains(w, StringComparison.OrdinalIgnoreCase));
-        static bool Gpu(StarterFan f) => f.Id.Contains("gpu", StringComparison.OrdinalIgnoreCase);
+        static bool Gpu(StarterFan f) => FanChannel.OnCard(f.Id);
         bool Pump(StarterFan f) => Has(f, "pump");
         bool Rad(StarterFan f) => !Pump(f) && !Gpu(f) && (Has(f, "radiator", "rad ", "aio") || liquidDevice is not null && f.Device == liquidDevice && Read(f.Name) is not { Clear: true });
 
@@ -187,29 +203,43 @@ public sealed class PcLayout
         bool chosen = saved is { Skipped: false };
         var l = new PcLayout { RingsShowLighting = saved?.RingsShowLighting ?? false, Skipped = saved?.Skipped ?? false };
         if (saved is not null) (l.Color, l.GlassFront, l.Memory, l.ShortCard, l.DualTower) = (saved.Color, saved.GlassFront, Math.Clamp(saved.Memory, 1, 4), saved.ShortCard, saved.DualTower);
-        l.NoCard = chosen ? saved!.NoCard : !card;
-        if (chosen) (l.Case, l.Cooler, l.Radiator, l.RadiatorFans) = (saved!.Case, saved.Cooler, saved.Radiator, saved.RadiatorFans);
-        else
+        // The card's fans: as many as there are channels at least, and each on one of them.
+        List<string> channels = [.. fans.Where(Gpu).Select(f => f.Id)];
+        l.CardFans = Math.Clamp(Math.Max(saved?.CardFans is > 0 and var said ? said : l.ShortCard ? 2 : 3, channels.Count), 1, 3);
+        for (int i = 0; i < l.CardFans; i++)
         {
-            l.Cooler = liquidDevice is not null || fans.Any(Pump) ? PcCooler.Liquid : PcCooler.Air;
-            l.RadiatorFans = fans.Count(Rad) is > 0 and var n ? Math.Min(n, 3) : 2;
-            l.DualTower |= l.Cooler == PcCooler.Air && fans.Count(f => Read(f.Name) is { Place: PcPlace.Cpu } && !Gpu(f) && !Pump(f)) > 2; // a third fan needs its middle
+            bool set = saved?.CardFanOf.ElementAtOrDefault(i) is { } c && channels.Contains(c); l.CardSuggested |= !set && channels.Count > 1 && channels.Count < l.CardFans;
+            // three fans on two channels: most likely the outer two together
+            l.CardFanOf.Add(set ? saved!.CardFanOf[i] : channels.Count == 0 ? "" : channels[i % channels.Count]);
         }
+        l.NoCard = chosen ? saved!.NoCard : !card;
+        if (chosen) (l.Case, l.Cooler, l.Radiator, l.RadiatorFans, l.Stock, l.CoolerChosen) = (saved!.Case, saved.Cooler, saved.Radiator, saved.RadiatorFans, saved.Stock, saved.CoolerChosen);
+        else l.RadiatorFans = fans.Count(Rad) is > 0 and var n ? Math.Min(n, 3) : 2;
+        int onCpu = fans.Count(f => !Gpu(f) && !Pump(f) && !Rad(f) && (saved?.Fans.GetValueOrDefault(f.Id) is { Count: > 0 } at && at is not [Off] ? at.Any(s => PlaceOf(s) == PcPlace.Cpu) : Read(f.Name) is { Place: PcPlace.Cpu }));
+        if (!(chosen && (saved!.CoolerChosen || saved.Cooler == PcCooler.Liquid || saved.DualTower)))
+        {
+            // Not picked: a pump or a radiator means liquid, fans on the CPU a tower with one on each side, none a small cooler.
+            l.Cooler = liquidDevice is not null || fans.Any(f => Pump(f) || Rad(f)) ? PcCooler.Liquid : PcCooler.Air;
+            l.Stock = l.Cooler == PcCooler.Air && onCpu == 0;
+            l.DualTower = l.Cooler == PcCooler.Air && onCpu > 2; // a third fan needs its middle
+        }
+        else l.Stock &= l.Cooler == PcCooler.Air && !l.DualTower && onCpu < 2; // two fans don't fit on a small cooler
         // A radiator place the case hasn't got (edited by hand, or another case since) goes to one it has.
         var places = RadiatorPlaces(l.Case);
         if (!places.ContainsKey(l.Radiator)) l.Radiator = PcPlace.Top;
         l.RadiatorFans = Math.Clamp(l.RadiatorFans, 1, places[l.Radiator]);
 
-        var spots = Spots(l.Case, l.Cooler, l.DualTower);
+        var spots = l.AllSpots();
         bool Free(string spot) => !Alone(spot, l.Cooler) || !l.Fans.Values.Any(a => a.Contains(spot));
         foreach (var f in fans)
         {
+            if (Gpu(f)) { l.Fans[f.Id] = ["gpu1"]; continue; } // always where the card is
             if (saved?.Fans.TryGetValue(f.Id, out var at) != true || at!.Count == 0) continue;
-            List<string> has = [.. at.Where(spots.Contains).Distinct().Where(Free)]; if (has.Count > 0 || at is [Off]) l.Fans[f.Id] = has; // a spot this case hasn't got: suggested anew
+            List<string> has = [.. at.Where(s => s != "gpu1" && spots.Contains(s)).Distinct().Where(Free)]; if (has.Count > 0 || at is [Off]) l.Fans[f.Id] = has; // a spot this case hasn't got: suggested anew
             if (saved.Airflow.TryGetValue(f.Id, out var air)) l.Airflow[f.Id] = air;
         }
         var radiator = l.RadiatorSpots(); var unknown = fans.Where(f => !l.Fans.ContainsKey(f.Id)).ToList();
-        suggested = [.. unknown.Where(f => !Gpu(f)).Select(f => f.Id)]; // a graphics card's own fans are where the card is
+        suggested = [.. unknown.Select(f => f.Id)];
         void Put(StarterFan f, IEnumerable<string> at) => l.Fans[f.Id] = [.. at.Where(spots.Contains).Where(Free)];
         List<string> Row(PcPlace p) => [.. spots.Where(s => PlaceOf(s) == p)];
         PcPlace Here(PcPlace p) => Row(p).Count > 0 ? p : p == PcPlace.Front ? PcPlace.Side : p == PcPlace.Side ? PcPlace.Front : p; // the side of a showcase is where others have their front
@@ -231,8 +261,7 @@ public sealed class PcLayout
         foreach (var f in unknown.Except(radFans)) if (Said(f) is { } spot && Free(spot)) Put(f, [spot]);
         foreach (var f in unknown.Where(f => !l.Fans.ContainsKey(f.Id)))
         {
-            if (Gpu(f)) Put(f, ["gpu1"]);
-            else if (Pump(f)) Put(f, ["pump1"]);
+            if (Pump(f)) Put(f, ["pump1"]);
             else if (radFans.Contains(f)) Put(f, radFans.Count == 1 ? radiator : radiator.Where(Free).Take(1));
             else if (Read(f.Name) is { } r && Row(Here(r.Place)).OrderBy(radiator.Contains).FirstOrDefault(Free) is { } spot) Put(f, [spot]);
         }

@@ -159,7 +159,13 @@ public partial class App : Application
         Peripherals.Changed += () => Ui.TryEnqueue(UpdateTrayTooltip);
 #if !UITEST
         // A laptop's modes are for mains or battery only: set what's chosen again when that changes.
-        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) => { if (e.Mode == Microsoft.Win32.PowerModes.StatusChange) Peripherals.SettingsChanged(); };
+        // Before sleep a graphics card gets its fans back.
+        Microsoft.Win32.SystemEvents.PowerModeChanged += (_, e) =>
+        {
+            if (e.Mode == Microsoft.Win32.PowerModes.StatusChange) Peripherals.SettingsChanged();
+            else if (e.Mode == Microsoft.Win32.PowerModes.Suspend) Engine.Sleep();
+            else Engine.Woke();
+        };
 #endif
         Peripherals.ChangedOnDevice += (key, state) => Ui.TryEnqueue(() =>
         {
@@ -578,6 +584,7 @@ public partial class App : Application
         PeripheralSettings.FillMissing(config.Peripherals, Config.Peripherals, devices); // a device keeps what it was last told
         bool resized = System.Text.Json.JsonSerializer.Serialize(config.Lighting.ZoneSizes) != System.Text.Json.JsonSerializer.Serialize(Config.Lighting.ZoneSizes);
         config.Window = Config.Window;
+        config.KeepCards(Config);
         Config = config;
         _settled = Config.Snapshot();
         PeripheralSettingsChanged();
@@ -848,6 +855,13 @@ public partial class App : Application
     {
         foreach (var (id, st) in Engine.Status)
         {
+            if (st.Channel.Card && st.Error is { } why)
+            {
+                if (!_stallsShown.Add(id)) continue;
+                Log($"graphics card fan {id}: {why}");
+                _tray?.ShowNotification("The graphics card runs its own fan again", $"{st.Channel.Name}: {why}", H.NotifyIcon.Core.NotificationIcon.Warning);
+                continue;
+            }
             if (!st.Stalled) { _stallsShown.Remove(id); continue; }
             if (!_stallsShown.Add(id)) continue;
             var name = Config.Fans.TryGetValue(id, out var s) && !string.IsNullOrWhiteSpace(s.Name) ? s.Name : st.Channel.Name;

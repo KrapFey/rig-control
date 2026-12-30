@@ -46,8 +46,8 @@ public static class StarterSetup
         {
             if (f.Name.Contains("pump", StringComparison.OrdinalIgnoreCase))
                 return new StarterChoice(f, null, "a pump: left to the cooler");
-            if (gpu is not null && f.Id.Contains("gpu", StringComparison.OrdinalIgnoreCase))
-                return new StarterChoice(f, Gpu, "on the graphics card");
+            if (FanChannel.OnCard(f.Id))
+                return new StarterChoice(f, null, "the card runs it; you can switch it over in Cooling");
             if (coolant is not null && liquid is { } l && f.Device == l.Device)
                 return new StarterChoice(f, Liquid, "on the cooler: a radiator fan");
             if (cpu is not null && f.Name.Contains("cpu", StringComparison.OrdinalIgnoreCase))

@@ -45,6 +45,13 @@
                             <ComboBox x:Name="Memory" Header="Memory sticks" MinWidth="110" SelectionChanged="Shape_Changed"><x:String>1</x:String><x:String>2</x:String><x:String>3</x:String><x:String>4</x:String></ComboBox>
                             <ComboBox x:Name="Card" Header="Graphics card" MinWidth="110" SelectionChanged="Shape_Changed"><x:String>None</x:String><x:String>Short</x:String><x:String>Long</x:String></ComboBox>
                         </StackPanel>
+                        <StackPanel x:Name="CardFansRow" Spacing="8" Margin="0,8,0,0">
+                            <StackPanel Orientation="Horizontal" Spacing="12">
+                                <ComboBox x:Name="CardFans" Header="Fans on the card" MinWidth="110" SelectionChanged="Shape_Changed" />
+                                <StackPanel x:Name="CardChannels" Orientation="Horizontal" Spacing="12" />
+                            </StackPanel>
+                            <TextBlock x:Name="CardNote" Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                        </StackPanel>
                         <CheckBox x:Name="GlassFront" Content="Glass at the front" Click="Shape_Changed" />
                     </StackPanel>
                     <StackPanel>
@@ -53,7 +60,9 @@
                             <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Tower" Tag="Air" AutomationProperties.Name="Tower cooler" Checked="Shape_Changed" />
                             <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Twin tower" Tag="Twin" AutomationProperties.Name="Twin tower cooler" Checked="Shape_Changed" />
                             <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Liquid" Tag="Liquid" AutomationProperties.Name="Liquid cooler" Checked="Shape_Changed" />
+                            <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Small" Tag="Stock" AutomationProperties.Name="Small cooler" Checked="Shape_Changed" ToolTipService.ToolTip="With its own fan, like the one that comes with a processor" />
                         </StackPanel>
+                        <TextBlock x:Name="CoolerNote" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,4,0,0" />
                         <StackPanel x:Name="RadiatorRow" Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
                             <ComboBox x:Name="RadiatorAt" Header="Radiator at the" MinWidth="140" SelectionChanged="Shape_Changed" />
                             <ComboBox x:Name="RadiatorSize" Header="Length" MinWidth="140" SelectionChanged="Shape_Changed" />

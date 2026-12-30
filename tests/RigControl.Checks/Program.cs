@@ -332,11 +332,11 @@ static string WriteTemp(AppConfig c) { var p = Path.Combine(Path.GetTempPath(), 
           "starter: CPU, GPU and Liquid curves, and Case = the higher of CPU and GPU");
     Check(plan.Curves[0].Points.SequenceEqual(CoolingPresets.Shape(SensorKind.Cpu, CoolingPreset.Balanced))
           && plan.Curves[2].Points.SequenceEqual(CoolingPresets.Shape(SensorKind.Liquid, CoolingPreset.Balanced)), "starter: each curve shaped for its sensor");
-    Check(Follows("/lpc/it8689e/control/0") == "CPU" && Follows("liquidctl/k/fan1") == "Liquid" && Follows("/gpu-nvidia/0/control/0") == "GPU"
+    Check(Follows("/lpc/it8689e/control/0") == "CPU" && Follows("liquidctl/k/fan1") == "Liquid" && Follows("/gpu-nvidia/0/control/0") is null
           && Follows("/lpc/it8689e/control/1") == "Case" && Follows("liquidctl/k/pump") is null,
-          "starter: CPU header -> CPU, radiator -> Liquid, graphics card -> GPU, others -> Case, pump left alone");
+          "starter: CPU header -> CPU, radiator -> Liquid, others -> Case, pump and graphics card left alone");
     var bare = StarterSetup.Plan("/amdcpu/0/temperature/0", null, null, fans, CoolingPreset.Silent, Name);
-    Check(bare.Curves.Select(c => c.Name).SequenceEqual(["CPU", "Case"]) && bare.Fans.Single(c => c.Fan.Id == "/gpu-nvidia/0/control/0").Curve == "Case"
+    Check(bare.Curves.Select(c => c.Name).SequenceEqual(["CPU", "Case"]) && bare.Fans.Single(c => c.Fan.Id == "/gpu-nvidia/0/control/0").Curve is null
           && bare.Fans.Single(c => c.Fan.Id == "liquidctl/k/fan1").Curve == "Case",
           "starter: no GPU or coolant sensor -> no such curves, those fans follow Case");
     var cfgS = new AppConfig();
@@ -393,6 +393,47 @@ static string WriteTemp(AppConfig c) { var p = Path.Combine(Path.GetTempPath(), 
         Check(sawRenamed, "fan loop: a swapped config (a curve renamed) is used from the next pass");
     }
     finally { Demo.On = false; }
+}
+
+// A graphics card's fans: the card's own until you switch them over, and its own again whenever something is wrong.
+{
+    const string A = "/gpu-nvidia/0/control/1", B = "/gpu-nvidia/0/control/2";
+    var hub = new HardwareHub(); TestCard a = new(A), b = new(B); var temp = new TempSensor("/gpu-nvidia/0/temperature/0", "GPU Core", "Card") { Value = 50 };
+    hub.Fans.AddRange([a, b]); hub.Temps.Add(temp);
+    AppConfig Cfg(double? manual, params string[] on)
+    {
+        var c = new AppConfig { CardControl = [.. on] }; c.Curves.Add(new() { Name = "GPU", Source = temp.Id, Points = [new(40, 10), new(60, 50), new(90, 70)] });
+        foreach (var id in (string[])[A, B]) c.Fans[id] = new() { Enabled = true, Manual = manual, Curve = "GPU", StepUp = 0, StepDown = 0 };
+        return c;
+    }
+    double now = 0; FanEngine e = new(hub, Cfg(60)); void Run(AppConfig c, double seconds = 1) { for (double end = now + seconds; now < end; now++) { a.Tick(); b.Tick(); e.Tick(c, now); } }
+    var one = Cfg(60, A);
+    Run(Cfg(60), 5); Check(a.Told is null && b.Told is null && a.Sets + b.Sets + a.Releases + b.Releases == 0 && e.Status[A].Error is null, "card fans: with settings and Enabled, but not switched over, the card is never touched");
+    e.Identify(A); e.Hold(A, 100, 5); Run(Cfg(60), 2); Check(a.Sets == 0, "card fans: identify and spin-up don't take one over either");
+    Run(one, 3); Check(a.Told == 60 && b.Sets == 0, "card fans: switched over, one runs at its fixed speed and the other stays the card's");
+    Run(Cfg(60)); Check(a.Told is null && a.Releases == 1, "card fans: Automatic hands it back in the same pass");
+    Run(Cfg(10, A)); Check(a.Told == 30, "card fans: never told less than the card's minimum");
+    a.Most = 90; Run(Cfg(100, A)); Check(a.Told == 90, "card fans: nor more than its maximum"); a.Most = 100;
+    var stops = Cfg(null, A); stops.Fans[A].LetCardStop = true; temp.Value = 44; Run(stops); Check(a.Told is null && e.Status[A] is { Target: null, Error: null }, "card fans: below the minimum the card takes over, if you chose that");
+    temp.Value = 56; Run(stops, 3); bool waits = a.Told is null; Run(stops, 9); Check(waits && a.Told == 42, "card fans: back above it, only after ten seconds");
+    temp.Value = 80; Run(Cfg(30, A)); bool warm = a.Told == 60; temp.Value = 88; Run(Cfg(30, A)); Check(warm && a.Told == 100, "card fans: hot, it runs at the floor or faster, not at what was set");
+    temp.Value = null; Run(one); bool handed = a.Told is null && e.Status[A].Error!.Contains("temperature"); temp.Value = 50; Run(one); Check(handed && a.Told == 60 && e.Status[A].Error is null, "card fans: handed back while the temperature can't be read, and taken again after");
+    e.Sleep(); Run(one, 3); bool slept = a.Told is null; e.Woke(); Run(one); Check(slept && a.Told == 60, "card fans: handed back before sleep, taken again after");
+    // a card that ignores what it's told
+    a.Refuses = true; Run(Cfg(30, A), 5); a.Refuses = false; Run(one, 5); Check(a.Told == 60, "card fans: slow to follow isn't refusing");
+    a.Refuses = true; Run(Cfg(90, A), 30); int sets = a.Sets; Run(Cfg(90, A), 60); Check(a.Told is null && a.Sets == sets && e.Status[A].Error!.Contains("90%"), "card fans: one that doesn't follow for 20 s is handed back, says so, and isn't tried again by itself");
+    a.Refuses = false; Run(Cfg(90)); Run(Cfg(90, A)); Check(a.Told == 90 && e.Status[A].Error is null, "card fans: switched off and on, it's tried again");
+    a.Throws = true; Run(Cfg(80, A)); Check(a.Told is null && e.Status[A].Error!.Contains("80%"), "card fans: an error while setting hands it back");
+    a.Throws = false; Run(Cfg(90)); Run(one); a.Stuck = true; Run(Cfg(60)); bool stuck = e.Status[A].Error is not null; a.Stuck = false; Run(Cfg(60)); Check(stuck && a.Told is null && e.Status[A].Error is null, "card fans: handing back is tried until it works");
+    a.Stands = true; Run(one, 30); Check(a.Told is null && e.Status[A].Error!.Contains("stands still"), "card fans: one that doesn't turn at the speed it was told is handed back"); a.Stands = false;
+    Run(Cfg(60)); Run(Cfg(60, A, B), 2); bool both = a.Told == 60 && b.Told == 60; e.ReleaseDriven(); Check(both && a.Told is null && b.Told is null, "card fans: a crash or an exit hands back all of them");
+    a.Told = 70; e = new(hub, one); temp.Value = null; now = 0; Run(one); Check(a.Told is null, "card fans: what a crashed run left at a fixed speed is handed back at the next start"); temp.Value = 50;
+    e.Paused = true; Run(one); Check(a.Told is null, "card fans: another fan app running, they're the card's");
+
+    // never by itself
+    var mine = Cfg(60); var other = Cfg(60, A, B); other.CardControlAgreed = true; other.KeepCards(mine); Check(other.CardControl.Count == 0 && !other.CardControlAgreed, "card fans: a backup or an undo takes none over");
+    var p = Cfg(60); p.AddCooling("Loud"); p.SwitchCooling("Default"); StarterSetup.Apply(StarterSetup.Plan(null, temp.Id, null, [new(A, "GPU Fan 1", "Card")], CoolingPreset.Performance, _ => null), p); Check(!p.Drives(A) && p.Fans[A].Enabled, "card fans: nor a profile or the starter setup");
+    p.CardControl = [A]; Check(AppConfig.FromSnapshot(p.Snapshot()).Drives(A), "card fans: your switch is saved");
 }
 
 // The watchdog: bring RigControl back after it died without exiting, up to 3 times in 10 minutes, then give the
@@ -1924,6 +1965,34 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     g = PcLayout.Resolve(new PcLayout { Fans = new() { ["a"] = ["cpu1"], ["b"] = ["cpu1"], ["c"] = ["front1"], ["e"] = [] } }, twelve, null, out guessed);
     Check(At("a") == "cpu1" && At("b") == "cpu2" && At("c") == "front1" && At("e") != "front1" && !guessed.Contains("c") && guessed.IsSupersetOf(["b", "e"]), "your PC: a setting beats a name; two on one spot by hand, and one with no spot, are suggested anew");
 
+    // the cooler follows the fans until you pick one. A layout as the first redesign build saved it: Air, though nobody chose that.
+    static List<StarterFan> Cpu(params string[] names) => [.. names.Select((n, i) => new StarterFan($"c{i}", n, "B"))];
+    const string M = "/lpc/it8689e/0/control/";
+    List<StarterFan> rig = [new(M + "0", "CPU Front", "Board"), new(M + "1", "Exhaust fan", "Board"), new(M + "4", "CPU Back", "Board"),
+        .. new (string id, string name)[] {("n1/fan/1", "Bottom Front"), ("n1/fan/2", "Bottom Mid"), ("n1/fan/3", "Bottom Back"), ("n2/fan/1", "Top Back"), ("n2/fan/2", "Top Front"), ("n2/fan/3", "Top Mid"), ("n3/fan/1", "Front Top"), ("n3/fan/2", "Front Mid"), ("n3/fan/3", "Front Bottom") }.Select(f => new StarterFan(f.id, f.name, "Hub")),
+        new("/gpu-nvidia/0/control/1", "GPU Fan 1", "Card"), new("/gpu-nvidia/0/control/2", "GPU Fan 2", "Card")];
+    var first = AppConfig.FromSnapshot($$$"""
+        {"Pc":{"Case":"Showcase","Cooler":"Air","Radiator":"Top","RadiatorFans":2,"Skipped":false,"RingsShowLighting":true,"Fans":{
+        "n1/fan/1":["bottom3"],"n1/fan/2":["bottom2"],"n1/fan/3":["bottom1"],"n2/fan/1":["top1"],"n2/fan/2":["top3"],"n2/fan/3":["top2"],
+        "{{{M}}}0":["cpu1"],"{{{M}}}1":["rear1"],"{{{M}}}4":["cpu1"],"n3/fan/1":["side1"],"n3/fan/2":["side2"],"n3/fan/3":["side3"] } } }
+        """).Pc!;
+    g = PcLayout.Resolve(first, rig, null, out guessed);
+    Check(g is { Cooler: PcCooler.Air, Stock: false, DualTower: false, Case: PcCase.Showcase, RingsShowLighting: true } && At(M + "0") == "cpu1" && At(M + "4") == "cpu2" && At("n1/fan/1") == "bottom3" && g.Fans.Count == 14, "cooler: two CPU fans are a tower with one on each side, also from the first build's file");
+    PcLayout Cool(PcLayout? from, params string[] names) => g = PcLayout.Resolve(from, Cpu(names), null, out guessed);
+    Check(Cool(null, "CPU Fan", "Rear") is { Cooler: PcCooler.Air, Stock: false } && At("c0") == "cpu1", "cooler: one CPU fan is a tower with one fan");
+    Check(Cool(null, "Rear", "Front 1").Stock && Cool(new() { Cooler = PcCooler.Air }, "Rear").Stock, "cooler: no CPU fan is a small one");
+    Check(Cool(new(), "CPU Fan", "Radiator 1", "Radiator 2").Cooler == PcCooler.Liquid && Cool(new(), "CPU Fan", "Pump").Cooler == PcCooler.Liquid, "cooler: a pump or a radiator is liquid, whatever Air was saved without a choice");
+    Check(!Cool(new() { Stock = true, CoolerChosen = true }, "CPU Front", "CPU Back").Stock && Cool(new() { Stock = true, CoolerChosen = true }, "CPU Fan").Stock, "cooler: a small one you chose stays, except with two fans on the CPU");
+    Check(!Cool(new() { CoolerChosen = true }, "Rear").Stock && Cool(new() { Cooler = PcCooler.Liquid }, "Rear").Cooler == PcCooler.Liquid && Cool(new() { DualTower = true }, "Rear").DualTower, "cooler: one you chose stays");
+
+    // the graphics card's fans: as many as it has, on as many channels as it reports
+    const string G1 = "/gpu-nvidia/0/control/1", G2 = "/gpu-nvidia/0/control/2"; List<StarterFan> two = [new(G1, "GPU Fan 1", "Card"), new(G2, "GPU Fan 2", "Card")];
+    PcLayout Cards(PcLayout? from, List<StarterFan> of) => g = PcLayout.Resolve(from, of, null, out guessed);
+    Check(Cards(null, two) is { CardFans: 3, CardSuggested: true } && g.CardFanOf.SequenceEqual([G1, G2, G1]) && guessed.Count == 0, "card: three fans on two channels, the outer two suggested together");
+    Check(Cards(new() { CardFanOf = [G2, G1, G1], CardFans = 3 }, two) is { CardSuggested: false } && g.CardFanOf.SequenceEqual([G2, G1, G1]), "card: which fans share one can be set");
+    Check(Cards(new() { ShortCard = true }, two) is { CardFans: 2, CardSuggested: false } && Cards(new() { CardFans = 1 }, two).CardFans == 2 && Cards(null, []) is { CardFans: 3, CardSuggested: false }, "card: two on a short one, never fewer than it reports");
+    Check(Cards(new() { Fans = new() { [G1] = ["front1"], [G2] = [PcLayout.Off] } }, two).Fans.Values.All(a => a is ["gpu1"]), "card: its fans are always on it");
+
     // settings: location and airflow of a fan
     var set = new PcLayout { Skipped = true }; PcLayout Now(List<StarterFan>? of = null) => g = PcLayout.Resolve(set, of ?? twelve, null, out guessed);
     set.SetPlace("c", "front1", Now()); Now();
@@ -2089,6 +2158,16 @@ sealed class FakeVcp(Dictionary<byte, (int now, int max)> values) : DesktopMonit
 }
 
 /// <summary>A pretend RGB device that notes when each frame arrives.</summary>
+sealed class TestCard(string id) : FanChannel(id, id, "Card")
+{
+    public double? Told; public int Sets, Releases; public bool Refuses, Throws, Stuck, Stands; public double Most = 100; double _at;
+    public override double Min => 30;
+    public override double Max => Most;
+    public override void Set(float percent) { Sets++; if (Throws) throw new InvalidOperationException("no."); Told = Math.Round(percent, 1); }
+    public override void Release() { Releases++; if (Stuck) throw new InvalidOperationException("busy."); Told = null; }
+    public void Tick() { if (!Refuses) _at = Told ?? 0; (Duty, Rpm) = ((float)_at, Stands ? 0 : (float)_at * 32); }
+}
+
 sealed class TestFan(string name) : FanChannel($"test/{name}", name, "test")
 {
     public override void Set(float percent) { }

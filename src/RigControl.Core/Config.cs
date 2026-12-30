@@ -79,12 +79,31 @@ public sealed class FanSettings
     public double StopPercent { get; set; }
     public double StepUp { get; set; } = 8;
     public double StepDown { get; set; } = 8;
+    /// <summary>A graphics card's fan: below the card's minimum it's handed back to the card, so it can stop, instead of run at that minimum.</summary>
+    public bool LetCardStop { get; set; }
 }
 
 public sealed class AppConfig
 {
     public List<CurveDef> Curves { get; set; } = [];
     public Dictionary<string, FanSettings> Fans { get; set; } = [];
+    /// <summary>
+    /// The graphics card fans RigControl drives; the card itself runs all others, whatever their settings say. Only your
+    /// own switch adds one: not in <see cref="FanSettings"/>, so no profile, import, preset, backup or undo brings it along.
+    /// </summary>
+    public HashSet<string> CardControl { get; set; } = [];
+    /// <summary>What that means has been explained and agreed to once.</summary>
+    public bool CardControlAgreed { get; set; }
+    /// <summary>A card's fans are switched and set all together.</summary>
+    public bool CardTogether { get; set; }
+    /// <summary>Whether RigControl drives this fan.</summary>
+    public bool Drives(string id) => Fans.TryGetValue(id, out var s) && (FanChannel.OnCard(id) ? CardControl.Contains(id) : s.Enabled);
+    /// <summary>These settings take the place of <paramref name="before"/>: they can hand a card's fan back, never take one over.</summary>
+    public void KeepCards(AppConfig before)
+    {
+        CardControl.IntersectWith(before.CardControl);
+        CardControlAgreed = before.CardControlAgreed;
+    }
     /// <summary>Friendly names for temperature sensors.</summary>
     public Dictionary<string, string> SensorNames { get; set; } = [];
     public double IntervalSeconds { get; set; } = 1;

@@ -39,12 +39,14 @@ public sealed class PcModel
         (_right, _bottom) = layout.Case == PcCase.Compact ? (250, 215) : (330, 330);
         Center = new((Left + _right) / 2, (Top + _bottom) / 2, 0);
         var radiator = layout.RadiatorSpots();
-        Spots = [.. PcLayout.Spots(layout.Case, layout.Cooler, layout.DualTower).Where(s => s != "gpu1").Select(s => Place(s, radiator.Contains(s)))];
+        Spots = [.. layout.AllSpots().Where(s => s != "gpu1").Select(s => Place(s, radiator.Contains(s)))];
         var used = Spots.Select(s => (s, id: layout.Fans.FirstOrDefault(f => f.Value.Contains(s.Id)).Key)).Where(x => x.id is not null).ToList();
-        var card = layout.Fans.FirstOrDefault(f => f.Value.Contains("gpu1")).Key ?? "";
-        Spot[] own = layout.NoCard ? [] : [.. (layout.ShortCard ? (float[])[-216, -80] : [-222, -84, 54]).Select(x => new Spot("gpu1", PcPlace.Gpu, layout.ShortCard ? 126 : 128, new(x, CardY, -28), Vector3.UnitY, false))];
+        // the card's fans, spread along it
+        int cards = Math.Max(1, layout.CardFans); float pitch = (CardEnd + 288) / cards;
+        Spot[] own = layout.NoCard ? [] : [.. Enumerable.Range(0, cards).Select(i => new Spot("gpu1", PcPlace.Gpu, Math.Min(128, pitch - 8), new(-288 + pitch * (i + .5f), CardY, -28), Vector3.UnitY, false))];
+        if (layout.Stock && !used.Any(x => x.s.Id == "cpu1")) own = [Spots.First(s => s.Id == "cpu1"), .. own]; // a small cooler has a fan, though no header reports it
         Fans = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.s), .. wait.Select((_, i) => new Spot("wait", PcPlace.Pump, 118, new(_right + 120 + i / 2 * 128, _bottom - 28 - i % 2 * 126, 60), Vector3.UnitZ)), .. own];
-        FanIds = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.id), .. wait, .. own.Select(_ => card)];
+        FanIds = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.id), .. wait, .. own.Where(s => s.Place == PcPlace.Cpu).Select(_ => ""), .. own.Where(s => s.Place == PcPlace.Gpu).Select((_, i) => layout.CardFanOf.ElementAtOrDefault(i) ?? "")];
         In = [.. Fans.Select((s, i) => layout.AirOf(FanIds[i], s.Id) == PcAir.In)];
     }
 
@@ -59,6 +61,7 @@ public sealed class PcModel
             PcPlace.Side => new(id, PcPlace.Side, 194, new(230, (n - 1) * 206, -137 + off), Vector3.UnitZ),
             PcPlace.Rear => new(id, PcPlace.Rear, n == 0 ? 176 : 132, new(Left + off, n == 0 ? -198 : -40, 0), Vector3.UnitX),
             PcPlace.Pump => new(id, PcPlace.Pump, 92, new(-100, -130, -84), Vector3.UnitZ),
+            _ when Layout.Stock => new(id, PcPlace.Cpu, 128, new(-100, -130, -56), Vector3.UnitZ),
             _ when Layout.Cooler == PcCooler.Liquid => new(id, PcPlace.Cpu, 92, new(-100, -130, -52), Vector3.UnitZ),
             // on the fins: one pushes from the front (a little higher, over the memory), one pulls towards the back
             _ => n switch { 0 => new(id, PcPlace.Cpu, 184, new(Layout.DualTower ? -33 : -58, -130, 42), Vector3.UnitX), 1 => new(id, PcPlace.Cpu, 184, new(Layout.DualTower ? -151 : -142, -130, 32), -Vector3.UnitX), _ => new(id, PcPlace.Cpu, 184, new(-81, -130, 32), -Vector3.UnitX) },
@@ -72,7 +75,7 @@ public sealed class PcModel
     public Vector3 Middle(PcPlace place, bool radiatorOnly = false)
     {
         if (place == PcPlace.Gpu) return new(-40, 80, 0);
-        if (place is PcPlace.Cpu or PcPlace.Pump) return new(-100, -130, Layout.Cooler == PcCooler.Air ? 20 : -60);
+        if (place is PcPlace.Cpu or PcPlace.Pump) return new(-100, -130, Layout.Cooler == PcCooler.Air && !Layout.Stock ? 20 : -60);
         var at = Spots.Where(s => s.Place == place && (!radiatorOnly || Layout.RadiatorSpots().Contains(s.Id))).ToList();
         return at.Count == 0 ? Center : at.Aggregate(Vector3.Zero, (a, s) => a + s.At) / at.Count;
     }
@@ -196,6 +199,13 @@ public sealed class PcModel
         const int Metal = Mesh.Metal;
         m.Box(-100, -130, -114, 72, 72, 16, 0x8b9195 | Metal, 3);
         if (Layout.Cooler == PcCooler.Liquid) { m.Box(-100, -130, -119, 104, 104, 8, 0x33373a | Metal, 3); m.Pump(new(-100, -130, -110), 48, 34); return; }
+        if (Layout.Stock)
+        {
+            // a small one: fins around a core, and its own fan on top
+            m.Knob(new(-100, -130, -62), 30, 44, 0x9ea4a8 | Metal);
+            for (int i = 0; i < 36; i++) { var (s, c) = MathF.SinCos(i * MathF.Tau / 36); m.Tube(new(-100 + c * 26, -130 + s * 26, -84), new(-100 + c * 38, -130 + s * 38, -84), new(-100 + c * 50, -130 + s * 50, -84), new(-100 + c * 62, -130 + s * 62, -84), 2.2f, 0xa9afb3 | Metal, 3, 4); }
+            return;
+        }
         // one stack of fins between two fans, or two stacks with room for a third
         (float x, float w)[] stacks = Layout.DualTower ? [(-57, 46), (-127, 46)] : [(-100, 82)];
         foreach (var (x, w) in stacks)
@@ -227,7 +237,7 @@ public sealed class PcModel
         m.Box(a + l * .2f, 71, z + 94, l * .34f, 40, 9, 0x3e4347 | Gloss, 4); m.Box(b - l * .2f, 71, z + 94, l * .34f, 40, 9, 0x3e4347 | Gloss, 4); m.Box(x, 58, z + 95, l * .3f, 13, 8, 0x5d6367 | Metal, 2);
         m.Box(x, 104, z + 100, l * .72f, 5, 4, 0xffffff, 1.5f, true);
         m.Box(a - 5, 78, z, 5, 96, 210, 0xa6acb0 | Metal, 1); for (int i = 0; i < 8; i++) m.Box(a - 9, 92, z - 76 + i * 20, 3, 36, 8, 0x0f1011, .5f);
-        foreach (var f in Fans.Where(f => f.Place == PcPlace.Gpu)) m.Disc(f.At with { Y = CardY - 2.4f }, 63, 0x111213);
+        foreach (var f in Fans.Where(f => f.Place == PcPlace.Gpu)) m.Disc(f.At with { Y = CardY - 2.4f }, f.Size / 2 - 1, 0x111213);
         m.Box(-64, 116, -118, 160, 5, 8, 0xc7a55a | Metal, 1);
         // power, bowing out before it goes back through the tray
         float px = Math.Min(b - 100, 60); m.Box(px, 62, z + 100, 50, 14, 16, 0x141517 | Gloss, 2); bool white = Layout.Color == PcColor.White; float y0 = _bottom > 300 ? 150 : 70;

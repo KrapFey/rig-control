@@ -139,7 +139,11 @@ public sealed class FanVm(FanChannel channel) : Observable
         if (dot > 0) return $"{device.Split(' ')[0]} · {device[(dot + 3)..]}";
         return System.Text.RegularExpressions.Regex.Replace(device, @"^(NVIDIA|AMD|Intel)\s+", "");
     }
-    public string Caption => $"{Short} · {Mode}";
+    public string Caption => $"{Short} · {Mode}" + (Count > 1 ? $" · drives {Count} fans" : "");
+    /// <summary>How many of the fans on the PC this channel drives, as drawn.</summary>
+    public int Count { get; set { if (Set(ref field, value)) Raise(nameof(Caption)); } } = 1;
+    /// <summary>Its speed in words. A graphics card stops its fans when it's cool: that's a state, not a fault.</summary>
+    public string Speed => Channel.Rpm is not float r ? "no reading" : r < 1 && Channel.Card ? "Stopped" : $"{r:N0} rpm";
     public Smooth Rpm { get; } = new(5);
     public Smooth Duty { get; } = new(6);
 
@@ -267,10 +271,12 @@ public sealed class Live
             vm.Active = st?.Target is not null;
             vm.Error = st?.Error ?? (st?.Stalled == true ? "Not spinning: it reads 0 rpm although RigControl asks for speed. Check the fan and its cable." : null);
             vm.Mode = app.Engine.Paused ? "Paused"
-                : s is not { Enabled: true } ? "Hardware auto"
-                : s.Manual is double m ? $"Manual · {m:0}%"
+                : ch.Card && !cfg.Drives(vm.Id) ? "Automatic"
+                : !cfg.Drives(vm.Id) ? "Hardware auto"
+                : ch.Card && !vm.Active && vm.Error is null ? "Automatic below its minimum"
+                : s!.Manual is double m ? $"Manual · {m:0}%"
                 : s.Curve ?? "No curve";
-            vm.Present = ch.Connected ?? (ch.Rpm > 0 || vm.Active);
+            vm.Present = ch.Card || (ch.Connected ?? (ch.Rpm > 0 || vm.Active)); // a graphics card says which fans it has, also when they stand still
             Push(vm.Rpm, ch.Rpm ?? 0);
             var duty = st?.Target ?? ch.Duty;
             vm.DutyKnown = duty is not null;
@@ -307,10 +313,10 @@ public sealed class Live
         return list.FirstOrDefault(t => t.Id.Contains(idHint, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Average duty of the fans that are spinning (the dashboard's "airflow"), or null with none.</summary>
+    /// <summary>Average duty of the fans that are spinning (the dashboard's "airflow"), or null with none. A graphics card's don't move the case's air.</summary>
     public static double? Airflow(IEnumerable<FanChannel> fans)
     {
-        var spinning = fans.Where(f => f.Connected ?? f.Rpm > 0).Select(f => (double?)f.Duty).Where(d => d is not null).ToList();
+        var spinning = fans.Where(f => !f.Card && (f.Connected ?? f.Rpm > 0)).Select(f => (double?)f.Duty).Where(d => d is not null).ToList();
         return spinning.Count == 0 ? null : spinning.Average();
     }
 }

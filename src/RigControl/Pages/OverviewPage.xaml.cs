@@ -234,12 +234,13 @@ public sealed partial class OverviewPage : Page
                     AutomationProperties.SetName(r.Box, $"{r.Value.Text} on the PC: {string.Join(", ", fans.Select(f => f.Name))}"); continue;
                 }
                 var turning = fans.Where(f => f.Channel.Rpm is not null).ToList();
-                Set(r.Value, turning.Count > 0 ? $"{turning.Average(f => f.Channel.Rpm!.Value):N0} rpm" : fans.Any(f => f.DutyKnown) ? $"{fans.Where(f => f.DutyKnown).Average(f => f.Duty.Target):0}%" : "\u2013");
+                bool card = fans.All(f => f.Channel.Card); int count = card && View is { } pc ? Math.Max(fans.Count, pc.Model.Layout.CardFans) : fans.Count;
+                Set(r.Value, card && turning.Count > 0 && turning.All(f => f.Channel.Rpm < 1) ? "Stopped" : turning.Count > 0 ? $"{turning.Where(f => !card || f.Channel.Rpm >= 1).Average(f => f.Channel.Rpm!.Value):N0} rpm" : fans.Any(f => f.DutyKnown) ? $"{fans.Where(f => f.DutyKnown).Average(f => f.Duty.Target):0}%" : "\u2013");
                 var known = fans.Where(f => f.DutyKnown).ToList(); var modes = fans.Select(f => f.Mode.StartsWith("Manual") ? "fixed" : f.Mode).Distinct().ToList();
                 bool guess = View is { } v && fans.Any(f => v.Guessed.Contains(f.Id));
-                var detail = string.Join(", ", new[] { fans.Count > 1 ? $"{fans.Count} fans" : null, known.Count > 0 ? $"{known.Average(f => f.Duty.Target):0}%" : null, guess ? "suggested" : modes.Count == 1 ? modes[0] : null }.OfType<string>());
+                var detail = string.Join(", ", new[] { count > 1 ? $"{count} fans" : null, known.Count > 0 ? $"{known.Average(f => f.Duty.Target):0}%" : null, guess ? "suggested" : modes.Count == 1 ? modes[0] : null }.OfType<string>());
                 if (r.Detail is not null) Set(r.Detail, detail);
-                r.Box.Tag ??= Tip(r.Box); ((TextBlock)r.Box.Tag).Text = string.Join("\n", fans.Select(f => $"{f.Name}: {f.Channel.Rpm:0} rpm")) + (guess ? fans.Count > 1 ? "\nSome of their places are only suggested. Set them under Your PC, or in the fan's settings." : "\nIts place is only suggested. Set it under Your PC, or in the fan's settings." : "");
+                r.Box.Tag ??= Tip(r.Box); ((TextBlock)r.Box.Tag).Text = string.Join("\n", fans.Select(f => $"{f.Name}: {f.Speed}" + (f.Channel.Card && f.Count > 1 ? $", drives {f.Count} fans" : ""))) + (guess ? fans.Count > 1 ? "\nSome of their places are only suggested. Set them under Your PC, or in the fan's settings." : "\nIts place is only suggested. Set it under Your PC, or in the fan's settings." : "");
                 AutomationProperties.SetName(r.Box, $"{r.Name}, {r.Value.Text}, {detail}");
                 bool bad = fans.Any(f => f.Error is not null); r.Title.Foreground = (Brush)Application.Current.Resources[bad ? "SystemFillColorCriticalBrush" : "Ink"];
                 continue;
@@ -268,7 +269,7 @@ public sealed partial class OverviewPage : Page
             g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new() { Width = new(44) });
             var names = new StackPanel { Children = { new TextBlock { Text = f.Name, TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = f.Caption, Style = (Style)Application.Current.Resources["Caption"], TextTrimming = TextTrimming.CharacterEllipsis } } };
             var rpm = new TextBlock { VerticalAlignment = VerticalAlignment.Center }; var duty = new TextBlock { FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-            void Now() { rpm.Text = f.Channel.Rpm is float r ? Fmt.Rpm(r) : "no speed reading"; duty.Text = Fmt.Duty(f.Duty.Target, f.DutyKnown); }
+            void Now() { rpm.Text = f.Speed; duty.Text = Fmt.Duty(f.Duty.Target, f.DutyKnown); }
             Now(); _live.Refreshed += Now; flyout.Closed += (_, _) => _live.Refreshed -= Now;
             Grid.SetColumn(rpm, 1); Grid.SetColumn(duty, 2); g.Children.Add(names); g.Children.Add(rpm); g.Children.Add(duty);
             var row = Row(g, $"{f.Name}, {rpm.Text}, {duty.Text}", () => { flyout.Hide(); AppI.OpenPage("Cooling", f.Id); });
@@ -285,7 +286,7 @@ public sealed partial class OverviewPage : Page
     string _panes = "";
 
     /// <summary>The curve a fan follows; null: its own speed, or the hardware's.</summary>
-    static CurveDef? CurveOf(FanVm f) => AppI.Config.Fans.TryGetValue(f.Id, out var s) && s is { Enabled: true, Manual: null } ? AppI.Config.Curves.FirstOrDefault(c => c.Name == s.Curve) : null;
+    static CurveDef? CurveOf(FanVm f) => AppI.Config.Fans.TryGetValue(f.Id, out var s) && AppI.Config.Drives(f.Id) && s.Manual is null ? AppI.Config.Curves.FirstOrDefault(c => c.Name == s.Curve) : null;
 
     /// <summary>Little room for the lists: the names before the units.</summary>
     bool Slim => _paneWide < 300 * _scale;
@@ -296,13 +297,13 @@ public sealed partial class OverviewPage : Page
         var app = AppI; var fans = _live.Fans.Where(f => View?.Here(f.Id) ?? f.Present).ToList(); var hidden = app.Config.OverviewHidden;
         var main = new[] { Live.CpuSensor(app.Hub.Temps), Live.GpuSensor(app.Hub.Temps), Live.LiquidSensor(app.Hub.Temps) };
         var temps = app.Hub.Temps.Where(t => !main.Contains(t) && t.Value is not null).Take(9).ToList();
-        var key = Slim + string.Join('|', fans.Select(f => f.Id + f.Name + (CurveOf(f)?.Name ?? f.Mode))) + string.Join('|', temps.Select(t => t.Id + app.SensorLabel(t))) + string.Join('|', app.Lighting.Targets.Select(t => t.Key)) + string.Join('|', app.Peripherals.Devices.Select(d => d.Key)) + string.Join('|', hidden) + _scale;
+        var key = Slim + string.Join('|', fans.Select(f => f.Id + f.Name + f.Count + (CurveOf(f)?.Name ?? f.Mode))) + string.Join('|', temps.Select(t => t.Id + app.SensorLabel(t))) + string.Join('|', app.Lighting.Targets.Select(t => t.Key)) + string.Join('|', app.Peripherals.Devices.Select(d => d.Key)) + string.Join('|', hidden) + _scale;
         if (key != _panes) { _panes = key; BuildPanes(fans, temps); }
 
         foreach (var r in _fanRows)
         {
-            Set(r.Rpm, r.Fan.Channel.Rpm is float x ? Slim ? $"{x:N0}" : $"{x:N0} rpm" : Slim ? "\u2013" : "no reading"); Set(r.Duty, Fmt.Duty(r.Fan.Duty.Target, r.Fan.DutyKnown));
-            AutomationProperties.SetName(r.Row, $"{r.Fan.Name}, {r.Rpm.Text}{(Slim ? " rpm" : "")}, {r.Duty.Text}");
+            Set(r.Rpm, !Slim ? r.Fan.Speed : r.Fan.Channel.Rpm is float x ? $"{x:N0}" : "\u2013"); Set(r.Duty, Fmt.Duty(r.Fan.Duty.Target, r.Fan.DutyKnown));
+            AutomationProperties.SetName(r.Row, $"{r.Fan.Name}, {r.Fan.Speed}, {r.Duty.Text}");
         }
         foreach (var (def, now) in _groups)
             Set(now, (app.Engine.CurveInputs.TryGetValue(def.Name, out var i) && def.Kind == CurveKind.Graph ? $"{i:0}°   " : "") + (app.Engine.CurveOutputs.TryGetValue(def.Name, out var o) ? $"{o:0}%" : "\u2013"));
@@ -326,19 +327,20 @@ public sealed partial class OverviewPage : Page
 
         void Fan(FanVm f)
         {
-            var (row, figures) = Line(FanList, Say(f.Name), Slim ? [46, 38] : [92, 44], f.Name, () => app.OpenPage("Cooling", f.Id)); Picks(row, () => f.Id);
-            ToolTipService.SetToolTip(row, f.Device); _fanRows.Add(new(f, row, figures[0], figures[1]));
+            var (row, figures) = Line(FanList, Say(f.Name + (f.Channel.Card && f.Count > 1 ? Slim ? $" ×{f.Count}" : $", drives {f.Count} fans" : "")), Slim ? [46, 38] : [92, 44], f.Name, () => app.OpenPage("Cooling", f.Id)); Picks(row, () => f.Id);
+            ToolTipService.SetToolTip(row, f.Channel.Card && f.Count > 1 ? $"{f.Device}\nIt drives {f.Count} of the card's fans, so they share one speed" : f.Device); _fanRows.Add(new(f, row, figures[0], figures[1]));
         }
         foreach (var def in app.Config.Curves)
         {
-            var on = fans.Where(f => CurveOf(f) == def).ToList(); if (on.Count == 0) continue;
+            var on = fans.Where(f => CurveOf(f) == def && !f.Channel.Card).ToList(); if (on.Count == 0) continue;
             var source = def.Kind == CurveKind.Mix ? $"{def.Mix} of {def.Inputs.Count} curves" : def.Kind == CurveKind.Graph && app.Hub.Temps.FirstOrDefault(t => t.Id == def.Source) is { } t ? app.SensorLabel(t) : "";
             var name = Say(def.Name, strong: true); if (source.Length > 0) name.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"   {source}", FontSize = 13 * k, FontWeight = Microsoft.UI.Text.FontWeights.Normal, Foreground = (Brush)res["Muted"] });
             var (_, figures) = Line(FanList, name, [0], $"Curve {def.Name}", () => app.OpenPage("Cooling", "curve:" + def.Name), head: true); _groups.Add((def, figures[0]));
             foreach (var f in on) Fan(f);
         }
-        var own = fans.Where(f => CurveOf(f) is null).ToList();
+        var own = fans.Where(f => CurveOf(f) is null && !f.Channel.Card).ToList(); var cards = fans.Where(f => f.Channel.Card).ToList();
         if (own.Count > 0) { Line(FanList, Say("On no curve", strong: true), [], "Fans on no curve", () => app.OpenPage("Cooling", null), head: true); foreach (var f in own) Fan(f); }
+        if (cards.Count > 0) { Line(FanList, Say("Graphics card", strong: true), [], "The graphics card's fans", () => app.OpenPage("Cooling", cards[0].Id), head: true); foreach (var f in cards) Fan(f); }
 
         var hidden = app.Config.OverviewHidden;
         if (temps.Count > 0 && !hidden.Contains("readings"))
@@ -586,7 +588,7 @@ public sealed partial class OverviewPage : Page
         var fans = app.Config.Fans;
         foreach (var (def, detail, value, bar) in _curveRows)
         {
-            int n = fans.Values.Count(f => f is { Enabled: true, Manual: null } && f.Curve == def.Name);
+            int n = fans.Count(f => app.Config.Drives(f.Key) && f.Value.Manual is null && f.Value.Curve == def.Name);
             var input = def.Kind switch
             {
                 CurveKind.Mix => $"{def.Mix} of {def.Inputs.Count}",
@@ -602,9 +604,9 @@ public sealed partial class OverviewPage : Page
 
         // Fans on no curve, by name, so nothing is out of sight.
         var loose = _live.Fans
-            .Where(f => f.Present || fans.TryGetValue(f.Id, out var s) && s.Enabled)
-            .Where(f => !(fans.TryGetValue(f.Id, out var s) && s is { Enabled: true, Manual: null, Curve: not null }))
-            .Select(f => fans.TryGetValue(f.Id, out var s) && s is { Enabled: true, Manual: double m } ? $"{f.Name} (fixed {m:0}%)" : f.Name)
+            .Where(f => f.Channel.Card ? app.Config.Drives(f.Id) : f.Present || app.Config.Drives(f.Id))
+            .Where(f => !(app.Config.Drives(f.Id) && fans[f.Id] is { Manual: null, Curve: not null }))
+            .Select(f => app.Config.Drives(f.Id) && fans[f.Id].Manual is double m ? $"{f.Name} (fixed {m:0}%)" : f.Name)
             .ToList();
         CoolingNote.Text = _curveRows.Count == 0 ? "No curves yet. Open Cooling to make one, or import your FanControl setup."
             : loose.Count == 0 ? "" : $"Not on a curve: {string.Join(", ", loose)}";

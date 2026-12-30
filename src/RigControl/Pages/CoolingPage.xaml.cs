@@ -46,13 +46,52 @@ public sealed class FanEdit(FanVm live, List<string> curveNames) : Observable
 
     void Changed([System.Runtime.CompilerServices.CallerMemberName] string? name = null)
     {
+        if (Card && Together)
+            foreach (var f in Siblings)
+            {
+                var name1 = Cfg.Fans.GetValueOrDefault(f.Id)?.Name;
+                Cfg.Fans[f.Id] = new() { Name = name1, Curve = S.Curve, Manual = S.Manual, MinPercent = S.MinPercent, StepUp = S.StepUp, StepDown = S.StepDown, LetCardStop = S.LetCardStop };
+                if (Enabled) Cfg.CardControl.Add(f.Id); else Cfg.CardControl.Remove(f.Id);
+            }
         Raise(name);
         App.Instance!.ConfigChanged();
         Live.Name = string.IsNullOrWhiteSpace(S.Name) ? Live.Channel.Name : S.Name!;
     }
 
     public string Name { get => S.Name ?? ""; set { var v = string.IsNullOrWhiteSpace(value) ? null : value; if (v == S.Name) return; W.Name = v; Changed(); } }
-    public bool Enabled { get => S.Enabled; set { if (value == S.Enabled) return; W.Enabled = value; Changed(); } }
+    // ---- a graphics card's fan: the card runs it until you switch it over
+
+    static AppConfig Cfg => App.Instance!.Config;
+    public bool Card => Live.Channel.Card;
+    public bool NotCard => !Card;
+    public string? ReadOnly => Live.Channel.ReadOnly;
+    public bool CanSwitch => Card && ReadOnly is null;
+    IEnumerable<FanVm> Siblings => RigControl.Live.Instance.Fans.Where(f => f != Live && f.Channel.Card && f.Channel.ReadOnly is null && f.Device == Live.Device);
+    public bool HasSiblings => CanSwitch && Siblings.Any();
+    /// <summary>All the card's fans are switched and set as one; switching this on gives the others this one's settings.</summary>
+    public bool Together { get => Cfg.CardTogether; set { if (value == Together) return; Cfg.CardTogether = value; Changed(); } }
+    public string[] BelowMin => [$"Run at {Live.Channel.Min:0}%, the card's minimum", "Let the card take over, so the fan can stop"];
+    public int BelowMinAt { get => S.LetCardStop ? 1 : 0; set { if (value < 0 || value == 1 == S.LetCardStop) return; W.LetCardStop = value == 1; Changed(); } }
+    public string BelowMinTitle => $"When less than {Live.Channel.Min:0}% is asked for";
+    public bool HasMin => CanSwitch && Live.Channel.Min > 0;
+
+    /// <summary>Only from the user's own switch. With nothing chosen before, it follows the card's temperature, or runs at half speed.</summary>
+    public void Drive(bool on)
+    {
+        if (!CanSwitch) return;
+        if (on)
+        {
+            if (S is { Manual: null, Curve: null })
+                if (Cfg.Curves.FirstOrDefault(c => c.Kind == CurveKind.Graph && c.Source is { } id && FanChannel.OnCard(id)) is { } own) W.Curve = own.Name; else W.Manual = Math.Max(Live.Channel.Min, 50);
+            else _ = W;
+            Cfg.CardControl.Add(Live.Id);
+        }
+        else Cfg.CardControl.Remove(Live.Id);
+        App.Log($"graphics card fan {Live.Id}: {(on ? "switched to RigControl" : "back to Automatic")}{(Together ? ", with the card's others" : "")}");
+        Changed(string.Empty);
+    }
+
+    public bool Enabled { get => Card ? Cfg.Drives(Live.Id) : S.Enabled; set { if (Card) return; if (value == S.Enabled) return; W.Enabled = value; Changed(); } }
     public string? Curve
     {
         get => S.Curve;
@@ -77,8 +116,8 @@ public sealed class FanEdit(FanVm live, List<string> curveNames) : Observable
     static double Clean(double v) => double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 100);
 
     /// <summary>The tray: follow a curve, or run at a fixed speed; either takes the fan over from the hardware.</summary>
-    public void Follow(string curve) { (W.Enabled, W.Manual, W.Curve) = (true, null, curve); Changed(string.Empty); }
-    public void Fix(double percent) { (W.Enabled, W.Manual) = (true, Math.Clamp(percent, 0, 100)); Changed(string.Empty); }
+    public void Follow(string curve) { if (Card) { if (Enabled) { (W.Manual, W.Curve) = (null, curve); Changed(string.Empty); } return; } (W.Enabled, W.Manual, W.Curve) = (true, null, curve); Changed(string.Empty); }
+    public void Fix(double percent) { if (Card) { if (Enabled) { W.Manual = Math.Clamp(percent, 0, 100); Changed(string.Empty); } return; } (W.Enabled, W.Manual) = (true, Math.Clamp(percent, 0, 100)); Changed(string.Empty); }
 
     public void Identify() => App.Instance!.Engine.Identify(Live.Id);
 
@@ -118,6 +157,17 @@ public sealed class FanStrip : Observable
     /// <summary>A pump's fader stops here; less can still be set, on purpose, in the fan's settings.</summary>
     const double PumpFloor = 50;
     readonly bool _pump;
+    /// <summary>The slowest a fader goes: a pump's floor, or a graphics card's minimum unless the card takes over below it.</summary>
+    double Least => _pump ? PumpFloor : Edit.Card && Edit.BelowMinAt == 0 ? Live.Channel.Min : 0;
+
+    // a graphics card's fan
+    public bool CanSwitch => Edit.CanSwitch;
+    public bool JustRead => Edit.ReadOnly is not null;
+    public bool Auto => Edit.Card && !Edit.Enabled;
+    public bool Driven => Edit.Card && Edit.Enabled;
+    /// <summary>Its fader and buttons work.</summary>
+    public bool Open => !Auto;
+    public string CardGroup => "card " + Live.Id;
 
     public FanStrip(FanEdit edit)
     {
@@ -132,19 +182,19 @@ public sealed class FanStrip : Observable
 
     public double Fader
     {
-        get => Math.Round(Edit is { Enabled: true, ManualOn: true } ? Math.Max(Edit.ManualValue, _pump ? PumpFloor : 0) : Live.Duty.Target);
+        get => Math.Round(Edit is { Enabled: true, ManualOn: true } ? Math.Max(Edit.ManualValue, Least) : Live.Duty.Target);
         set
         {
-            var v = Math.Round(Math.Max(value, _pump ? PumpFloor : 0));
+            var v = Math.Round(Math.Max(value, Least));
             if (v != Fader) Edit.Fix(v);
-            if (v != value) Raise(nameof(Fader)); // back up to where a pump may be
+            if (v != value) Raise(nameof(Fader)); // back up to where it may be
         }
     }
     /// <summary>Full strength while the speed is set by hand; fainter while a curve or the hardware moves the fader.</summary>
     public double FaderOpacity => Edit is { Enabled: true, ManualOn: true } ? 1 : Follows is null ? .4 : .75;
-    public string Caption => (Live.Channel.Rpm is float r ? $"{r:N0} rpm" : "no reading") + (Live.DutyKnown ? $", {Live.Duty.Target:0}%" : "");
+    public string Caption => Live.Speed + (Live.Channel.Card && Live.Count > 1 ? $", {Live.Count} fans" : Live.Speed == "Stopped" ? "" : Live.DutyKnown ? $", {Live.Duty.Target:0}%" : "");
     public string FaderName => $"{Live.Name}, speed in percent";
-    public string State => Follows is { } c ? $"follows {c}" : Edit is { Enabled: true, ManualOn: true } ? "fixed speed" : "runs by its own control";
+    public string State => Follows is { } c ? $"follows {c}" : Edit is { Enabled: true, ManualOn: true } ? "fixed speed" : Edit.Card ? "Automatic, the card decides" : "runs by its own control";
     public string Spoken => $"{Live.Name}, {Caption}, {State}. Opens its settings.";
 
     string _was = "";
@@ -152,9 +202,11 @@ public sealed class FanStrip : Observable
     public void Tick()
     {
         var now = $"{Caption}|{Fader}|{State}|{Live.Name}";
-        if (now == _was) return;
-        _was = now;
-        foreach (var p in (string[])[nameof(Caption), nameof(Fader), nameof(FaderOpacity), nameof(Choice), nameof(ChoiceHint), nameof(FaderName), nameof(Spoken)]) Raise(p);
+        if (now != _was) { _was = now; Show(); }
+    }
+    public void Show()
+    {
+        foreach (var p in (string[])[nameof(Caption), nameof(Fader), nameof(FaderOpacity), nameof(Choice), nameof(ChoiceHint), nameof(FaderName), nameof(Spoken), nameof(Auto), nameof(Driven), nameof(Open)]) Raise(p);
         foreach (var k in Keys) k.Changed();
     }
 }
@@ -237,11 +289,11 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
 
     /// <summary>The fans worth listing: those plugged in, and any RigControl controls.</summary>
     static IEnumerable<FanVm> ListedFans() =>
-        Live.Instance.Fans.Where(f => f.Present || Cfg.Fans.TryGetValue(f.Id, out var s) && s.Enabled);
+        Live.Instance.Fans.Where(f => f.Present || Cfg.Drives(f.Id)).OrderBy(f => f.Channel.Card); // the graphics card's at the end, together
 
     /// <summary>The curve a fan follows now, if any.</summary>
     static string? CurveOf(FanVm fan) =>
-        Cfg.Fans.TryGetValue(fan.Id, out var s) && s is { Enabled: true, Manual: null } ? s.Curve : null;
+        Cfg.Drives(fan.Id) && Cfg.Fans[fan.Id] is { Manual: null } s ? s.Curve : null;
 
     void BuildCurves()
     {
@@ -318,7 +370,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         if (View is not { } v || ActualWidth < 1) return;
         var kind = c?.Def is { Kind: CurveKind.Graph, Source: { } id } ? CoolingPresets.KindOf(id, SensorName(id)) : SensorKind.Other;
         PcPlace? part = kind switch { SensorKind.Cpu => PcPlace.Cpu, SensorKind.Gpu => PcPlace.Gpu, SensorKind.Liquid => v.Model.Layout.Cooler == PcCooler.Air ? PcPlace.Cpu : v.Model.Layout.Radiator, _ => null };
-        List<string> fans = [.. v.Model.FanIds.Where(f => f.Length > 0 && Cfg.Fans.GetValueOrDefault(f) is { Enabled: true } s && s.Curve == c?.Title)];
+        List<string> fans = [.. v.Model.FanIds.Where(f => f.Length > 0 && Cfg.Drives(f) && Cfg.Fans[f].Curve == c?.Title)];
         if (_fan is { } open && !_sensors) (part, fans) = (null, [open.Live.Id]);
         _lit = _sensors || fans.Count == 0 ? null : string.Join('|', fans); v.Lit = _lit;
         double right = ActualWidth - (FanCard.Visibility == Visibility.Visible ? FanPanelWidth + 14 : 26), left = Math.Min(44 + CurvesColumn.Width + 40, right - 260), foot = v.FooterHeight + TrayRow.Height.Value;
@@ -331,6 +383,33 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
     void Strip_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is FanStrip s) ShowFan(s.Live); }
     void Strip_Entered(object sender, PointerRoutedEventArgs e) { if (View is { } v && (sender as FrameworkElement)?.DataContext is FanStrip s) v.Lit = s.Live.Id; }
     void Strip_Exited(object sender, PointerRoutedEventArgs e) { if (View is { } v) v.Lit = _lit; }
+    // ---- a graphics card's fans: Automatic, or RigControl
+
+    void Auto_Checked(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is FanStrip { Driven: true } s) _ = SwitchCard(s.Edit, false); }
+    void Drive_Checked(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is FanStrip { Auto: true } s) _ = SwitchCard(s.Edit, true); }
+    void Drive_Toggled(object sender, RoutedEventArgs e) { if (sender is ToggleSwitch t && _fan is { CanSwitch: true } f && t.IsOn != f.Enabled) _ = SwitchCard(f, t.IsOn); }
+
+    /// <summary>The first time, it says what changes and asks.</summary>
+    async Task SwitchCard(FanEdit fan, bool on)
+    {
+        if (on && !Cfg.CardControlAgreed)
+        {
+            var c = fan.Live.Channel;
+            var ask = new ContentDialog
+            {
+                XamlRoot = XamlRoot, Title = "Let RigControl run the graphics card's fan?",
+                Content = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = $"Now the card runs its fans itself, and stops them while it's cool. RigControl would set the speed instead, between {c.Min:0} and {c.Max:0}%.\n\nThe card gets its fan back when you switch to Automatic, when RigControl closes or crashes, before the PC sleeps, when the card's temperature can't be read and when the card doesn't take a speed. From {FanEngine.CardHot:0}° on the fan runs at {FanEngine.CardFloor(FanEngine.CardHot):0}% or more, whatever its curve says." },
+                PrimaryButtonText = "Let RigControl run it", CloseButtonText = "Keep Automatic", DefaultButton = ContentDialogButton.Close,
+            };
+            if (await ask.ShowAsync() != ContentDialogResult.Primary) { ShowCards(); return; }
+            Cfg.CardControlAgreed = true;
+        }
+        fan.Drive(on);
+        ShowCards();
+    }
+    /// <summary>Both the strips and the open panel show what's really set.</summary>
+    void ShowCards() { foreach (var s in _strips) s.Show(); _fan?.Reload(); }
+
     void Key_Checked(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is CurveKey k) k.Press(); }
 
     // ---- the selected fan
@@ -345,12 +424,14 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         FanHost.Content = _fan;
         LayoutPanels();
         if (opens) Motion.Enter(FanCard, x: 40, seconds: .4);
+        var at = _strips.FindIndex(s => s.Live == fan); // its strip may be out of view
+        if (at >= 0) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => (Strips.ContainerFromIndex(at) as UIElement)?.StartBringIntoView());
     }
 
     /// <summary>The panel changed the fan: its strip shows it.</summary>
     void FanChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        foreach (var s in _strips) if (s.Live == _fan?.Live) s.Tick();
+        foreach (var s in _strips) if (s.Live == _fan?.Live || s.Edit.Card) s.Tick(); // a card's fans can be set together
     }
 
     void CloseFan_Click(object sender, RoutedEventArgs e)
@@ -466,7 +547,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         var menu = (MenuFlyout)sender;
         menu.Items.Clear();
         if (_fan is not { } fan) return;
-        foreach (var other in ListedFans().Where(f => f != fan.Live))
+        foreach (var other in ListedFans().Where(f => f != fan.Live && !f.Channel.Card))
         {
             var item = new MenuFlyoutItem { Text = $"{other.Name}  ·  {other.Short}" };
             item.Click += (_, _) => Swap(fan, other);

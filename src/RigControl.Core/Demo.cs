@@ -15,20 +15,37 @@ public static class Demo
     static double T => (DateTime.UtcNow - Start).TotalSeconds;
 
     // ---------------- Fans and sensors
-    sealed class DemoFan(string id, string name, string device, double rpmAtFull) : FanChannel(id, name, device)
+    class DemoFan(string id, string name, string device, double rpmAtFull) : FanChannel(id, name, device)
     {
         double _duty = 45;
         bool _spinning = true;
         public bool On = true;
         public override void Set(float percent) => _duty = percent;
         public override void Release() { }
-        public void Tick()
+        public virtual void Tick()
         {
             Duty = (float)_duty;
             // like a real fan: it stops below 14% and needs 22% to start again
             _spinning = _duty >= (_spinning ? 14 : 22);
             Rpm = _spinning ? (float)(_duty / 100 * rpmAtFull + Math.Sin(T * 1.3 + rpmAtFull) * 12) : 0;
             Connected = On; if (!On) Rpm = 0;
+        }
+    }
+
+    /// <summary>A graphics card's fan. RIGCONTROL_CARD: "stopped" (it stands still by itself), "refuses" (takes no speed), "ties" (drives both fans as one), "reads" (can't be set).</summary>
+    sealed class DemoCard(string id, string name) : DemoFan(id, name, "Graphics card", 3200)
+    {
+        static readonly string Is = Environment.GetEnvironmentVariable("RIGCONTROL_CARD") ?? "";
+        static float? _tied;
+        float? _set; double _at = Is == "stopped" ? 0 : 38;
+        public override double Min => 30;
+        public override string? ReadOnly => Is == "reads" ? "The card's driver only reports this fan's speed. It can't be set from here." : null;
+        public override void Set(float percent) { if (Is != "refuses") _tied = _set = Math.Clamp(percent, 30, 100); }
+        public override void Release() => _tied = _set = null;
+        public override void Tick()
+        {
+            double to = (Is == "ties" ? _tied : _set) ?? (Is == "stopped" ? 0 : 38);
+            _at += Math.Clamp(to - _at, -6, 6); Duty = (float)to; Rpm = _at < 15 ? 0 : (float)(_at * 32); Connected = null;
         }
     }
 
@@ -47,7 +64,7 @@ public static class Demo
 
     static List<DemoFan> Fans => Variant switch { "air" => AirFans, "many" => ManyFans, "full" or "wait" => FullFans, "live" => LiveFans, _ => UsualFans };
     static readonly List<DemoFan> AirFans = [new("/demo/fan/0", "CPU fan", "Motherboard", 1900), new("/demo/fan/4", "Front 1", "Fan hub", 1500), new("/demo/fan/5", "Front 2", "Fan hub", 1500), new("/demo/fan/7", "Rear", "Motherboard", 1400)];
-    static readonly List<DemoFan> ManyFans = [.. Usual(), new("/demo/gpu/fan/1", "GPU Fan 1", "Graphics card", 2100), .. Enumerable.Range(8, 5).Select(i => new DemoFan($"/demo/fan/{i}", $"Fan #{i} on the second controller", "Fan hub 2", 1500))];
+    static readonly List<DemoFan> ManyFans = [.. Usual(), new DemoCard("/demo/gpu/fan/1", "GPU Fan 1"), .. Enumerable.Range(8, 5).Select(i => new DemoFan($"/demo/fan/{i}", $"Fan #{i} on the second controller", "Fan hub 2", 1500))];
     static string[] _lines = []; static List<DemoFan> LiveFans = [];
     static bool Told(string word) => _lines.Contains(word);
     static string LivePath => Path.Combine(AppConfig.Folder, "fans.txt");
@@ -55,14 +72,14 @@ public static class Demo
     {
         try { _lines = File.Exists(LivePath) ? File.ReadAllLines(LivePath) : []; } catch (IOException) { return; } // being written
         var fans = _lines.Where(l => l.Length > 0 && l is not ("nogpu" or "liquid")).Select(l => (name: l.TrimStart('!'), on: l[0] != '!')).ToList();
-        if (open) LiveFans = [.. fans.Select(f => new DemoFan($"/demo/{(f.name.StartsWith("GPU") ? "gpu/" : "")}fan/{f.name}", f.name, "Fan hub", 2300))];
+        if (open) LiveFans = [.. fans.Select(f => f.name.StartsWith("GPU") ? new DemoCard($"/demo/gpu/fan/{f.name}", f.name) : new DemoFan($"/demo/fan/{f.name}", f.name, "Fan hub", 2300))];
         foreach (var f in LiveFans) f.On = !fans.Any(x => !x.on && x.name == f.Name);
     }
     static readonly string[] FullNames = ["CPU Front", "CPU Back", "Bottom Front", "Bottom Mid", "Bottom Back", "Exhaust fan", "Front Top", "Front Mid", "Front Bottom", "Top Back", "Top Front", "Top Mid"];
     static readonly List<DemoFan> FullFans =
     [
         .. FullNames.Select((n, i) => new DemoFan($"/demo/fan/{i}", Variant == "wait" && (i is 2 or 3 or 9 or 10) ? $"Fan #{i}" : n, i is 0 or 1 or 5 ? "Motherboard" : $"Fan hub {1 + i / 4}", 2300 + i * 23 % 60)),
-        new("/demo/gpu/fan/1", "GPU Fan 1", "Graphics card", 2100), new("/demo/gpu/fan/2", "GPU Fan 2", "Graphics card", 2100),
+        new DemoCard("/demo/gpu/fan/1", "GPU Fan 1"), new DemoCard("/demo/gpu/fan/2", "GPU Fan 2"),
     ];
     static readonly List<DemoFan> UsualFans = Usual();
     static List<DemoFan> Usual() =>

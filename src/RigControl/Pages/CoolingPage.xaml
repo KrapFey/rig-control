@@ -133,7 +133,18 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
+                <!-- A graphics card's fan: who runs it -->
+                <Grid Grid.Row="3" ColumnSpacing="4" Visibility="{x:Bind local:Fmt.Show(CanSwitch)}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="0.55*" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <RadioButton Style="{StaticResource Key}" GroupName="{x:Bind CardGroup}" IsChecked="{x:Bind Auto, Mode=OneWay}" Checked="Auto_Checked" Content="Auto" AutomationProperties.Name="Automatic, the card decides" ToolTipService.ToolTip="Automatic: the card runs this fan, and stops it while it's cool" />
+                    <RadioButton Grid.Column="1" Style="{StaticResource Key}" GroupName="{x:Bind CardGroup}" IsChecked="{x:Bind Driven, Mode=OneWay}" Checked="Drive_Checked" Content="RigControl" AutomationProperties.Name="RigControl sets the speed" ToolTipService.ToolTip="RigControl runs this fan, at a fixed speed or by a curve" />
+                </Grid>
+                <TextBlock Grid.Row="3" Text="Read only" Style="{StaticResource Caption}" Margin="6,0" Visibility="{x:Bind local:Fmt.Show(JustRead)}" ToolTipService.ToolTip="{x:Bind Edit.ReadOnly}" />
                 <Button Style="{StaticResource Plain}" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="Strip_Click"
                         AutomationProperties.Name="{x:Bind Spoken, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Live.Caption, Mode=OneWay}">
                     <Grid>
@@ -151,7 +162,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition />
                     </Grid.ColumnDefinitions>
-                    <Slider Style="{StaticResource Fader}" Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10" Value="{x:Bind Fader, Mode=TwoWay}" Opacity="{x:Bind FaderOpacity, Mode=OneWay}"
+                    <Slider Style="{StaticResource Fader}" Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10" Value="{x:Bind Fader, Mode=TwoWay}" IsEnabled="{x:Bind Open, Mode=OneWay}" Opacity="{x:Bind FaderOpacity, Mode=OneWay}"
                             AutomationProperties.Name="{x:Bind FaderName, Mode=OneWay}" ToolTipService.ToolTip="Move it to run this fan at a fixed speed" />
                     <!-- What the fan is told now -->
                     <Grid Grid.Column="1" Width="4" Margin="0,2">
@@ -160,9 +171,9 @@
                             <Rectangle.RenderTransform><ScaleTransform ScaleY="{x:Bind local:Fmt.Fraction(Live.Duty.Value), Mode=OneWay}" /></Rectangle.RenderTransform>
                         </Rectangle>
                     </Grid>
-                    <ItemsControl Grid.Column="2" ItemsSource="{x:Bind Keys}" ItemTemplate="{StaticResource CurveKey}" IsTabStop="False" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="{x:Bind local:Fmt.Show(ShowKeys)}" />
+                    <ItemsControl Grid.Column="2" IsEnabled="{x:Bind Open, Mode=OneWay}" ItemsSource="{x:Bind Keys}" ItemTemplate="{StaticResource CurveKey}" IsTabStop="False" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="{x:Bind local:Fmt.Show(ShowKeys)}" />
                 </Grid>
-                <ComboBox Grid.Row="2" ItemsSource="{x:Bind Curves}" SelectedItem="{x:Bind Choice, Mode=TwoWay}" PlaceholderText="{x:Bind ChoiceHint, Mode=OneWay}" FontSize="13" MinWidth="0"
+                <ComboBox Grid.Row="2" IsEnabled="{x:Bind Open, Mode=OneWay}" ItemsSource="{x:Bind Curves}" SelectedItem="{x:Bind Choice, Mode=TwoWay}" PlaceholderText="{x:Bind ChoiceHint, Mode=OneWay}" FontSize="13" MinWidth="0"
                               HorizontalAlignment="Stretch" Visibility="{x:Bind local:Fmt.Show(ShowList)}" AutomationProperties.Name="Curve this fan follows" />
             </Grid>
         </DataTemplate>
@@ -193,11 +204,17 @@
 
                 <TextBox Header="Name" Text="{x:Bind Name, Mode=TwoWay}" PlaceholderText="{x:Bind Live.Channel.Name}" />
                 <c:FanPlace Fan="{x:Bind Live.Id}" />
-                <ToggleSwitch Header="Controlled by RigControl" IsOn="{x:Bind Enabled, Mode=TwoWay}" />
+                <ToggleSwitch Header="Controlled by RigControl" IsOn="{x:Bind Enabled, Mode=TwoWay}" Visibility="{x:Bind local:Fmt.Show(NotCard)}" />
+                <TextBlock Text="{x:Bind ReadOnly}" TextWrapping="Wrap" Visibility="{x:Bind local:Fmt.ShowText(ReadOnly)}" />
+                <ToggleSwitch Header="Who runs this fan" OffContent="Automatic, the card decides" OnContent="RigControl" IsOn="{x:Bind Enabled, Mode=OneWay}" Toggled="Drive_Toggled" Visibility="{x:Bind local:Fmt.Show(CanSwitch)}" />
+                <ToggleSwitch Header="Set all the card's fans together" IsOn="{x:Bind Together, Mode=TwoWay}" Visibility="{x:Bind local:Fmt.Show(HasSiblings)}" />
                 <ComboBox Header="Follows" HorizontalAlignment="Stretch" ItemsSource="{x:Bind CurveNames}" SelectedItem="{x:Bind Curve, Mode=TwoWay}" IsEnabled="{x:Bind Enabled, Mode=OneWay}" />
                 <ToggleSwitch Header="Fixed speed instead" IsOn="{x:Bind ManualOn, Mode=TwoWay}" IsEnabled="{x:Bind Enabled, Mode=OneWay}" />
                 <Slider Header="{x:Bind local:Fmt.Percent(ManualValue), Mode=OneWay}" Minimum="0" Maximum="100" StepFrequency="1" Value="{x:Bind ManualValue, Mode=TwoWay}"
                         Visibility="{x:Bind local:Fmt.Show(ManualOn), Mode=OneWay}" />
+
+                <ComboBox Header="{x:Bind BelowMinTitle}" HorizontalAlignment="Stretch" ItemsSource="{x:Bind BelowMin}" SelectedIndex="{x:Bind BelowMinAt, Mode=TwoWay}" Visibility="{x:Bind local:Fmt.Show(HasMin)}"
+                          ToolTipService.ToolTip="The card takes no slower speed. Only the card itself can stop its fans." />
 
                 <TextBlock Text="Limits" Style="{StaticResource Caption}" Margin="0,6,0,0" />
                 <Grid ColumnSpacing="12" RowSpacing="12">
@@ -212,10 +229,10 @@
                     </Grid.RowDefinitions>
                     <NumberBox Header="Minimum %" Value="{x:Bind Min, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact" />
                     <NumberBox Grid.Column="1" Header="Start %" Value="{x:Bind Start, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact"
-                               ToolTipService.ToolTip="Spin-up kick: at least this when starting from 0" />
+                               Visibility="{x:Bind local:Fmt.Show(NotCard)}" ToolTipService.ToolTip="Spin-up kick: at least this when starting from 0" />
                     <NumberBox Grid.Row="1" Header="Stop %" Value="{x:Bind Stop, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact"
-                               ToolTipService.ToolTip="Below this the fan stops; 0 = never" />
-                    <Button Grid.Row="1" Grid.Column="1" Content="Calibrate…" Click="Calibrate_Click" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
+                               Visibility="{x:Bind local:Fmt.Show(NotCard)}" ToolTipService.ToolTip="Below this the fan stops; 0 = never" />
+                    <Button Grid.Row="1" Grid.Column="1" Content="Calibrate…" Click="Calibrate_Click" Visibility="{x:Bind local:Fmt.Show(NotCard)}" HorizontalAlignment="Stretch" VerticalAlignment="Bottom"
                             ToolTipService.ToolTip="Finds where this fan stops and where it starts again (about a minute), and sets Minimum and Start from that" />
                     <NumberBox Grid.Row="2" Header="Step up %" Value="{x:Bind StepUp, Mode=TwoWay}" Minimum="0" Maximum="100" SpinButtonPlacementMode="Compact"
                                ToolTipService.ToolTip="Most it speeds up per tick" />
@@ -223,7 +240,7 @@
                                ToolTipService.ToolTip="Most it slows down per tick" />
                 </Grid>
 
-                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0" Visibility="{x:Bind local:Fmt.Show(NotCard)}">
                     <Button Content="Identify" Click="{x:Bind Identify}" ToolTipService.ToolTip="Stops this fan for 8 seconds so you can spot it (a pump runs at full speed instead)" />
                     <DropDownButton Content="Swap with…" ToolTipService.ToolTip="Exchange name, curve and settings with another fan (fixes mixed-up identical controllers)">
                         <DropDownButton.Flyout>

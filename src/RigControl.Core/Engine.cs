@@ -115,6 +115,28 @@ public sealed class FanEngine : IDisposable
     public IReadOnlyDictionary<string, double> CurveInputs { get; private set; } = new Dictionary<string, double>();
     public Dictionary<string, FanStatus> Status { get; }
     public event Action? Updated;
+    /// <summary>From this temperature on a graphics card's fan never runs slower than <see cref="CardFloor"/>, whatever its curve says.</summary>
+    public const double CardHot = 80;
+    public static double CardFloor(double celsius) => celsius < CardHot ? 0 : Math.Min(100, 60 + (celsius - CardHot) * 5);
+    /// <summary>A card gets this long to run at the speed it was told (s) before that counts as refused.</summary>
+    public const double CardPatience = 20;
+    readonly Dictionary<string, (double? Manual, string? Curve, string Why)> _refused = [];
+    readonly Dictionary<string, double> _offSince = [], _handedAt = [];
+    long _asleepUntil;
+
+    /// <summary>
+    /// The PC goes to sleep: the graphics card runs its own fans until <see cref="Woke"/>, or for two minutes at most if
+    /// that never comes. Returns once they're handed back, or after 1.5 s.
+    /// </summary>
+    public void Sleep()
+    {
+        Interlocked.Exchange(ref _asleepUntil, Environment.TickCount64 + 120_000);
+        if (!Running) return;
+        var pass = Ticks; _wake.Set();
+        SpinWait.SpinUntil(() => Ticks >= pass + 2 || !_driven.Any(FanChannel.OnCard), 1500); // the pass under way may have begun before
+    }
+    public void Woke() { Interlocked.Exchange(ref _asleepUntil, 0); _wake.Set(); }
+
     /// <summary>While set (e.g. another fan app is running) curves still compute but no fan is touched.</summary>
     public volatile bool Paused;
 
@@ -130,6 +152,8 @@ public sealed class FanEngine : IDisposable
         _config = config.Clone(); // the UI keeps editing the caller's copy; this thread must never see it mid-edit
         Status = hub.Fans.ToDictionary(f => f.Id, f => new FanStatus { Channel = f });
         _sensors = hub.Temps.GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+        // A run that crashed may have left the card at its last speed: these count as driven from the start, so they're handed back unless the first pass takes them over.
+        foreach (var f in hub.Fans) if (f.Card && config.CardControl.Contains(f.Id)) _driven.Add(f.Id);
         _thread = new Thread(Loop) { IsBackground = true, Name = "FanEngine", Priority = ThreadPriority.AboveNormal };
     }
 
@@ -176,10 +200,11 @@ public sealed class FanEngine : IDisposable
         }
     }
 
-    void Tick(AppConfig cfg)
+    void Tick(AppConfig cfg) => Tick(cfg, _clock.Elapsed.TotalSeconds);
+
+    internal void Tick(AppConfig cfg, double now)
     {
         _hub.Update();
-        double now = _clock.Elapsed.TotalSeconds;
         if (!ReferenceEquals(_curves.Config, cfg)) _curves = (cfg, cfg.Curves.GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.First()));
         var curves = _curves.ByName;
         var outputs = new Dictionary<string, double>();
@@ -235,6 +260,7 @@ public sealed class FanEngine : IDisposable
         {
             var fan = st.Channel;
             cfg.Fans.TryGetValue(id, out var s);
+            if (fan.Card) { Card(cfg, st, s, now, c => Eval(c, 0)); continue; }
             bool identify = _identify == id;
             if (!identify && (s is null || !s.Enabled || (s.Manual is null && s.Curve is null)))
             {
@@ -261,7 +287,66 @@ public sealed class FanEngine : IDisposable
             _driven.Add(id);
             Safe(st, () => fan.Set((float)duty));
         }
+        _hub.CheckCards = _driven.Any(FanChannel.OnCard);
         _hub.Flush();
+    }
+
+    /// <summary>
+    /// One fan of a graphics card. The card runs it, unless you switched it over; and it gets it back whenever something
+    /// isn't as it should be: its temperature can't be read, it refuses a speed, or the PC goes to sleep.
+    /// </summary>
+    void Card(AppConfig cfg, FanStatus st, FanSettings? s, double now, Func<string, double?> eval)
+    {
+        var fan = st.Channel; var id = fan.Id;
+        string? why = null; double? want = null;
+        if (!cfg.Drives(id) || s is not { Manual: not null } and not { Curve: not null } || fan.ReadOnly is not null) _refused.Remove(id);
+        else if (_refused.TryGetValue(id, out var no) && (no.Manual, no.Curve) == (s.Manual, s.Curve)) why = no.Why;
+        else if (Environment.TickCount64 < Interlocked.Read(ref _asleepUntil)) { }
+        else if (CardTemp(id) is not double hot) why = "The graphics card's temperature can't be read, so the card runs this fan until it can.";
+        else
+        {
+            _refused.Remove(id);
+            double target = Math.Max(s.Manual ?? eval(s.Curve!) ?? 100, s.MinPercent), floor = CardFloor(hot);
+            bool stop = s.LetCardStop && target < fan.Min && floor <= 0;
+            if (stop) _handedAt[id] = now;
+            // back from the card's own control only after a while, or a curve at the minimum would switch to and fro
+            else if (s.Manual is not null || !_handedAt.TryGetValue(id, out var handed) || now - handed >= 10)
+            {
+                _handedAt.Remove(id);
+                double? last = _last.TryGetValue(id, out var l) ? l : null;
+                double duty = CurveMath.NextDuty(target, last, new() { StepUp = s.StepUp, StepDown = s.StepDown });
+                want = Math.Round(Math.Clamp(Math.Max(duty, floor), fan.Min, fan.Max), 1);
+                // Does it do what it was told? The driver doesn't say when it doesn't.
+                bool off = last is double told && (fan.Duty is float at && Math.Abs(at - told) > 10 || fan.Rpm == 0 && told > 0);
+                if (!off) _offSince.Remove(id);
+                else if (now - (_offSince.TryGetValue(id, out var since) ? since : _offSince[id] = now) >= CardPatience)
+                {
+                    why = fan.Rpm == 0 && !(fan.Duty is float d && Math.Abs(d - last!.Value) > 10) ? $"The card was told {last:0}% but the fan stands still" : $"The card was told {last:0}% but runs at {fan.Duty:0}%";
+                    _refused[id] = (s.Manual, s.Curve, why += ". It has its fan back. To try again, switch it to Automatic and back to RigControl.");
+                    want = null;
+                }
+            }
+        }
+        if (want is double w)
+        {
+            _driven.Add(id); // before the call: one that fails halfway is handed back too
+            try { fan.Set((float)w); (st.Target, st.Error, _last[id]) = (w, null, w); return; }
+            catch (Exception e) { _refused[id] = (s!.Manual, s.Curve, why = $"The card refused {w:0}%: {e.Message} It has its fan back."); }
+        }
+        if (_driven.Contains(id))
+            try { fan.Release(); _driven.Remove(id); }
+            catch (Exception e) { why = $"The card couldn't be given its fan back: {e.Message} Trying again."; }
+        (st.Target, st.Error) = (null, why);
+        _last.Remove(id); _offSince.Remove(id);
+    }
+
+    /// <summary>The warmest believable temperature of the card a fan is on, its core's if it has one.</summary>
+    double? CardTemp(string fan)
+    {
+        var card = string.Join('/', fan.Split('/').Take(3)) + "/";
+        var on = _sensors.Values.Where(t => t.Id.StartsWith(card, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (on.FirstOrDefault(t => t.Name.Contains("Core", StringComparison.OrdinalIgnoreCase)) is { } core) on = [core];
+        return on.Select(t => t.Value).Where(v => v is > 0 and < 130).Max();
     }
 
     /// <summary>A channel that runs a pump, by its hardware name or the name you gave it.</summary>
