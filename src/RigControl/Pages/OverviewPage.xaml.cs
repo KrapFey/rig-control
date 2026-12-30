@@ -351,11 +351,12 @@ public sealed partial class OverviewPage : Page
         if (!hidden.Contains("lighting"))
         {
             var (_, state) = Line(MoreList, Say("Lighting", strong: true), [0], "Open lighting", () => app.OpenPage("Lighting", null), head: true); _facts.Add((() => LightingShort.Text, state[0]));
+            var names = LightMap.Names(app.Lighting.Targets);
             foreach (var t in app.Lighting.Targets.Take(8))
             {
                 var g = new Grid { Padding = new(10, 3 * k, 10, 3 * k), ColumnSpacing = 14 }; g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = new((Slim ? 60 : 96) * k) });
-                var bar = new Border { Height = 8 * k, CornerRadius = new(4 * k), VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(bar, 1); g.Children.Add(Say(t.Name)); g.Children.Add(bar);
-                MoreList.Children.Add(Row(g, $"{t.Name}, lighting", () => app.OpenPage("Lighting", null))); _lights.Add((t.Key, bar));
+                var bar = new Border { Height = 8 * k, CornerRadius = new(4 * k), VerticalAlignment = VerticalAlignment.Center }; Grid.SetColumn(bar, 1); g.Children.Add(Say(names[t.Key])); g.Children.Add(bar);
+                MoreList.Children.Add(Row(g, $"{names[t.Key]}, lighting", () => app.OpenPage("Lighting", null))); _lights.Add((t.Key, bar));
             }
         }
         if (!hidden.Contains("devices") && app.Peripherals.Devices.Count > 0)
@@ -418,7 +419,7 @@ public sealed partial class OverviewPage : Page
 
     // ---- what's on the page
 
-    static readonly (string id, string name)[] Parts = [("readings", "Temperatures"), ("fans", "Fans"), ("cooling", "Cooling, along the foot"), ("lighting", "Lighting, along the foot"), ("devices", "Devices, along the foot")];
+    static readonly (string id, string name)[] Parts = [("readings", "Temperatures"), ("fans", "Fans"), ("cooling", "Cooling, at the bottom"), ("lighting", "Lighting, at the bottom"), ("devices", "Devices, at the bottom")];
 
     void ShowParts()
     {
@@ -435,6 +436,7 @@ public sealed partial class OverviewPage : Page
         SuggestedButton.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed; PcButton.Visibility = n > 0 && ActualWidth < 1200 ? Visibility.Collapsed : Visibility.Visible; // no room for both; Change opens the same page
         Set(SuggestedText, $"{n} fan place{(n == 1 ? "" : "s")} suggested");
     }
+    void WhatsShown_Click(object sender, RoutedEventArgs e) { SuggestedButton.Flyout.Hide(); PcButton.Flyout.ShowAt(SuggestedButton); }
     void UseSuggested_Click(object sender, RoutedEventArgs e) { SuggestedButton.Flyout.Hide(); AppI.EditPc((pc, shown) => pc.Accept(shown, View!.Guessed)); ShowParts(); Arrange(); }
 
     void Customise_Opening(object sender, object e)
@@ -489,7 +491,7 @@ public sealed partial class OverviewPage : Page
         }
         if (cfg.Modes.Count > 0) menu.Items.Add(new MenuFlyoutSeparator());
         string Unique(string name) => Dialogs.Unique(name, cfg.Modes.Select(m => m.Name).Append(cfg.ActiveMode));
-        Add("New mode (copy of this one)", "\uE710", async () =>
+        Add("New mode (copy of this one)…", "\uE710", async () =>
         {
             if (await Dialogs.AskName(XamlRoot, "New mode", Unique("Gaming"), "It starts as a copy of how things are now. While it's on, the cooling profile, lighting profile and device settings you choose belong to it, and switching modes brings each one's back.") is not { } name) return;
             cfg.AddMode(Unique(name));
@@ -506,7 +508,7 @@ public sealed partial class OverviewPage : Page
             AppI.ModesChanged();
         });
         if (cfg.Modes.Count > 1)
-            Add("Delete", "\uE74D", async () =>
+            Add("Delete…", "\uE74D", async () =>
             {
                 var ask = new ContentDialog
                 {
@@ -658,14 +660,14 @@ public sealed partial class OverviewPage : Page
         }
         while (FootSwatches.Children.Count > Math.Min(6, shown.Count)) FootSwatches.Children.RemoveAt(FootSwatches.Children.Count - 1);
         while (FootSwatches.Children.Count < Math.Min(6, shown.Count)) FootSwatches.Children.Add(new Border { Width = 26, Height = 6, CornerRadius = new CornerRadius(3) });
-        var frames = app.Lighting.Frames;
+        var frames = app.Lighting.Frames; var called = LightMap.Names(targets);
         for (int i = 0; i < shown.Count; i++)
         {
             var leds = cfg.Enabled && frames.TryGetValue(shown[i].Key, out var f) && f.Length > 0 ? f : null;
             var brush = Leds(leds);
             ((Border)Swatches.Children[i]).Background = brush;
             if (i < FootSwatches.Children.Count) ((Border)FootSwatches.Children[i]).Background = brush;
-            ToolTipService.SetToolTip(Swatches.Children[i], shown[i].Name);
+            ToolTipService.SetToolTip(Swatches.Children[i], called[shown[i].Key]);
         }
     }
 

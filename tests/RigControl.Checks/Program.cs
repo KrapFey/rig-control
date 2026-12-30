@@ -2124,6 +2124,13 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
 }
 
 {
+    // devices with one name are told apart
+    Lamp L(string key, string name, string tag = "") => new(key, RgbDeviceType.Dram) { Name = name, Tag = tag };
+    var names = LightMap.Names([L("m2", "RAM"), L("m1", "RAM"), L("g", "GPU"), L("s1", "Hub", "A1"), L("s2", "Hub", "B2"), L("t1", "Fan", "X"), L("t2", "Fan", "X")]);
+    Check(names["m1"] == "RAM 1" && names["m2"] == "RAM 2" && names["g"] == "GPU" && names["s1"] == "Hub · A1" && names["s2"] == "Hub · B2" && names["t1"] == "Fan 1" && names["t2"] == "Fan 2", "lights: devices with one name are told apart");
+}
+
+{
     // which part each light is on
     var pc = PcLayout.Resolve(null, [new("a", "Front top", "B"), new("b", "Front mid", "B"), new("c", "Rear", "B"), new("d", "CPU", "B")], null, out _);
     var lights = LightMap.Pieces([new Lamp("ram1", RgbDeviceType.Dram, ("LEDs", 8, 0)), new Lamp("ram2", RgbDeviceType.Dram, ("LEDs", 8, 0)), new Lamp("gpu", RgbDeviceType.Gpu, ("LEDs", 4, 0)),
@@ -2256,7 +2263,7 @@ sealed class PacedTarget(string key, int fps) : IRgbTarget
 /// <summary>A device with lights that does nothing: its zones as (name, lights, fans).</summary>
 sealed class Lamp(string key, RgbDeviceType type, params (string Name, int Leds, int Fans)[] zones) : IRgbTarget
 {
-    public string Key => key; public string Name => key; public string Tag => ""; public RgbDeviceType Type => type; public IReadOnlyList<RgbMode> Modes => [];
+    public string Key => key; public string Name { get; init; } = key; public string Tag { get; init; } = ""; public RgbDeviceType Type => type; public IReadOnlyList<RgbMode> Modes => [];
     public IReadOnlyList<RgbZone> Zones { get; } = [.. zones.Select((z, i) =>
     {
         var zone = new RgbZone { Name = z.Name, LedsCount = (uint)z.Leds, LedsMin = (uint)z.Leds, LedsMax = (uint)z.Leds, StartLed = zones.Take(i).Sum(p => p.Leds) };

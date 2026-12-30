@@ -4,21 +4,28 @@
 
 An open-source Windows app for your PC's fans, RGB lighting and gaming peripherals. Build temperature-based fan
 curves for motherboard, GPU, fan-controller and AIO fans, light every RGB device in sync, set up your mouse,
-headset and keyboard, and watch it all live in a modern WinUI 3 interface.
+headset and keyboard, and watch it all live on a 3D drawing of your own PC.
 
-![Overview: CPU, GPU, liquid and airflow with their last 3 minutes, cooling by curve, lighting, devices with their batteries and every fan's speed](docs/screenshots/overview.png)
+![Overview: the PC in 3D with its temperatures and fan speeds on it, every fan and light beside it, and the last hour below](docs/screenshots/overview.png)
 
 | | |
 |---|---|
-| ![Cooling: curves with the fans that follow them, beside the curve editor](docs/screenshots/cooling.png) | ![Lighting: the synced effect and every device with its LEDs live](docs/screenshots/lighting.png) |
-| ![Devices: mouse settings, DPI, stages and polling rate, beside the device list](docs/screenshots/device-mouse.png) | ![Devices: a keyboard's configs, tabs, actuation depth and the depth of each key](docs/screenshots/device-keyboard.png) |
-
-![Supported devices, fuzzy search for "kraken x"](docs/screenshots/supported.png)
+| ![Cooling: a curve in its editor, the part it cools in 3D, and a strip for each fan](docs/screenshots/cooling.png) | ![Lighting: every light live on the 3D PC, with the effects below](docs/screenshots/lighting.png) |
+| ![Devices: a mouse in 3D with its settings on lines](docs/screenshots/device-mouse.png) | ![Devices: keys picked on the drawn keyboard, with their actuation depth below](docs/screenshots/device-keyboard.png) |
+| ![Your PC: the case, its cooler, and where each fan is](docs/screenshots/your-pc.png) | ![Supported devices, fuzzy search for "kraken x"](docs/screenshots/supported.png) |
 
 <sub>Screenshots use RigControl's demo mode (made-up hardware), not a real PC.</sub>
 
 ## Features
 
+- **Your PC in 3D:** built from your own fans, cooler, graphics card and lights.
+  Fans turn with their speed, rings take the colour of their temperature or their lighting, and air goes in and out where it does in yours.
+  - **Location and airflow per fan** (Overview → Set up your PC): RigControl suggests them from the fans' names; you set where
+    each one is and whether it takes air in or lets it out, or drag it to another place. Case, colour, radiator and memory too.
+  - **The last 3 minutes, 15 minutes or hour** of temperatures and airflow under it.
+  - The drawing shows the kind of part or device, not your exact model.
+- **Low mode** (Settings → General): Automatic, On or Off. While a game runs, the 3D view stands still and the window updates about
+  once a second. Fan control, lights and warnings work as always.
 - **Fans:** every motherboard fan chip, CPU and GPU that
   [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) supports, plus a
   native driver for the NZXT HUE 2 family (Smart Device V2, RGB & Fan Controller, 3+6 channel models). 
@@ -28,9 +35,11 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   - A bundled copy runs as a small helper, started only when such a device is plugged in.
   - Pumps never go below 50%.
   - Lighting-only devices are never touched.
-  - Any NZXT HUE 2 controller can be switched to liquidctl's driver in **Settings → Fan controller drivers**.
+  - Any NZXT HUE 2 controller can be switched to liquidctl's driver in **Settings → Fans and sensors**.
 - **Curves:** graph curves you drag in place, mix (max/min/average of other curves) and flat curves.
   Deadband and response time per curve; minimum, start, stop and step limits per fan.
+- **Graphics card fans** are always shown and stay on the card's own control until you switch them to RigControl in Cooling;
+  they go back to it when RigControl stops.
 - **Safe by default:**
   - A fan whose temperature sensor disappears goes to 100%.
   - On exit or crash every fan goes back to the hardware's own control. NZXT controllers hold the last speed they were given, so they're set to a safe 60%.
@@ -53,7 +62,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   - **Profiles,** live LED previews, and **Identify**, which pulses one device.
   - **Philips Hue:** pair a bridge (Lighting → Philips Hue…) and its colour lamps join in, about twice a second.
   - RigControl steps aside while another OpenRGB is running.
-- **Devices:** a page per mouse, keyboard and headset, with live battery in the tray tooltip.
+- **Devices:** every mouse, keyboard, headset and more drawn in 3D with its settings on it, and live battery in the tray tooltip.
   - **Mice:** 137 Razer mice: DPI (type it, step it, presets or slider), on-device DPI stages that follow the
     mouse's DPI button live, polling rate (up to 8000 Hz, mouse and receiver), sleep and low-battery thresholds,
     the Basilisk V3 and V4's scroll wheel (tactile or free spin, Smart Reel, acceleration), lift-off distance, sensor
@@ -122,9 +131,9 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
   Minimum and Start limits from that. Pumps are never calibrated.
 - **Modes:** cooling, lighting and device settings switched together, e.g. "Quiet" and "Gaming". Make them on the
   Overview; switch there, from the tray, with Ctrl+Alt+Shift+1…9, or when a game or program starts.
-- **Undo** (Ctrl+Z) for any saved setting, and **settings backups:** the last 30 versions are kept (Settings → Backups).
+- **Undo** (Ctrl+Z) for any saved setting, and **settings backups:** the last 30 versions are kept (Settings → Backups and files).
 - **Search** (Ctrl+F) finds pages, settings, devices, curves and fans.
-- **Your Overview:** choose its cards and their order; wide windows show more columns.
+- **Your Overview:** choose what it shows beside the PC (the button at its lower right); wide windows show every fan, sensor and light.
 - **Profiles that follow games and apps** (Settings): pick a cooling and a lighting profile for games, and they're in
   use while any game runs; the ones from before come back when it closes. Games are found by themselves: the ones
   Windows has recognised, and anything run from a Steam, Epic, GOG, Ubisoft or Xbox library. A program you list
@@ -135,7 +144,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
 - **Tray icon:** shows a live CPU or GPU temperature or the airflow, coloured by how hot it is; its tooltip has the
   rest and device batteries. Clicking it opens RigControl; right-click it to switch the cooling profile (or start one from a preset) or the lighting. Windows 11 hides new tray icons at first: drag it onto the
   taskbar to keep it in view.
-- Start with Windows (scheduled task, admin without a UAC prompt), Mica, live animations.
+- Start with Windows (scheduled task, admin without a UAC prompt).
 
 ## Requirements
 
@@ -153,7 +162,7 @@ headset and keyboard, and watch it all live in a modern WinUI 3 interface.
    installer? The `rig-control-<version>-win-x64.zip` is the same app: extract it somewhere permanent, ideally a
    folder only administrators can write to.
 3. Optional:
-   - **Import FanControl setup** on the Overview page brings over your curves and fan names.
+   - **Import FanControl setup** on the Overview, or in Settings → Fans and sensors, brings over your curves and fan names.
    - **Settings → Start with Windows** starts RigControl in the tray at logon.
 
 RigControl checks GitHub for a newer release at start and once a day, and offers to update in one click (the
@@ -232,6 +241,8 @@ GPL-3.0-or-later, see [LICENSE](LICENSE).
 - [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor) (MPL-2.0),
   [HidSharp](https://www.zer7.com/software/hidsharp) (Apache-2.0),
   [NAudio](https://github.com/naudio/NAudio) (MIT, audio capture),
+  [Vortice.Windows](https://github.com/amerkoleci/Vortice.Windows) and
+  [SharpGenTools](https://github.com/SharpGenTools/SharpGenTools) (MIT, Direct3D for the 3D view; licence in `LICENSE-Vortice.txt`),
   [H.NotifyIcon](https://github.com/HavenDV/H.NotifyIcon) (MIT).
 
 Not affiliated with NZXT, Razer, Logitech, SteelSeries, ASUS, OpenRGB, FanControl or any hardware vendor.

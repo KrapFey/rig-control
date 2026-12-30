@@ -99,6 +99,10 @@ public class CompileShaders : Microsoft.Build.Utilities.Task
     </ItemGroup>
   </Target>
 
+  <ItemGroup>
+    <Content Include="LICENSE-Vortice.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Bundled liquidctl runtime (tools\fetch-liquidctl.ps1 builds it into build\liquidctl). Without it the app
        still runs; only devices without a built-in driver go unsupported. -->
   <!-- Bundled OpenRGB engine (tools\fetch-openrgb.ps1 puts it in build\openrgb). Without it, RGB is unavailable. -->

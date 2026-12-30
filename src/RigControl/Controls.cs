@@ -45,7 +45,7 @@ public sealed class FanGlyph : Grid
         var inner = new Grid { Margin = new Thickness(5) };
         inner.Children.Add(_blades);
         Children.Add(inner);
-        Children.Add(new Ellipse { Width = 9, Height = 9, Fill = new SolidColorBrush(Color.FromArgb(255, 30, 24, 60)) });
+        Children.Add(new Ellipse { Width = 9, Height = 9, Fill = new SolidColorBrush(Color.FromArgb(255, 38, 40, 43)) });
 
         _blades.SizeChanged += (_, e) =>
         {
@@ -91,12 +91,12 @@ public sealed class FanGlyph : Grid
 
     static string Blades()
     {
-        // One curved blade, rotated four times around (50,50).
-        (double x, double y)[] blade = [(50, 50), (53, 20), (79, 16), (76, 40), (72, 46), (60, 50), (50, 50)];
+        // One curved blade, rotated six times around (50,50).
+        (double x, double y)[] blade = [(50, 50), (46, 26), (60, 6), (80, 14), (68, 28), (58, 38), (50, 50)];
         var parts = new List<string>();
-        for (int k = 0; k < 4; k++)
+        for (int k = 0; k < 6; k++)
         {
-            double a = k * Math.PI / 2, cos = Math.Cos(a), sin = Math.Sin(a);
+            double a = k * Math.PI / 3, cos = Math.Cos(a), sin = Math.Sin(a);
             string P((double x, double y) p) =>
                 FormattableString.Invariant($"{50 + (p.x - 50) * cos - (p.y - 50) * sin:0.##},{50 + (p.x - 50) * sin + (p.y - 50) * cos:0.##}");
             parts.Add($"M{P(blade[0])} C{P(blade[1])} {P(blade[2])} {P(blade[3])} C{P(blade[4])} {P(blade[5])} {P(blade[6])} Z");

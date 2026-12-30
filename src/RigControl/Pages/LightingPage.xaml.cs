@@ -17,10 +17,10 @@ public sealed class DeviceCard
 {
     readonly IRgbTarget _target;
 
-    public DeviceCard(IRgbTarget target, bool showTag = false)
+    public DeviceCard(IRgbTarget target, string name)
     {
         _target = target;
-        Name = showTag && target.Tag.Length > 0 ? $"{target.Name} · {target.Tag}" : target.Name;
+        Name = name;
     }
 
     internal IRgbTarget Target => _target;
@@ -175,8 +175,8 @@ public sealed partial class LightingPage : Page, IKeepsPlace
     /// <summary>A card per device; identical names get their tag so they can be told apart.</summary>
     public static IEnumerable<DeviceCard> Cards(IReadOnlyList<IRgbTarget> targets)
     {
-        var dupes = targets.GroupBy(t => t.Name).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet();
-        return targets.Select(t => new DeviceCard(t, dupes.Contains(t.Name)));
+        var names = LightMap.Names(targets);
+        return targets.Select(t => new DeviceCard(t, names[t.Key]));
     }
 
     // ---- the list
@@ -646,7 +646,7 @@ public sealed partial class LightingPage : Page, IKeepsPlace
     async void Hue_Click(object sender, RoutedEventArgs e)
     {
         string? paired = HueBridge.Paired(App.OpenRgbFolder);
-        var address = new TextBox { Header = "Address of the bridge", PlaceholderText = "192.168.1.20", Text = paired ?? "" };
+        var address = new TextBox { Header = "Address of the bridge", PlaceholderText = "192.168.1.20", Text = paired ?? "", SelectionHighlightColor = Dialogs.Selection };
         var find = new Button { Content = "Find it" };
         ToolTipService.SetToolTip(find, "Asks Philips (discovery.meethue.com) which bridge is on your network");
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, Text = paired is null ? "1. Find the bridge, or type its address.\n2. Press the round button on the bridge.\n3. Choose Pair within 30 seconds." : $"Paired with the bridge at {paired}. Its colour lamps are among the devices." };

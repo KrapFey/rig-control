@@ -179,6 +179,7 @@
                                 <Button Content="Use these" Style="{StaticResource AccentButtonStyle}" Click="UseSuggested_Click" />
                                 <Button Content="Change" Click="OpenSetup_Click" AutomationProperties.Name="Change the fans' places" />
                             </StackPanel>
+                            <HyperlinkButton Content="What's on this page" Click="WhatsShown_Click" />
                         </StackPanel>
                     </Flyout>
                 </Button.Flyout>

@@ -498,8 +498,9 @@ public partial class App : Application
         {
             cpu is double c ? $"CPU {c:0} °C" : null,
             gpu is double g ? $"GPU {g:0} °C" : null,
-            air is double a ? $"airflow {a:0}%" : null,
+            air is double a ? $"Airflow {a:0}%" : null,
         }.Where(s => s is not null));
+        _trayReadings.Text = summary.Length > 0 ? summary : "Reading the sensors";
         var states = Peripherals.States;
         var batteries = Peripherals.Devices
             .Where(d => states.TryGetValue(d.Key, out var s) && s.BatteryPercent is not null)
@@ -694,6 +695,7 @@ public partial class App : Application
     });
 
     readonly MenuFlyout _trayMenu = new();
+    readonly MenuFlyoutItem _trayReadings = new() { IsEnabled = false };
     string _trayMenuShows = "";
 
     /// <summary>
@@ -709,21 +711,23 @@ public partial class App : Application
         if (shows == _trayMenuShows) return;
         _trayMenuShows = shows;
 
-        MenuFlyoutItem Item(string text, Action run) => new() { Text = text, Command = new Command(() => Ui.TryEnqueue(() => run())) };
-        ToggleMenuFlyoutItem Check(string text, bool on, Action run) => new() { Text = text, IsChecked = on, Command = new Command(() => Ui.TryEnqueue(() => run())) };
+        static string Named(string text) => text.Replace("&", "&&"); // a Windows menu underlines the letter after a single one
+        MenuFlyoutItem Item(string text, Action run) => new() { Text = Named(text), Command = new Command(() => Ui.TryEnqueue(() => run())) };
+        ToggleMenuFlyoutItem Check(string text, bool on, Action run) => new() { Text = Named(text), IsChecked = on, Command = new Command(() => Ui.TryEnqueue(() => run())) };
 
         _trayMenu.Items.Clear();
+        _trayMenu.Items.Add(_trayReadings);
         _trayMenu.Items.Add(Item("Open RigControl", () => { Log("tray: open"); ShowWindow(); }));
         _trayMenu.Items.Add(new MenuFlyoutSeparator());
 
         if (cfg.Modes.Count > 1)
         {
-            var modes = new MenuFlyoutSubItem { Text = $"Mode: {cfg.ActiveMode}" };
+            var modes = new MenuFlyoutSubItem { Text = Named($"Mode: {cfg.ActiveMode}") };
             foreach (var m in cfg.Modes.Select(m => m.Name)) modes.Items.Add(Check(m, m == cfg.ActiveMode, () => SwitchMode(m)));
             _trayMenu.Items.Add(modes);
         }
 
-        var cooling = new MenuFlyoutSubItem { Text = $"Cooling: {cfg.ActiveCooling}" };
+        var cooling = new MenuFlyoutSubItem { Text = Named($"Cooling: {cfg.ActiveCooling}") };
         foreach (var name in cfg.CoolingProfileNames())
             cooling.Items.Add(Check(name, name == cfg.ActiveCooling, () => SwitchCoolingFromTray(name)));
         if (cfg.Curves.Any(c => c.Kind == CurveKind.Graph))
@@ -739,7 +743,7 @@ public partial class App : Application
         }
         _trayMenu.Items.Add(cooling);
 
-        var lighting = new MenuFlyoutSubItem { Text = cfg.Lighting.Enabled ? $"Lighting: {cfg.Lighting.Current.Name}" : "Lighting: off" };
+        var lighting = new MenuFlyoutSubItem { Text = cfg.Lighting.Enabled ? Named($"Lighting: {cfg.Lighting.Current.Name}") : "Lighting: off" };
         lighting.Items.Add(Check("Lighting on", cfg.Lighting.Enabled, () =>
         {
             Config.Lighting.Enabled = !Config.Lighting.Enabled;
@@ -782,12 +786,13 @@ public partial class App : Application
 
     void CreateTray()
     {
+        TrayArt.DarkMenus();
         BuildTrayMenu();
 
         _tray = new TaskbarIcon
         {
             ToolTipText = "RigControl",
-            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "RigControl.ico")),
+            Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "Assets", "RigControl.ico"), TrayArt.Size, TrayArt.Size),
             ContextMenuMode = ContextMenuMode.PopupMenu,
             ContextFlyout = _trayMenu,
             NoLeftClickDelay = true,

@@ -323,9 +323,9 @@
                     <DropDownButton.Flyout>
                         <Flyout Placement="BottomEdgeAlignedRight">
                             <StackPanel Spacing="12" Width="230">
-                                <NumberBox x:Name="DeadbandBox" Header="Deadband °C" Minimum="0" Maximum="20" SpinButtonPlacementMode="Inline" ValueChanged="Tuning_ValueChanged" />
+                                <NumberBox x:Name="DeadbandBox" Header="Deadband (°C)" Minimum="0" Maximum="20" SpinButtonPlacementMode="Inline" ValueChanged="Tuning_ValueChanged" />
                                 <TextBlock Text="Temperature changes smaller than this are ignored." Style="{StaticResource Caption}" TextWrapping="Wrap" />
-                                <NumberBox x:Name="ResponseBox" Header="Response s" Minimum="0" Maximum="60" SpinButtonPlacementMode="Inline" ValueChanged="Tuning_ValueChanged" />
+                                <NumberBox x:Name="ResponseBox" Header="Response (s)" Minimum="0" Maximum="60" SpinButtonPlacementMode="Inline" ValueChanged="Tuning_ValueChanged" />
                                 <TextBlock Text="A change must last this long before the fans react." Style="{StaticResource Caption}" TextWrapping="Wrap" />
                             </StackPanel>
                         </Flyout>
@@ -349,7 +349,7 @@
                     <Button.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedRight">
                             <MenuFlyoutItem Text="Rename curve…" Click="Rename_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
-                            <MenuFlyoutItem Text="Delete curve" Click="Delete_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Delete curve…" Click="Delete_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
@@ -426,7 +426,7 @@
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
                         <MenuFlyout Placement="TopEdgeAlignedLeft">
-                            <MenuFlyoutItem Text="New profile (copy of this one)" Click="NewProfile_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="New profile (copy of this one)…" Click="NewProfile_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             <MenuFlyoutSubItem Text="New profile from a preset">
                                 <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutSubItem.Icon>
                                 <MenuFlyoutItem Text="Silent: quiet, warmer" Tag="Silent" Click="PresetProfile_Click" />
@@ -434,7 +434,7 @@
                                 <MenuFlyoutItem Text="Performance: cooler, louder" Tag="Performance" Click="PresetProfile_Click" />
                             </MenuFlyoutSubItem>
                             <MenuFlyoutItem Text="Rename…" Click="RenameProfile_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
-                            <MenuFlyoutItem x:Name="DeleteProfileItem" Text="Delete" Click="DeleteProfile_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="DeleteProfileItem" Text="Delete…" Click="DeleteProfile_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>

@@ -19,6 +19,19 @@ public static partial class LightMap
 
     public static string ZoneName(RgbZone z) => string.IsNullOrWhiteSpace(z.DisplayName) ? z.Name : z.DisplayName;
 
+    /// <summary>What each device is called, by key. Several with one name are told apart by their tag, or numbered when the tags don't do it (memory sticks).</summary>
+    public static Dictionary<string, string> Names(IReadOnlyList<IRgbTarget> targets)
+    {
+        var names = new Dictionary<string, string>();
+        foreach (var same in targets.GroupBy(t => t.Name))
+        {
+            var all = same.OrderBy(t => t.Key, StringComparer.Ordinal).ToList(); // the same numbers after every search
+            bool tagged = all.All(t => t.Tag.Length > 0) && all.DistinctBy(t => t.Tag).Count() == all.Count;
+            for (int i = 0; i < all.Count; i++) names[all[i].Key] = all.Count == 1 ? same.Key : tagged ? $"{same.Key} · {all[i].Tag}" : $"{same.Key} {i + 1}";
+        }
+        return names;
+    }
+
     public static List<LightPiece> Pieces(IEnumerable<IRgbTarget> targets) =>
     [
         .. from t in targets

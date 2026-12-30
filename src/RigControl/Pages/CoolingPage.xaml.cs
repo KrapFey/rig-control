@@ -699,7 +699,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         ShowHint();
     }
 
-    void ShowHint() => Hint.Text = _sensors ? "A sensor's new name is used everywhere: curves, the overview, temperature lighting."
+    void ShowHint() => Hint.Text = _sensors ? "A new name is used on every page."
         : _sel?.Def.Kind == CurveKind.Graph ? "Drag a point. Double-click to add one, right-click to remove it." : "";
 
     // ---- the curve's points as numbers
@@ -896,7 +896,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         if (_sel?.Def is not { } d) return;
         var name = d.Name;
         var users = Cfg.Fans.Values.Count(f => f.Curve == name);
-        var message = users == 0 ? "No fan uses it." : $"{users} fan(s) use it; they go back to the hardware's own control.";
+        var message = users == 0 ? "No fan uses it." : users == 1 ? "One fan uses it; it goes back to the hardware's own control." : $"{users} fans use it; they go back to the hardware's own control.";
         // A mix of only this curve is left with nothing to mix, and an empty mix runs its fans at 100% (fail-safe).
         var emptied = Cfg.Curves.Where(c => c.Kind == CurveKind.Mix && c.Inputs.Count > 0 && c.Inputs.All(i => i == name)).Select(c => $"\"{c.Name}\"").ToList();
         if (emptied.Count > 0)

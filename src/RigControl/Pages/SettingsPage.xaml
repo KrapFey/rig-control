@@ -286,7 +286,7 @@
                     <TextBlock Style="{StaticResource Caption}" TextWrapping="Wrap">
                         GPL-3.0-or-later. Sensors and motherboard/GPU fans: LibreHardwareMonitor (MPL-2.0) via PawnIO.
                         NZXT HUE 2 fan protocol: ported from liquidctl (GPL-3.0-or-later). USB HID: HidSharp (Apache-2.0).
-                        Tray: H.NotifyIcon (MIT).
+                        Tray: H.NotifyIcon (MIT). 3D view: Vortice.Windows and SharpGenTools (MIT).
                     </TextBlock>
                 </StackPanel>
             </Border>
