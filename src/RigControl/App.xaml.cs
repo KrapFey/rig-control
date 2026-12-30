@@ -77,6 +77,11 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+#if UITEST
+        if (Environment.GetEnvironmentVariable("RIGCONTROL_CONTRAST") == "1") // Windows' "Aquatic" theme for this app's own colours, without changing Windows
+            foreach (var (names, rgb) in new[] { ("Back OnInk Band Hover TileBrush CardBrush", 0x202020), ("Ink Muted CardStroke CpuBrush CapBrush", 0xffffff), ("Rule Strong AirBrush", 0xa6a6a6), ("AccentBrush LiquidBrush", 0x8ee3f0), ("GpuBrush", 0x75e9fc) })
+                foreach (var name in names.Split(' ')) ((ResourceDictionary)Resources.ThemeDictionaries["Default"])[name] = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+#endif
         Ui = DispatcherQueue.GetForCurrentThread();
         if (Demo.On && !File.Exists(AppConfig.FilePath)) Demo.Config().Save();
         try { Config = AppConfig.Load(); }

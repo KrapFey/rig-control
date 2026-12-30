@@ -24,7 +24,11 @@ static class Motion
     public static bool Calm => !Allowed;
     /// <summary>The low mode (Settings): the window draws about once a second.</summary>
     public static bool Low { get; set { if (field == value) return; field = value; AppConfig.Log?.Invoke($"low mode: {(value ? "on" : "off")}"); Changed?.Invoke(); } }
+#if UITEST
+    public static bool Contrast => _theme?.HighContrast == true || Environment.GetEnvironmentVariable("RIGCONTROL_CONTRAST") == "1";
+#else
     public static bool Contrast => _theme?.HighContrast == true;
+#endif
     /// <summary>One of them changed (on the UI thread).</summary>
     public static event Action? Changed;
 
