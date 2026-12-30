@@ -275,7 +275,7 @@ public sealed class AppConfig
         }
     }
 
-    static readonly JsonSerializerOptions Json = new()
+    public static readonly JsonSerializerOptions Json = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },

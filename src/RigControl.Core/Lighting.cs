@@ -113,6 +113,8 @@ public interface IRgbTarget
     int LedCount { get; }
     /// <summary>Horizontal position of every LED, 0..1 (wave effects travel along it).</summary>
     float[] LedX { get; }
+    /// <summary>What each LED is called, where the device says so: a keyboard names the key.</summary>
+    IReadOnlyList<string> LedNames => [];
     /// <summary>Most frames per second this device should get (NZXT shares its USB link with fan control).</summary>
     int MaxFps { get; }
     /// <summary>What it's reached through: a target of the same key, link and LED count is the same device, still set up.</summary>
@@ -135,6 +137,7 @@ sealed class OpenRgbTarget(OpenRgbClient client, RgbDevice dev) : IRgbTarget
     public IReadOnlyList<RgbZone> Zones => dev.Zones;
     public int LedCount => dev.Leds.Count;
     public float[] LedX { get; } = Layout(dev);
+    public IReadOnlyList<string> LedNames => dev.Leds;
     // ponytail: fixed caps; per-device tuning if another controller turns out to choke on its own.
     public int MaxFps =>
         dev.Vendor.Contains("NZXT", StringComparison.OrdinalIgnoreCase) ? 10 // shares its USB link with fan control

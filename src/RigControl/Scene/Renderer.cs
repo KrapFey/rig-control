@@ -54,6 +54,8 @@ public sealed unsafe class Renderer
     public volatile PcModel Model; public volatile SceneLive? Live;
     /// <summary>Parts show their lights; null: the temperatures.</summary>
     public volatile LitMap? Map;
+    /// <summary>What the keyboard's screen shows, 128 by 40, row by row; null: it's dark.</summary>
+    public volatile bool[]? Screen;
     /// <summary>The parts to pick out, the others fade back; null = all.</summary>
     public volatile IReadOnlySet<string>? Picked;
     /// <summary>How light the room is: less where the lights matter.</summary>
@@ -99,7 +101,7 @@ public sealed unsafe class Renderer
     ID3D11InputLayout _sceneIL = null!, _fanIL = null!, _haloIL = null!, _airIL = null!, _flatIL = null!;
     ID3D11Buffer _cb = null!, _frameVB = null!, _rotorVB = null!, _instVB = null!, _airVB = null!, _flatVB = null!, _flatIB = null!; ID3D11Buffer? _caseVB;
     ID3D11BlendState _blend = null!; ID3D11DepthStencilState _write = null!, _read = null!, _off = null!; ID3D11RasterizerState _raster = null!;
-    ID3D11SamplerState _cmp = null!, _linear = null!; ID3D11ShaderResourceView _shadow = null!; ID3D11DepthStencilView _shadowDsv = null!, _heightDsv = null!; ID3D11ShaderResourceView _heights = null!; ID3D11ShaderResourceView? _atlas;
+    ID3D11SamplerState _cmp = null!, _linear = null!; ID3D11ShaderResourceView _shadow = null!; ID3D11DepthStencilView _shadowDsv = null!, _heightDsv = null!; ID3D11ShaderResourceView _heights = null!; ID3D11ShaderResourceView? _atlas, _legends, _dots; ID3D11Texture2D? _dotsTex; bool[]? _shown;
     const SwapChainFlags Flags = SwapChainFlags.FrameLatencyWaitableObject; const int MostFans = PcModel.MostFans, MostAir = 170;
     static readonly Mesh FrameMesh = Mesh.Frame(), RotorMesh = Mesh.Rotor(); int _caseN, _floorN, _glassN; PcModel? _built;
 
@@ -169,8 +171,8 @@ public sealed unsafe class Renderer
     void Free()
     {
         try { _ctx?.ClearState(); _ctx?.Flush(); } catch { } // a lost device may refuse
-        foreach (IDisposable? d in (IDisposable?[])[_rtv, _dsv, _msaa, _back, _caseVB, _atlas]) d?.Dispose();
-        (_rtv, _dsv, _msaa, _back, _caseVB, _atlas) = (null, null, null, null, null, null);
+        foreach (IDisposable? d in (IDisposable?[])[_rtv, _dsv, _msaa, _back, _caseVB, _atlas, _legends, _dots, _dotsTex]) d?.Dispose();
+        (_rtv, _dsv, _msaa, _back, _caseVB, _atlas, _legends, _dots, _dotsTex, _shown) = (null, null, null, null, null, null, null, null, null, null);
         for (int i = _own.Count; i-- > 0;) _own[i].Dispose();
         _own.Clear(); if (_waitable != 0) Native.CloseHandle(_waitable); _waitable = 0; _atlasScale = 0; _built = null; _shape = 0; _ctx = null!; _dev = null!; _swap = null!;
     }
@@ -181,6 +183,11 @@ public sealed unsafe class Renderer
     {
         var h = new HashCode(); h.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(m.Case.V)[..m.Case.Core])); int hash = h.ToHashCode();
         if (hash != _shape) { if (_built is not null) _appear = .2f; _shape = hash; } // another case or part: it comes in from the dark
+        if (m.Keyboard >= 0 && _legends is null)
+        {
+            _legends = Legends.Build(_dev); _dotsTex = _dev.CreateTexture2D(new Texture2DDescription(Format.R8_UNorm, 128, 40, 1, 1, BindFlags.ShaderResource, ResourceUsage.Dynamic, CpuAccessFlags.Write));
+            _dots = _dev.CreateShaderResourceView(_dotsTex); Dots(null);
+        }
         _caseVB?.Dispose(); _glassN = m.Case.V.Count - m.Case.Glass; _floorN = m.Case.Glass - m.Case.Floor; _caseN = m.Case.Floor;
         for (int i = 0; i < m.Desk.Length; i++) if (_built is null || i >= _built.Desk.Length || _built.Desk[i] != m.Desk[i]) _seen[PcModel.DeskRow + i] = 0; // it fades in
         _caseVB = Static(m.Case.V.ToArray(), BindFlags.VertexBuffer);
@@ -217,6 +224,12 @@ public sealed unsafe class Renderer
         }
         _ctx.OMSetRenderTargets((ID3D11RenderTargetView?)null!, null);
         if (first) for (int i = 0; i < _air.Length; i++) { Born(i); _air[i].A.W = _rnd.NextSingle(); } // the rest follow the new layout as they are born
+    }
+    void Dots(bool[]? on)
+    {
+        _shown = on; var to = _ctx.Map(_dotsTex!, 0, MapMode.WriteDiscard);
+        for (int y = 0; y < 40; y++) { var line = new Span<byte>((byte*)to.DataPointer + y * to.RowPitch, 128); line.Clear(); if (on is { Length: 128 * 40 }) for (int x = 0; x < 128; x++) if (on[y * 128 + x]) line[x] = 255; }
+        _ctx.Unmap(_dotsTex!, 0);
     }
     void Fans(ID3D11Buffer mesh) { _ctx.IASetInputLayout(_fanIL); _ctx.IASetVertexBuffer(0, mesh, (uint)sizeof(Vertex)); _ctx.IASetVertexBuffer(1, _instVB, (uint)sizeof(Inst)); }
 
@@ -366,7 +379,7 @@ public sealed unsafe class Renderer
             if (_frames?.GetValueOrDefault(from.Device) is { } all)
             {
                 if (_leds.Length < from.Leds.Length) _leds = new Rgb[from.Leds.Length];
-                for (int i = 0; i < from.Leds.Length; i++) _leds[i] = from.Leds[i] < all.Length ? all[from.Leds[i]] : default;
+                for (int i = 0; i < from.Leds.Length; i++) _leds[i] = (uint)from.Leds[i] < all.Length ? all[from.Leds[i]] : default;
                 LightMap.Along(_leds.AsSpan(0, from.Leds.Length), now, from.Ring);
             }
             lit = true; // no frame: dark
@@ -388,6 +401,7 @@ public sealed unsafe class Renderer
             _seen[r] += (to - _seen[r]) * dim; _moving |= MathF.Abs(to - _seen[r]) > .02f;
             if (r > 0) mean[r] = Row(r, _from[r], map is null && r < PcModel.DeskRow ? _fd.Heat.AsVector3() : new(.05f, .052f, .056f), map is null && _map is null ? 1 : fast);
         }
+        if (m.Keyboard >= 0) for (int r = PcModel.KeyRow; r < PcModel.Rows; r++) { _seen[r] = _seen[PcModel.DeskRow + m.Keyboard]; Row(r, _from[r], new(.05f, .052f, .056f), fast); }
         for (int i = 0; i < _lamps; i++)
         {
             var (row, u, _, strength) = m.Lamps[i]; int k = Lamp(i); bool on = map is null ? row < PcModel.DeskRow : _from[row] is not null;
@@ -446,7 +460,7 @@ public sealed unsafe class Renderer
         }
         _appear += (1 - _appear) * glide; _moving |= _appear < .99f; _fd.More.Z = _appear; UploadRows();
         Upload(_cb, ref _fd); Upload<Inst>(_instVB, _inst);
-        int streaks = calm || Room < 1 || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(total * 7));
+        int streaks = calm || m.Only is not null || Room < 1 || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(total * 7));
         for (int i = 0; i < streaks; i++) { _air[i].A.W += dt * (.05f + _airSpeed[i] * .13f); if (_air[i].A.W > 1.05f) Born(i); }
         if (streaks > 0) Upload<Air>(_airVB, _air);
 
@@ -468,7 +482,7 @@ public sealed unsafe class Renderer
 
         _ctx.OMSetRenderTargets(_rtv!, _dsv); _ctx.ClearRenderTargetView(_rtv!, new Color4(_fd.Back)); _ctx.ClearDepthStencilView(_dsv!, DepthStencilClearFlags.Depth, 1, 0);
         _ctx.RSSetViewport(0, 0, _pw, _ph); _ctx.RSSetState(_raster); _ctx.VSSetConstantBuffer(0, _cb); _ctx.PSSetConstantBuffer(0, _cb);
-        _ctx.PSSetShaderResource(0, _shadow); _ctx.PSSetShaderResource(1, _atlas!); _ctx.PSSetShaderResource(2, _heights); _ctx.PSSetShaderResource(3, _rowsView); _ctx.VSSetShaderResource(3, _rowsView); _ctx.PSSetSampler(0, _cmp); _ctx.PSSetSampler(1, _linear);
+        _ctx.PSSetShaderResource(0, _shadow); _ctx.PSSetShaderResource(1, _atlas!); _ctx.PSSetShaderResource(2, _heights); _ctx.PSSetShaderResource(3, _rowsView); _ctx.VSSetShaderResource(3, _rowsView); if (_dots is not null) { if (!ReferenceEquals(Screen, _shown)) Dots(Screen); _ctx.PSSetShaderResource(4, _dots); _ctx.PSSetShaderResource(5, _legends!); } _ctx.PSSetSampler(0, _cmp); _ctx.PSSetSampler(1, _linear);
 
         _ctx.OMSetBlendState(null); _ctx.OMSetDepthStencilState(_write); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList); _ctx.PSSetShader(_lite ? _litePS : _scenePS);
         _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB!, (uint)sizeof(Vertex)); _ctx.VSSetShader(_sceneVS); _ctx.Draw((uint)_caseN, 0);

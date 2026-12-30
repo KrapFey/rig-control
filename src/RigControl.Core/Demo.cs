@@ -264,6 +264,9 @@ public static class Demo
             ? [new RgbZone { Name = "LEDs", Type = 1, LedsCount = (uint)leds, LedsMin = (uint)leds, LedsMax = (uint)leds }]
             : [.. zones.Select((z, i) => new RgbZone { Name = z.name, Type = 1, LedsCount = (uint)z.leds, LedsMin = z.resizable ? 0u : (uint)z.leds, LedsMax = z.resizable ? 120u : (uint)z.leds, StartLed = zones.Take(i).Sum(p => p.leds) })];
         public int LedCount => leds;
+        public IReadOnlyList<string> LedNames { get; } = type != RgbDeviceType.Keyboard ? [] : [.. KeyCap.Layout(KeySize.Full).Where(k => k.Iso != true).OrderBy(k => k.Y).ThenBy(k => k.X).Select(k => "Key: " + k.Hid switch
+            { 0xE0 => "Left Control", 0xE1 => "Left Shift", 0xE2 => "Left Alt", 0xE3 => "Left Windows", 0xE4 => "Right Control", 0xE5 => "Right Shift", 0xE6 => "Right Alt", 0xE7 => "Right Windows", >= 0x59 and <= 0x61 => $"Number Pad {k.Hid - 0x58}",
+              0x53 => "Num Lock", 0x54 or 0x55 or 0x56 or 0x57 or 0x58 or 0x62 or 0x63 => "Number Pad " + k.Label, _ => k.Label })];
         public float[] LedX { get; } = [.. Enumerable.Range(0, leds).Select(i => i / (float)Math.Max(1, leds - 1))];
         public int MaxFps => 30;
         public void EnterDirect() { }

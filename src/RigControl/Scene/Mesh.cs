@@ -25,6 +25,8 @@ public sealed class PcModel
     public string[] FanIds { get; }
     /// <summary>Which of them blow into the case (on the CPU's cooler: towards the front).</summary>
     public bool[] In { get; }
+    /// <summary>One part without the rest (the model gallery): "cooler", "card", "memory" or "fan".</summary>
+    public string? Only { get; init; }
     /// <summary>Built when first asked for, on the view's own thread.</summary>
     public Mesh Case => field ??= Build();
     public Vector3 Center { get; }
@@ -33,10 +35,12 @@ public sealed class PcModel
     readonly float _right, _bottom, _aside;
 
     // ---- what's lit: a row of colours for each part (row 0: the case itself), then for the desk, then for the fans
-    public const int DeskRow = 10, MostDesk = 8, FanRow = DeskRow + MostDesk, MostFans = 32, Rows = FanRow + MostFans;
+    public const int DeskRow = 10, MostDesk = 8, FanRow = DeskRow + MostDesk, MostFans = 32, KeyRow = FanRow + MostFans, Rows = KeyRow + DeviceLook.Rows; // 56, as in Shaders.hlsl
     public static int RowOf(string place) => place switch { "ram1" => 1, "ram2" => 2, "ram3" => 3, "ram4" => 4, "gpu" => 5, "pump" => 6, "board" => 7, "strip1" => 8, "strip2" => 9, _ => 0 };
     /// <summary>The devices in front of the case, as "key" and kind, and where each stands.</summary>
-    public (string Key, RgbDeviceType Type)[] Desk { get; }
+    public (string Key, DeviceLook Look)[] Desk { get; }
+    /// <summary>Which of them has a row of lights for each row of its keys: the first keyboard.</summary>
+    public int Keyboard => Array.FindIndex(Desk, d => d.Look.Type == RgbDeviceType.Keyboard);
     public Vector3[] DeskAt { get; }
     /// <summary>Which of the strips and the motherboard's lights this PC has.</summary>
     readonly IReadOnlySet<string> _extras;
@@ -66,21 +70,21 @@ public sealed class PcModel
         }
         for (int i = 0; i < Desk.Length; i++)
         {
-            var s = Scene.Desk.Size(Desk[i].Type); Part("desk:" + Desk[i].Key, DeskAt[i] - new Vector3(0, s.Y / 2, 0), s);
-            foreach (var (u, at, strength) in Scene.Desk.Lamps(Desk[i].Type)) Lamps.Add((DeskRow + i, u, DeskAt[i] + at, strength));
+            var s = Scene.Desk.Size(Desk[i].Look); Part("desk:" + Desk[i].Key, DeskAt[i] - new Vector3(0, s.Y / 2, 0), s);
+            foreach (var (u, at, strength) in Scene.Desk.Lamps(Desk[i].Look)) Lamps.Add((DeskRow + i, u, DeskAt[i] + at, strength));
         }
     }
 
     /// <summary>One device by itself.</summary>
-    public PcModel(string key, RgbDeviceType type)
+    public PcModel(string key, DeviceLook look)
     {
-        Alone = true; Layout = new(); _extras = new HashSet<string>(); Spots = Fans = []; FanIds = []; In = []; Desk = [(key, type)]; DeskAt = [default]; Center = new(0, -Scene.Desk.Size(type).Y / 2, 0); FindParts();
+        Alone = true; Layout = new(); _extras = new HashSet<string>(); Spots = Fans = []; FanIds = []; In = []; Desk = [(key, look)]; DeskAt = [default]; Center = new(0, -Scene.Desk.Size(look).Y / 2, 0); FindParts();
     }
 
     /// <param name="waiting">Fans with no place yet: they stand in front of the case.</param>
     /// <param name="extras">The lights it has besides its fans, memory, card and pump: "board", "strip1", "strip2".</param>
     /// <param name="desk">Devices in front of the case.</param>
-    public PcModel(PcLayout layout, IReadOnlyList<string>? waiting = null, IReadOnlySet<string>? extras = null, IReadOnlyList<(string, RgbDeviceType)>? desk = null)
+    public PcModel(PcLayout layout, IReadOnlyList<string>? waiting = null, IReadOnlySet<string>? extras = null, IReadOnlyList<(string, DeviceLook)>? desk = null)
     {
         _extras = extras ?? new HashSet<string>(); Desk = [.. (desk ?? []).Take(MostDesk)];
         Layout = layout; var wait = (waiting ?? []).Take(6).ToList(); _aside = (wait.Count + 1) / 2 * 128;
@@ -96,7 +100,7 @@ public sealed class PcModel
         Fans = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.s), .. wait.Select((_, i) => new Spot("wait", PcPlace.Pump, 118, new(_right + 120 + i / 2 * 128, _bottom - 28 - i % 2 * 126, 60), Vector3.UnitZ)), .. own];
         FanIds = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.id), .. wait, .. own.Where(s => s.Place == PcPlace.Cpu).Select(_ => ""), .. own.Where(s => s.Place == PcPlace.Gpu).Select((_, i) => layout.CardFanOf.ElementAtOrDefault(i) ?? "")];
         In = [.. Fans.Select((s, i) => layout.AirOf(FanIds[i], s.Id) == PcAir.In)];
-        DeskAt = Scene.Desk.Arrange([.. Desk.Select(d => d.Type)], Left, _right + 47, _bottom + 37); FindParts();
+        DeskAt = Scene.Desk.Arrange([.. Desk.Select(d => d.Look)], Left, _right + 47, _bottom + 37); FindParts();
     }
 
     Spot Place(string id, bool onRadiator)
@@ -140,7 +144,13 @@ public sealed class PcModel
     Mesh Build()
     {
         const int Metal = Mesh.Metal, Gloss = Mesh.Gloss, Soft = Mesh.Soft;
-        if (Alone) { var d = new Mesh(); d.EndCase(); Scene.Desk.Build(d, Desk[0].Type, DeskAt[0], DeskRow); d.BeginFloor(); Floor(d); d.BeginGlass(); return d; }
+        if (Alone) { var d = new Mesh(); d.EndCase(); Scene.Desk.Build(d, Desk[0].Look, DeskAt[0], DeskRow, Keyboard == 0); d.BeginFloor(); Floor(d); d.BeginGlass(); return d; }
+        if (Only is not null)
+        {
+            var p = new Mesh(); if (Only == "cooler") { Cooler(p); p.Part = 0; Radiator(p); } else if (Only == "memory") Memory(p); else if (Only == "card") { p.Part = 5; Card(p, 164); }
+            else p.Tube(new(-322, -120, -40), new(-322, -100, -60), new(-318, -60, -70), new(-318, -40, -110), 2.4f, 0x141517 | Mesh.Soft, 10, 6); // a fan's lead
+            p.EndCase(); p.BeginFloor(); p.BeginGlass(); return p;
+        }
         var m = new Mesh(); float R = _right, B = _bottom, h = B - Top, cx = Center.X, cy = Center.Y, back = Behind, deep = 142 - back, mz = (142 + back) / 2; bool compact = Layout.Case == PcCase.Compact, white = Layout.Color == PcColor.White;
         int shell = white ? 0xaeb1b3 : 0x2b2e31, inside = white ? 0x94989b : 0x26292c, trim = (white ? 0xc8cbcc : 0x3b3f43) | Gloss, dark = 0x141517;
         bool sides = Layout.Case == PcCase.Showcase || Layout.Fans.Values.Any(a => a.Any(s => PcLayout.PlaceOf(s) == PcPlace.Side)) || Layout.RadiatorSpots().Any(s => PcLayout.PlaceOf(s) == PcPlace.Side);
@@ -212,13 +222,8 @@ public sealed class PcModel
         for (int i = 0; i < 4; i++) m.Box(105, 10 + i * 17, -124, 18, 12, 14, dark, 1); for (int i = 0; i < 6; i++) m.Box(-262 + i * 40, -272 + bh, -125, 24, 9, 12, dark, 1); // plugs along the edges
         m.Knob(new(-6, compact ? 128 : 206, -131), 8, 5, 0x7f8589 | Metal);
 
-        // ---- memory: metal covers, lit along the top
         for (int i = 0; i < 4; i++) { m.Box(12 + i * 23, -130, -126, 9, 186, 12, 0x2c3033 | Gloss, 1); foreach (var y in (float[])[-226, -34]) m.Box(12 + i * 23, y, -120, 10, 9, 20, 0x54595c, 2); }
-        foreach (int i in Sticks(Layout.Memory))
-        {
-            m.Part++; float x = 12 + i * 23; m.Box(x, -130, -93, 9, 178, 56, 0x1f2325, 1); m.Box(x, -130, -88, 14, 172, 46, 0x595f63 | Metal, 2.5f);
-            m.Box(x, -190, -88, 15.4f, 34, 30, 0x2c3033 | Metal, 1.5f); m.Box(x, -70, -88, 15.4f, 34, 30, 0x2c3033 | Metal, 1.5f); m.Box(x, -130, -61, 9, 172, 9, 0xffffff, 3, true);
-        }
+        Memory(m);
 
         m.Part = 0; Cooler(m); m.Part = 5; if (!Layout.NoCard) Card(m, hole); m.Part = 0;
 
@@ -243,11 +248,22 @@ public sealed class PcModel
         if (_extras.Contains("board")) { m.Part = 7; m.Box(-262, -160, -66, 7, 164, 4, 0xffffff, 1.5f, true); }
         foreach (var (place, y, row) in ((string, float, int)[])[("strip1", Top + 7, 8), ("strip2", B - 6, 9)])
             if (_extras.Contains(place)) { m.Part = row; m.Box(mid, y, 126, wide, 6, 9, 0x1b1d1f | Soft, 1); m.Box(mid, y + (row == 8 ? 3.6f : -3.6f), 126, wide - 6, 3, 6, 0xffffff, 1, true); m.Box(mid, y, 131, wide - 6, 3.4f, 2, 0xffffff, .8f, true); }
-        for (int i = 0; i < Desk.Length; i++) Scene.Desk.Build(m, Desk[i].Type, DeskAt[i], DeskRow + i);
+        for (int i = 0; i < Desk.Length; i++) Scene.Desk.Build(m, Desk[i].Look, DeskAt[i], DeskRow + i, Keyboard == i);
         m.Part = 0; m.BeginFloor(); Floor(m); m.BeginGlass();
         m.Quad(new(Left + 3, Top + 1, 145), new(R - 3, Top + 1, 145), new(R - 3, B - 1, 145), new(Left + 3, B - 1, 145), Vector3.UnitZ, 0x9fb4bd);
         if (open || Layout.GlassFront) m.Quad(new(R + (open ? 9 : 47), Top, -130), new(R + (open ? 9 : 47), Top, 138), new(R + (open ? 9 : 47), B, 138), new(R + (open ? 9 : 47), B, -130), Vector3.UnitX, 0x9fb4bd);
         return m;
+    }
+
+    /// <summary>Memory: metal covers, lit along the top.</summary>
+    void Memory(Mesh m)
+    {
+        const int Metal = Mesh.Metal;
+        foreach (int i in Sticks(Layout.Memory))
+        {
+            m.Part++; float x = 12 + i * 23; m.Box(x, -130, -93, 9, 178, 56, 0x1f2325, 1); m.Box(x, -130, -88, 14, 172, 46, 0x595f63 | Metal, 2.5f);
+            m.Box(x, -190, -88, 15.4f, 34, 30, 0x2c3033 | Metal, 1.5f); m.Box(x, -70, -88, 15.4f, 34, 30, 0x2c3033 | Metal, 1.5f); m.Box(x, -130, -61, 9, 172, 9, 0xffffff, 3, true);
+        }
     }
 
     /// <summary>What it stands on: seen only by the light that falls on it.</summary>
@@ -349,7 +365,7 @@ public sealed class Mesh
     public void BeginGlass() => Glass = V.Count;
 
     public const int Metal = 1 << 24, Gloss = 2 << 24, Soft = 3 << 24;
-    static uint C(int rgb, bool glow = false) => (uint)((rgb >> 16 & 255) | (rgb & 0xff00) | (rgb & 255) << 16) | (glow ? 0xff000000u : (uint)(rgb >> 24) << 27);
+    static uint C(int rgb, bool glow = false) => glow ? At(.5f) : (uint)((rgb >> 16 & 255) | (rgb & 0xff00) | (rgb & 255) << 16) | (uint)(rgb >> 24) << 27;
     void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 n, uint col) { uint p = (uint)Part; V.Add(new() { Pos = a, Normal = n, Color = col, Part = p }); V.Add(new() { Pos = b, Normal = n, Color = col, Part = p }); V.Add(new() { Pos = c, Normal = n, Color = col, Part = p }); }
     void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, uint col) { Tri(a, b, c, n, col); Tri(a, c, d, n, col); }
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, int rgb) => Quad(a, b, c, d, n, C(rgb));
@@ -362,6 +378,8 @@ public sealed class Mesh
 
     // Where along its row of light colours a glowing point is: in its green.
     static uint At(float u) => 0xff0000ffu | (uint)Math.Clamp(u * 255, 0, 255) << 8;
+    /// <summary>The glowing triangles from here on take only a part of their row: a second ring, a wheel.</summary>
+    public void Between(int from, float u0, float u1) { var v = CollectionsMarshal.AsSpan(V)[from..]; for (int i = 0; i < v.Length; i++) if (v[i].Color >> 24 == 255) v[i].Color = At(float.Lerp(u0, u1, (v[i].Color >> 8 & 255) / 255f)); }
     /// <summary>The glowing triangles from here on show their colours once around: a ring facing the glass, or lying flat.</summary>
     public void Round(int from, Vector3 middle, bool flat = false)
     {
@@ -390,6 +408,87 @@ public sealed class Mesh
             float t0 = i / (float)along, t1 = (i + 1f) / along, a0 = j / (float)around, a1 = (j + 1f) / around;
             Smooth(P(t0, a0), P(t1, a0), P(t1, a1), P(t0, a1), N(t0, a0), N(t1, a0), N(t1, a1), N(t0, a1), C(color((t0 + t1) / 2, (a0 + a1) / 2), glow));
         }
+    }
+
+    /// <summary>Any smooth surface over u and v, 0 to 1 each: a cushion, a strap, an earbud.</summary>
+    public void Surface(Func<float, float, Vector3> p, int nu, int nv, int rgb, bool glow = false, Func<float, float, int>? color = null)
+    {
+        Vector3 N(float u, float v)
+        {
+            const float e = .004f; u = Math.Clamp(u, .012f, .988f); v = Math.Clamp(v, .012f, .988f);
+            var n = Vector3.Cross(p(u + e, v) - p(u - e, v), p(u, v + e) - p(u, v - e)); return n.LengthSquared() < 1e-12f ? Vector3.UnitZ : Vector3.Normalize(n);
+        }
+        var at = new Vector3[(nu + 1) * (nv + 1)]; var nor = new Vector3[at.Length];
+        for (int i = 0; i <= nu; i++) for (int j = 0; j <= nv; j++) { at[i * (nv + 1) + j] = p(i / (float)nu, j / (float)nv); nor[i * (nv + 1) + j] = N(i / (float)nu, j / (float)nv); }
+        for (int i = 0; i < nu; i++) for (int j = 0; j < nv; j++)
+        {
+            int a = i * (nv + 1) + j, b = a + nv + 1;
+            Smooth(at[a], at[b], at[b + 1], at[a + 1], nor[a], nor[b], nor[b + 1], nor[a + 1], C(color?.Invoke((i + .5f) / nu, (j + .5f) / nv) ?? rgb, glow));
+        }
+    }
+
+    /// <summary>A strap along a path, side to side and thick across it, rounded at its edges and ends.</summary>
+    public void Band(Func<float, Vector3> path, Vector3 side, float wide, float thick, int rgb, int n = 40, Func<float, float>? shape = null, bool glow = false)
+    {
+        static float P(float x) => MathF.CopySign(MathF.Pow(MathF.Abs(x), .55f), x);
+        Surface((u, v) =>
+        {
+            var t = Vector3.Normalize(path(Math.Min(1, u + .004f)) - path(Math.Max(0, u - .004f))); var s = Vector3.Normalize(side - t * Vector3.Dot(side, t)); var up = Vector3.Cross(t, s);
+            float a = v * MathF.Tau, end = MathF.Pow(Math.Clamp(Math.Min(u, 1 - u) / .025f, 0, 1), .4f), k = (shape?.Invoke(u) ?? 1) * wide / 2;
+            return path(u) + s * (P(MathF.Cos(a)) * k * (.75f + .25f * end)) + up * (P(MathF.Sin(a)) * thick / 2 * end);
+        }, n, 20, rgb, glow);
+    }
+
+    public static Vector2[] Oval(float a, float b, int n = 44, float square = 1) => [.. Enumerable.Range(0, n).Select(i => MathF.SinCos(i * MathF.Tau / n)).Select(q => new Vector2(MathF.CopySign(MathF.Pow(MathF.Abs(q.Cos), square), q.Cos) * a, MathF.CopySign(MathF.Pow(MathF.Abs(q.Sin), square), q.Sin) * b))];
+    public static Vector2[] Rounded(float w, float d, float r, int n = 5)
+    {
+        r = Math.Min(r, Math.Min(w, d) / 2 - .01f);
+        return [.. Enumerable.Range(0, 4).SelectMany(k => Enumerable.Range(0, n + 1).Select(i => { var (s, c) = MathF.SinCos((k + i / (float)n) * MathF.PI / 2); return new Vector2((k is 0 or 3 ? 1 : -1) * (w / 2 - r) + c * r, (k < 2 ? 1 : -1) * (d / 2 - r) + s * r); }))];
+    }
+
+    /// <summary>An outline built up along z: for each step how far it's drawn in, and its height. Closed at the top, and at the bottom if asked.</summary>
+    /// <param name="hollow">How much the top looks dished, 0 to 1.</param>
+    public void Form(Vector2[] outline, (float In, float Z)[] steps, int rgb, bool glow = false, bool bottom = false, float hollow = 0, bool top = true)
+    {
+        int n = outline.Length, k = steps.Length; var col = C(rgb, glow); var side = new Vector2[n];
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 E(int a) { var d = outline[(a + 1) % n] - outline[(a + n) % n]; return d.LengthSquared() < 1e-9f ? default : Vector2.Normalize(new(d.Y, -d.X)); }
+            var s = E((i + n - 1) % n) + E(i); side[i] = s.LengthSquared() < 1e-6f ? Vector2.Normalize(outline[i]) : Vector2.Normalize(s);
+        }
+        var slope = new Vector2[k - 1]; for (int s = 0; s + 1 < k; s++) slope[s] = Vector2.Normalize(new Vector2(steps[s + 1].Z - steps[s].Z, steps[s + 1].In - steps[s].In) + new Vector2(1e-6f, 0));
+        Vector2 Soft(int s, int at) { int o = at == s ? s - 1 : s + 1; return o < 0 || o >= k - 1 || Vector2.Dot(slope[s], slope[o]) < .7f ? slope[s] : Vector2.Normalize(slope[s] + slope[o]); }
+        Vector3 P(int i, int s) => new(outline[i] - side[i] * steps[s].In, steps[s].Z); Vector3 Q(int i, Vector2 q) => new(side[i] * q.X, q.Y);
+        for (int s = 0; s + 1 < k; s++) { Vector2 lo = Soft(s, s), hi = Soft(s, s + 1); for (int i = 0; i < n; i++) { int j = (i + 1) % n; Smooth(P(i, s), P(j, s), P(j, s + 1), P(i, s + 1), Q(i, lo), Q(j, lo), Q(j, hi), Q(i, hi), col); } }
+        var mid = outline.Aggregate(Vector2.Zero, (a, b) => a + b) / n; uint part = (uint)Part;
+        void Cap(int s, float z)
+        {
+            var c = new Vector3(mid, steps[s].Z); Vector3 up = new(0, 0, z); Vector3 Lean(int i) => Vector3.Normalize(up - new Vector3(side[i].X, 0, 0) * hollow);
+            for (int i = 0; i < n; i++) { int j = (i + 1) % n; V.Add(new() { Pos = c, Normal = up, Color = col, Part = part }); V.Add(new() { Pos = P(i, s), Normal = Lean(i), Color = col, Part = part }); V.Add(new() { Pos = P(j, s), Normal = Lean(j), Color = col, Part = part }); }
+        }
+        if (top) Cap(k - 1, 1); if (bottom) Cap(0, -1);
+    }
+    /// <summary>What was built up along z since then stands on p instead, its y towards you.</summary>
+    public void Stand(int from, Vector3 p) => Turn(from, Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(p));
+
+    // ---- a keyboard's own: its light comes from one place in its row, and dims away; what's printed; its screen
+    /// <summary>Light coming out from under a key: bright at the cap, gone at the neighbour's.</summary>
+    public void Spill(float w, float d, float out_, float z, int column)
+    {
+        uint L(float dim) => 0xff0000ffu | (uint)MathF.Round(column / 31f * 255) << 8 | (uint)(dim * 255) << 16; uint near = L(.25f), far = L(.93f), p = (uint)Part; w /= 2; d /= 2;
+        Vector3 I(int k) => new(k is 0 or 3 ? -w + 1 : w - 1, k < 2 ? -d + 1 : d - 1, z); Vector3 O(int k) => new(k is 0 or 3 ? -w - out_ : w + out_, k < 2 ? -d - out_ : d + out_, z);
+        for (int k = 0; k < 4; k++) { int j = (k + 1) % 4; foreach (var (at, c) in ((Vector3, uint)[])[(I(k), near), (O(k), far), (O(j), far), (I(k), near), (O(j), far), (I(j), near)]) V.Add(new() { Pos = at, Normal = Vector3.UnitZ, Color = c, Part = p }); }
+    }
+    /// <summary>What's printed on a key, lit from below; lies flat at z, its top towards -y.</summary>
+    public void Legend(string text, float size, float z, int column)
+    {
+        var (u, v) = Legends.Cell(text); size /= 2; uint C(int x, int y) => 160u << 24 | (uint)MathF.Round(column / 31f * 255) << 16 | (uint)(v + y * Legends.Step) << 8 | (uint)(u + x * Legends.Step);
+        foreach (var (x, y) in ((int, int)[])[(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]) V.Add(new() { Pos = new((x * 2 - 1) * size, (y * 2 - 1) * size, z), Normal = Vector3.UnitZ, Color = C(x, y), Part = (uint)Part });
+    }
+    /// <summary>A small screen, 128 by 40 dots, that shows <see cref="Renderer.Screen"/>.</summary>
+    public void Display(float w, float h, float z)
+    {
+        foreach (var (x, y) in ((int, int)[])[(0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)]) V.Add(new() { Pos = new((x - .5f) * w, (y - .5f) * h, z), Normal = Vector3.UnitZ, Color = 200u << 24 | (uint)(y * 255) << 8 | (uint)(x * 255), Part = (uint)Part });
     }
 
     /// <summary>The upper half of a ball.</summary>

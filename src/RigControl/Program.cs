@@ -32,6 +32,11 @@ public static class Program
             try { System.Diagnostics.Process.GetProcessById(pid).WaitForExit(60_000); } catch { /* already gone */ }
         }
 
+#if UITEST
+        // "--gallery": every 3D model to look at. No hardware, and a settings folder of its own.
+        if (args.Contains("--gallery")) { Environment.SetEnvironmentVariable("RIGCONTROL_DEMO", "1"); Environment.SetEnvironmentVariable("RIGCONTROL_FOLDER", Path.Combine(Path.GetTempPath(), "RigControl-gallery")); }
+#endif
+
         // One instance owns the hardware. A second launch just brings the first one's window up.
         #if UITEST
         var main = AppInstance.FindOrRegisterForKey("RigControl.UiTest" + Environment.GetEnvironmentVariable("RIGCONTROL_FOLDER"));

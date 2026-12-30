@@ -88,6 +88,13 @@ public partial class App : Application
             Config = new AppConfig();
         }
 
+#if UITEST
+        if (Environment.GetCommandLineArgs().Contains("--gallery"))
+        {
+            Engine = new FanEngine(Hub, Config); Lighting = new LightingEngine(_ => null); var gallery = new Scene.Gallery();
+            gallery.Closed += (_, _) => { Lighting.Dispose(); Exit(); }; gallery.Activate(); return;
+        }
+#endif
         // A run that ended without exiting (see CrashGuard) is said so on the overview; the watchdog started this one
         // again if it was a crash ("--crashed").
         var boot = DateTime.Now - TimeSpan.FromMilliseconds(Environment.TickCount64);

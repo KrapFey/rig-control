@@ -19,11 +19,14 @@ SamplerComparisonState ShadowSampler : register(s0);
 Texture2D Atlas : register(t1);
 Texture2D<float> Heights : register(t2); // the PC seen straight from the glass: how far out each point reaches
 SamplerState Linear : register(s1);
+Texture2D<float> Dots : register(t4);    // the screen on a keyboard
+Texture2D<float> Legend : register(t5);  // what is printed on keys
+static const float3 Cap = float3(.105, .11, .118); // a keycap, as Keyboard.Cap
 
 struct VsIn { float3 pos : POSITION; float3 nor : NORMAL; float4 col : COLOR; uint part : PART; };
 struct Inst { float4 ax : I0; float4 ay : I1; float4 an : I2; float4 at : I3; float4 light : I4; }; // ax.w = angle, ay.w = how visible, an.w = body offset, at.w = lit, light.w = its row
 struct Lit { float4 pos : SV_Position; centroid float3 wp : WP; centroid float3 nor : NORMAL; centroid float4 col : COLOR; nointerpolation float2 light : LIGHT; }; // its row, how visible
-float3 LightAt(float row, float u) { return Rows.SampleLevel(Linear, float2((saturate(u) * 31 + .5) / 32, (row + .5) / 50), 0).rgb; }
+float3 LightAt(float row, float u) { return Rows.SampleLevel(Linear, float2((saturate(u) * 31 + .5) / 32, (row + .5) / 56), 0).rgb; }
 
 Lit SceneVS(VsIn v) { Lit o; o.pos = mul(float4(v.pos, 1), VP); o.wp = v.pos; o.nor = v.nor; o.col = v.col; o.light = float2(v.part, More.z * Rows.Load(int3(0, v.part, 0)).a); return o; }
 float4 ShadowVS(VsIn v) : SV_Position { return mul(float4(v.pos, 1), LightVP); }
@@ -79,7 +82,15 @@ float3 Room(float3 r)
 
 float4 Shade(Lit i, bool full)
 {
-    if (i.col.a > .5) return float4(lerp(Back.rgb, lerp(LightAt(i.light.x, i.col.g), 1, .1), i.light.y), 1);
+    if (i.col.a > .9) return float4(lerp(Back.rgb, lerp(LightAt(i.light.x, i.col.g), 1, .1) * (1 - i.col.b), i.light.y), 1); // blue: how much it has dimmed away
+    if (i.col.a > .7)
+    {
+        float2 dot_ = abs(frac(i.col.rg * float2(128, 40)) - .5); float fine = fwidth(i.col.r * 128); // dots to a pixel: from afar they melt together
+        float on = lerp(Dots.Load(int3(min(i.col.r * 128, 127), min(i.col.g * 40, 39), 0)) * smoothstep(.5, .5 - max(fine, .12), max(dot_.x, dot_.y)), Dots.Sample(Linear, i.col.rg), saturate(fine * 2 - .4));
+        return float4(lerp(Back.rgb, lerp(float3(.02, .022, .026), float3(.86, .93, 1), saturate(on * 1.15)), i.light.y), 1);
+    }
+    float printed = 0; float3 print = 0;
+    if (i.col.a > .5) { printed = Legend.Sample(Linear, i.col.rg); print = max(lerp(LightAt(i.light.x, i.col.b), 1, .22), .34); i.col = float4(Cap, 0); }
     int mat = (int)(i.col.a * 255 / 8 + .5); // 0 matte, 1 metal, 2 gloss, 3 soft
     float3 v = normalize(Eye.xyz - i.wp), n = normalize(i.nor); if (dot(n, v) < 0) n = -n;
     float3 alb = pow(abs(i.col.rgb), 2.2);
@@ -99,7 +110,7 @@ float4 Shade(Lit i, bool full)
         l += GlowColor[k].rgb * f * (alb * 1.25 * saturate(dot(n, d) * .8 + .2) + shine * pow(saturate(dot(reflect(-v, n), d)), 12)) * lerp(.5, 1, open);
     }
     l = l / (1 + max(0, l - .7) * .6); // bright metal keeps its shape
-    return float4(lerp(Back.rgb, pow(saturate(l), 1 / 2.2), i.light.y), 1);
+    return float4(lerp(Back.rgb, lerp(pow(saturate(l), 1 / 2.2), print, printed), i.light.y), 1);
 }
 float4 ScenePS(Lit i) : SV_Target { return Shade(i, true); }
 float4 LitePS(Lit i) : SV_Target { return Shade(i, false); }

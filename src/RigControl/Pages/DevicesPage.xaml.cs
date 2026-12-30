@@ -131,12 +131,15 @@ public sealed class PeripheralCard : Observable
 
     public string Glyph => GlyphFor(_device.Kind);
     /// <summary>The kind of thing it's drawn as.</summary>
-    internal RgbDeviceType Type => _device.Kind switch
+    internal RgbDeviceType Type => TypeOf(_device.Kind);
+    internal static RgbDeviceType TypeOf(string kind) => kind switch
     {
         "Mouse" => RgbDeviceType.Mouse, "Keyboard" => RgbDeviceType.Keyboard, "Headset" => RgbDeviceType.Headset, "Earbuds" => RgbDeviceType.Earbuds, "Webcam" => RgbDeviceType.Webcam, "Chair" => RgbDeviceType.Chair, "Stream controller" => RgbDeviceType.Keypad, "Laptop" => RgbDeviceType.Laptop, "Microphone" => RgbDeviceType.Microphone,
         "Monitor" => RgbDeviceType.Monitor, "Gamepad" => RgbDeviceType.Gamepad, "Speakers" => RgbDeviceType.Speaker, "Mouse mat" => RgbDeviceType.Mousemat, "Headset stand" => RgbDeviceType.HeadsetStand, _ => RgbDeviceType.Unknown,
     };
 
+
+    internal DeviceLook Look => DeviceLook.Of(Type, Name, [.. Caps.Keys], IsoLayout, App.Instance!.Lighting.Targets.FirstOrDefault(t => t.Key == LightingKey)?.LedNames, Caps.Extras.Any(e => e.Id == "screen"));
 
     /// <summary>What there is to set, for the labels beside the drawn device.</summary>
     internal List<Topic> Topics()
@@ -786,7 +789,7 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
             Detail.Navigate(typeof(DevicePage), key, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()); Detail.BackStack.Clear();
             if (Open is { } page) { page.About += s => { if (page == Open && s != _section) { _section = s; Arrange(); } }; page.Moved += () => { if (page == Open) { SayRow(); Arrange(); } }; }
         }
-        if (View is { } view && _rows.FirstOrDefault(r => r.Card.Key == key)?.Card is { } card) view.Alone = (card.LightingKey ?? card.Key, card.Type);
+        if (View is { } view && _rows.FirstOrDefault(r => r.Card.Key == key)?.Card is { } card) view.Alone = (card.LightingKey ?? card.Key, card.Look);
         Arrange();
     }
     void SayRow() { if (_rows.FirstOrDefault(r => r.Card.Key == _key) is { } r) Say(r); }
@@ -801,8 +804,8 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
         if (wide || _key is null || v.Alone is not { } alone) { Label([], 0, 0, 0, 0); return; }
         double right = w - Panel.Width; const double Wide = 138; bool labels = right - left > 500; // too narrow for words beside it: the settings say it all
         double x0 = labels ? left + Wide + 26 : left + 10, x1 = labels ? right - Wide - 38 : right - 24;
-        var parts = Desk.Parts(alone.Type); string? part = _section is null ? null : DevicePart.Of(_section);
-        var shot = Shots.Device(v.Model, alone.Type, part is not null && parts.ContainsKey(part) ? part : null, (float)w, (float)h, new((float)x0, 90, (float)x1, (float)bottom - 50));
+        var parts = Desk.Parts(alone.Look); string? part = _section is null ? null : DevicePart.Of(_section);
+        var shot = Shots.Device(v.Model, alone.Look, part is not null && parts.ContainsKey(part) ? part : null, (float)w, (float)h, new((float)x0, 90, (float)x1, (float)bottom - 50));
         var topics = labels && Open?.Card is { } card ? card.Topics() : [];
         // each on the side its part is on, in the order of their heights: the lines don't cross
         var vp = shot.Matrix((float)w, (float)h, out _); var at = topics.Select(t => (Topic: t, Anchor: parts.TryGetValue(t.Part, out var p) ? p : parts.TryGetValue("body", out p) ? p : (Vector3?)null)).Select(t => (t.Topic, t.Anchor, On: t.Anchor is { } a ? Shot.Project(vp, a, (float)w, (float)h) : new Vector2(float.MaxValue))).OrderBy(t => t.On.X).Take(10).ToList();

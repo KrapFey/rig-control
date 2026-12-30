@@ -8,7 +8,7 @@ public sealed record KeyCap(byte Hid, string Label, double X, double Y, double W
 {
     // ponytail: labels as on an American keyboard; ask Windows for the names if people on other layouts mind
     /// <summary>A full-size, tenkeyless or 60 % keyboard as SteelSeries lays them out.</summary>
-    internal static KeyCap[] Layout(bool navigation, bool numpad)
+    public static KeyCap[] Layout(bool navigation, bool numpad)
     {
         var keys = new List<KeyCap>();
         void Row(double x, double y, params (byte hid, string label, double w)[] row)
@@ -49,5 +49,50 @@ public sealed record KeyCap(byte Hid, string Label, double X, double Y, double W
             keys.AddRange([new(0x57, "+", 21.5, top + 1, 1, 2), new(0x58, "Enter", 21.5, top + 3, 1, 2)]);
         }
         return [.. keys];
+    }
+
+    /// <summary>The keys of a keyboard of one size, for both layouts.</summary>
+    public static KeyCap[] Layout(KeySize size)
+    {
+        if (size is KeySize.Full or KeySize.Tenkeyless or KeySize.Percent60)
+        {
+            var known = Layout(navigation: size != KeySize.Percent60, numpad: size == KeySize.Full);
+            return size == KeySize.Tenkeyless ? [.. known, new(0x46, "PrtSc", 15.25, 0), new(0x47, "ScrLk", 16.25, 0), new(0x48, "Pause", 17.25, 0)] : known;
+        }
+        // the arrows and a column of others right beside the letters
+        double top = size == KeySize.Percent75 ? 1.12 : 0;
+        List<KeyCap> keys = [.. Layout(navigation: false, numpad: false).Where(k => k.Y < 4 && k.Hid != 0xE5).Select(k => k with { Y = k.Y + top })];
+        void Row(double x, double y, params (byte hid, string label, double w)[] row) { foreach (var (hid, label, w) in row) { keys.Add(new(hid, label, x, y, w)); x += w; } }
+        Row(12.25, top + 3, (0xE5, "Shift", 1.75), (0x52, "↑", 1), (0x4D, "End", 1));
+        Row(0, top + 4, (0xE0, "Ctrl", 1.25), (0xE3, "Win", 1.25), (0xE2, "Alt", 1.25), (0x2C, "Space", 6.25), (0xE6, "Alt", 1), (0xF0, "Fn", 1), (0xE4, "Ctrl", 1), (0x50, "←", 1), (0x51, "↓", 1), (0x4F, "→", 1));
+        if (top > 0)
+        {
+            keys[keys.FindIndex(k => k.Hid == 0x29)] = new(0x35, "`", 0, top);
+            string[] f = ["Esc", .. Enumerable.Range(1, 12).Select(i => $"F{i}"), "PrtSc", "Del", "Pause"]; byte[] hids = [0x29, .. Enumerable.Range(0x3A, 12).Select(i => (byte)i), 0x46, 0x4C, 0x48];
+            for (int i = 0; i < f.Length; i++) keys.Add(new(hids[i], f[i], i, 0));
+            keys.AddRange([new(0x4B, "PgUp", 15, top), new(0x4E, "PgDn", 15, top + 1), new(0x4A, "Home", 15, top + 2)]);
+        }
+        else { keys.Add(new(0x4C, "Del", 15, 0)); keys.Add(new(0x4B, "PgUp", 15, 1)); keys.Add(new(0x4E, "PgDn", 15, 2)); }
+        return [.. keys];
+    }
+
+    static readonly Dictionary<string, byte> Names = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Escape"] = 0x29, ["Print Screen"] = 0x46, ["Scroll Lock"] = 0x47, ["Pause/Break"] = 0x48, ["Insert"] = 0x49, ["Home"] = 0x4A, ["Page Up"] = 0x4B, ["Delete"] = 0x4C, ["End"] = 0x4D, ["Page Down"] = 0x4E,
+        ["Right Arrow"] = 0x4F, ["Left Arrow"] = 0x50, ["Down Arrow"] = 0x51, ["Up Arrow"] = 0x52, ["Num Lock"] = 0x53, ["Number Pad /"] = 0x54, ["Number Pad *"] = 0x55, ["Number Pad -"] = 0x56, ["Number Pad +"] = 0x57, ["Number Pad Enter"] = 0x58, ["Number Pad ."] = 0x63, ["Number Pad 0"] = 0x62,
+        ["Left Control"] = 0xE0, ["Left Shift"] = 0xE1, ["Left Alt"] = 0xE2, ["Left Windows"] = 0xE3, ["Right Control"] = 0xE4, ["Right Shift"] = 0xE5, ["Right Alt"] = 0xE6, ["Right Windows"] = 0xE7, ["Right Fn"] = 0xF0, ["Right Function"] = 0xF0, ["Left Fn"] = 0xF0, ["Caps Lock"] = 0x39, ["Space"] = 0x2C, ["Tab"] = 0x2B, ["Enter"] = 0x28, ["Backspace"] = 0x2A, ["\\"] = 0x31, ["Menu"] = 0x65,
+    };
+    static readonly Dictionary<string, byte> Labels = Layout(navigation: true, numpad: false).Where(k => k.Iso is null && k.Label is not ("Ctrl" or "Shift" or "Alt" or "Win")).ToDictionary(k => k.Label, k => k.Hid);
+
+    /// <summary>The key an LED is under, from the name OpenRGB gives it ("Key: Left Shift"); null: not a key's.</summary>
+    /// <param name="iso">Only on one of the two layouts ("Key: \ (ISO)").</param>
+    public static byte? HidOf(string led, out bool? iso)
+    {
+        iso = led.EndsWith("(ISO)") ? true : led.EndsWith("(ANSI)") ? false : null;
+        var name = led.Replace("(ISO)", "").Replace("(ANSI)", "").Trim(); if (name.StartsWith("Key: ")) name = name[5..].Trim();
+        if (name == "\\" && iso == true) return 0x64;
+        if (name == "#") return 0x32;
+        if (name.StartsWith("Number Pad ") && name.Length == 12 && name[11] is >= '1' and <= '9') return (byte)(0x59 + name[11] - '1');
+        return Names.TryGetValue(name, out var hid) || Labels.TryGetValue(name.Length == 1 ? name.ToUpperInvariant() : name, out hid) ? hid : null;
     }
 }

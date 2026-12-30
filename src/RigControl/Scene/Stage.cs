@@ -87,10 +87,10 @@ public sealed class Stage : SwapChainPanel
     internal HashSet<string> LightGuessed { get; private set; } = [];
 
     /// <summary>Lights matter most in a darker room; a dark device on its own needs more light than the PC.</summary>
-    float Daylight => LightsOn ? .5f : Alone is null ? 1 : 1.55f;
+    float Daylight => LightsOn ? .5f : Alone is null ? 1 : 1.8f;
 
     /// <summary>One device in place of the PC (Devices): its lighting's key or its own, and what it's drawn as.</summary>
-    internal (string Key, RgbDeviceType Type)? Alone { get; set { if (field == value) return; field = value; if (_view != null) _view.Room = Daylight; Remodel(); } }
+    internal (string Key, DeviceLook Look)? Alone { get; set { if (field == value) return; field = value; if (_view != null) _view.Room = Daylight; Remodel(); } }
 
     /// <summary>The fan to pick out, or several with | between: the others fade back.</summary>
     public string? Lit { get; set { if (field == value) return; field = value; Push(); } }
@@ -277,28 +277,41 @@ public sealed class Stage : SwapChainPanel
         return PcLayout.Resolve(saved, fans, Live.LiquidSensor(temps)?.Device, out guessed, card: Live.GpuSensor(temps) is not null || fans.Any(f => FanChannel.OnCard(f.Id)));
     }
 
+#if UITEST
+    /// <summary>A model of the gallery's in place of the PC, and its lights.</summary>
+    internal (PcModel Model, LitMap Map)? Fixed { get; set { field = value; Remodel(); } }
+    internal bool[]? KeyboardShows { set { if (_view != null) _view.Screen = value; } }
+#endif
+
     public void Remodel()
     {
+#if UITEST
+        if (Fixed is { } f0)
+        {
+            Model = f0.Model; if (_view != null) { _view.Room = Model.Alone ? 1.8f : 1; (_view.Model, _view.Map) = f0; _view.Live = new([.. Model.Fans.Select(_ => 700f)], [.. Model.Fans.Select(_ => Renderer.HeatOf(45))], 45, null); }
+            Arranged?.Invoke(); return;
+        }
+#endif
         if (Alone is { } one)
         {
             var target = App.Instance!.Lighting.Targets.FirstOrDefault(t => t.Key == one.Key); var name = $"alone {one} {target?.LedCount}";
             if (name == _modelIs) return;
-            _modelIs = name; Model = new(one.Key, one.Type);
-            LitMap light = new(target is null ? [] : [Own(PcModel.DeskRow, target, Enumerable.Range(0, target.LedCount), true)], () => App.Instance!.Config.Lighting.Enabled ? App.Instance.Lighting.Frames : null);
+            _modelIs = name; Model = new(one.Key, one.Look);
+            LitMap light = new(target is null ? [] : [Own(PcModel.DeskRow, target, Enumerable.Range(0, target.LedCount), true), .. KeyRows(target)], () => App.Instance!.Config.Lighting.Enabled ? App.Instance.Lighting.Frames : null);
             if (_view != null) (_view.Model, _view.Map) = (Model, light);
             Push(); Arranged?.Invoke(); return;
         }
         var saved = Trying ?? App.Instance!.Config.Pc; var layout = Resolve(saved, out var guessed);
         foreach (var id in layout.Fans.Keys.Where(id => !Here(id)).ToList()) layout.Fans.Remove(id);
         List<string> waiting = [.. layout.Fans.Where(f => f.Value.Count == 0 && saved?.Fans.GetValueOrDefault(f.Key) is not [PcLayout.Off]).Select(f => f.Key)];
-        bool lights = LightsOn || saved?.RingsShowLighting == true; (string, RgbDeviceType)[] desk = []; HashSet<string> extras = [];
+        bool lights = LightsOn || saved?.RingsShowLighting == true; (string, DeviceLook)[] desk = []; HashSet<string> extras = [];
         if (lights)
         {
             Pieces = LightMap.Pieces(App.Instance!.Lighting.Targets); LightAt = LightMap.Resolve(layout, Pieces, out var guess); LightGuessed = guess;
             extras = [.. LightAt.Values.Where(p => p is "board" or "strip1" or "strip2")];
-            if (LightsOn) desk = [.. Pieces.Where(p => LightAt[p.Id] == LightMap.Desk).DistinctBy(p => p.Key).Select(p => (p.Key, p.Type))];
+            if (LightsOn) desk = [.. Pieces.Where(p => LightAt[p.Id] == LightMap.Desk).DistinctBy(p => p.Key).Select(p => (p.Key, LookOf(p.Key, p.Type)))];
         }
-        var key = JsonSerializer.Serialize(layout) + lights + string.Join('|', extras.Order()) + string.Join('|', LightAt.Select(x => x.Key + x.Value)) + string.Join('|', Pieces.Select(p => p.Count)) + desk.Length + LightsOn + string.Join('|', guessed.Order()) + string.Join('|', waiting) + (Trying is null);
+        var key = JsonSerializer.Serialize(layout) + lights + string.Join('|', extras.Order()) + string.Join('|', LightAt.Select(x => x.Key + x.Value)) + string.Join('|', Pieces.Select(p => p.Count)) + string.Join('|', desk) + LightsOn + string.Join('|', guessed.Order()) + string.Join('|', waiting) + (Trying is null);
         if (key == _modelIs) return;
         _modelIs = key; Guessed = guessed; Waiting = waiting; Model = new(layout, Trying is null && !LightsOn ? waiting : null, extras, desk); var map = lights ? Map() : null;
         foreach (var f in Live.Instance.Fans) f.Count = Math.Max(1, Model.FanIds.Count(id => id == f.Id));
@@ -341,7 +354,18 @@ public sealed class Stage : SwapChainPanel
             if (row == 0 || targets.FirstOrDefault(t => t.Key == at.First().Key) is not { } target) continue;
             rows.Add(Own(row, target, at.Where(p => p.Key == target.Key).SelectMany(p => Enumerable.Range(p.Start, p.Count)), desk >= 0 || row >= PcModel.FanRow || row == PcModel.RowOf("pump")));
         }
+        if (Model.Keyboard >= 0 && targets.FirstOrDefault(t => t.Key == Model.Desk[Model.Keyboard].Key) is { } keys) rows.AddRange(KeyRows(keys));
         return new([.. rows], () => app.Config.Lighting.Enabled ? app.Lighting.Frames : null);
+    }
+
+    /// <summary>The LEDs of the drawn keyboard, a row for each of its rows of keys.</summary>
+    IEnumerable<LitRow> KeyRows(IRgbTarget t) => Model.Keyboard < 0 ? [] : Model.Desk[Model.Keyboard].Look.KeyLeds(t.LedNames, t.LedX).Select((leds, row) => new LitRow(PcModel.KeyRow + row, t.Key, leds, false));
+
+    /// <summary>What a device with lights is drawn as: its own driver knows its keys best, else its lights tell.</summary>
+    static DeviceLook LookOf(string key, RgbDeviceType type)
+    {
+        var app = App.Instance!; var t = app.Lighting.Targets.FirstOrDefault(t => t.Key == key);
+        return t is not null && app.Peripherals.Devices.FirstOrDefault(d => LightingEngine.SameDevice(t, d)) is { } d ? new Pages.PeripheralCard(d, app.Peripherals.States.GetValueOrDefault(d.Key)).Look : DeviceLook.Of(type, t?.Name ?? "", leds: t?.LedNames);
     }
 
     /// <summary>A part's LEDs: from left to right on something flat, else around it if it's round.</summary>
@@ -386,18 +410,27 @@ static class Shots
     }
 
     /// <summary>One device, turned towards the part that's being set.</summary>
-    public static Shot Device(PcModel m, RgbDeviceType type, string? part, float w, float h, Vector4 free)
+    public static Shot Device(PcModel m, DeviceLook look, string? part, float w, float h, Vector4 free)
     {
-        var (pitch, yaw) = (type, part) switch
+        var (pitch, yaw) = (look.Type, part) switch
         {
             (RgbDeviceType.Mouse, "side") => (-22f, 66f), (RgbDeviceType.Mouse, "sensor") => (24f, 30f), (RgbDeviceType.Mouse, "wheel" or "dpi" or "cable") => (-52f, 14f), (RgbDeviceType.Mouse, "light") => (-13f, 48f), (RgbDeviceType.Mouse, "power") => (-34f, -30f), (RgbDeviceType.Mouse, _) => (-36f, 30f),
             (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, "keys") => (-56f, 6f), (RgbDeviceType.Keyboard, "screen") => (-44f, -30f), (RgbDeviceType.Keyboard, "light") => (-46f, 12f), (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, _) => (-36f, 20f),
             (RgbDeviceType.Headset, "sound") => (-5f, -52f), (RgbDeviceType.Headset, "mic") => (-6f, 44f), (RgbDeviceType.Headset, "power") => (-24f, 26f), (RgbDeviceType.Laptop, "screen") => (-8f, 12f), (RgbDeviceType.Laptop, _) => (-26f, 24f),
             (RgbDeviceType.Gamepad, "left trigger") => (-24f, 140f), (RgbDeviceType.Gamepad, "right trigger") => (-24f, 220f), (RgbDeviceType.Gamepad, _) => (-46f, 20f), (RgbDeviceType.Mousemat, _) => (-40f, 24f), (RgbDeviceType.Earbuds, _) => (-30f, 26f), (_, "screen" or "dial") => (-6f, 8f), _ => (-12f, 26f),
         };
-        var s = Desk.Size(type); var at = new List<Vector3>(); foreach (int x in (int[])[-1, 1]) foreach (int y in (int[])[0, 1]) foreach (int z in (int[])[-1, 1]) at.Add(new(x * s.X / 2, -y * s.Y, z * s.Z / 2));
+        var s = Desk.Size(look); var at = new List<Vector3>(); foreach (int x in (int[])[-1, 1]) foreach (int y in (int[])[0, 1]) foreach (int z in (int[])[-1, 1]) at.Add(new(x * s.X / 2, -y * s.Y, z * s.Z / 2));
         return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, m.Center), at, w, h, free.Y, free.W, free.Z - free.X, 1350);
     }
+
+#if UITEST
+    /// <summary>Anything, from any side.</summary>
+    public static Shot Free(Vector3 lo, Vector3 hi, float pitch, float yaw, float w, float h, Vector4 free)
+    {
+        var at = new List<Vector3>(); foreach (var x in (float[])[lo.X, hi.X]) foreach (var y in (float[])[lo.Y, hi.Y]) foreach (var z in (float[])[lo.Z, hi.Z]) at.Add(new(x, y, z));
+        return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, (lo + hi) / 2), at, w, h, free.Y, free.W, free.Z - free.X, 850);
+    }
+#endif
 
     static Shot Fit(Shot s, IEnumerable<Vector3> of, float w, float h, float top, float bottom, float widest, float nearest = 300)
     {
