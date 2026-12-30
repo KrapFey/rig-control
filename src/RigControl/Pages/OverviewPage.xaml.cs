@@ -246,7 +246,7 @@ public sealed partial class OverviewPage : Page
                 continue;
             }
             var sensor = r.Name switch { "CPU" => Live.CpuSensor(hub.Temps), "GPU" => Live.GpuSensor(hub.Temps), _ => Live.LiquidSensor(hub.Temps) };
-            Set(r.Value, sensor?.Value is float t ? $"{t:0}°" : "\u2013"); if (r.Detail is not null) Set(r.Detail, Short(sensor?.Device));
+            Set(r.Value, sensor?.Value is float t ? $"{t:0}°" : "\u2013"); if (r.Detail is not null) Set(r.Detail, Short(sensor?.Device) is var part && part == r.Name ? sensor!.Name : part); // not the same word twice
             r.Box.Tag ??= Tip(r.Box); ((TextBlock)r.Box.Tag).Text = sensor is null ? "No sensor found" : $"{AppI.SensorLabel(sensor)}, {sensor.Device}\nOpens every temperature sensor";
             AutomationProperties.SetName(r.Box, $"{r.Name} temperature, {r.Value.Text}");
         }

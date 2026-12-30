@@ -348,7 +348,8 @@ public sealed unsafe class Renderer
         }
         var to = End(false, new(-330, c.Y - 60, 0), out var no); var from = End(true, new(c.X * 2 + 330, c.Y, 0), out var ni);
         float reach = Rnd(150, 290); var bend = new Vector3(0, Rnd(-50, 50), Rnd(20, 90));
-        _air[i] = new() { A = new(from, 0), B = new(from + ni * reach + bend, 0), C = new(to + no * reach + bend, 0), D = new(to - no * 40, 0) }; _airSpeed[i] = Rnd(.75f, 1.25f) * speed;
+        float Outside(Vector3 n) => n.Y < -.5f ? 26 : Rnd(110, 170); // seen coming in and going out; under the case there is only its feet's height
+        _air[i] = new() { A = new(from - ni * Outside(ni), 0), B = new(from + ni * reach + bend, 0), C = new(to + no * reach + bend, 0), D = new(to - no * Outside(no), 0) }; _airSpeed[i] = Rnd(.75f, 1.25f) * speed;
     }
 
     // ---- the lights: what each part shows along it, on its way to what its LEDs show
@@ -421,7 +422,7 @@ public sealed unsafe class Renderer
         _mx.Step(dt, calm); _my.Step(dt, calm); _fade.Target = Leading ? 1 : 0; _fade.Step(dt, calm); _moving |= MathF.Abs(_mx.Target - _mx.X) + MathF.Abs(_my.Target - _my.X) > .05f || MathF.Abs(_fade.V) > .02f || _band.Moving;
 
         _fd.VP = new Shot(_cam[0].X + _my.X, _cam[1].X + _mx.X, _cam[2].X, _cam[3].X, _cam[4].X, new(_cam[5].X, _cam[6].X, _cam[7].X)).Matrix(W, H, out var view); Matrix4x4.Invert(view, out var inv);
-        _fd.Eye = new(Vector3.Transform(Shot.Eye, inv), 0); _fd.Heat = new(HeatOf(_hot), 0); _fd.Screen = new(W, H, Scale, _hot); _fd.Streak = new(.07f, 1, .62f, 0);
+        _fd.Eye = new(Vector3.Transform(Shot.Eye, inv), 0); _fd.Heat = new(HeatOf(_hot), 0); _fd.Screen = new(W, H, Scale, _hot); _fd.Streak = new(.07f, 1, .74f, 0);
         _fd.Back = new((c.Back >> 16 & 255) / 255f, (c.Back >> 8 & 255) / 255f, (c.Back & 255) / 255f, 1); _clock += calm ? 0 : dt; var map = Map; var picked = Picked;
         _room += (Room - _room) * (calm ? 1 : 1 - MathF.Exp(-dt / .22f)); _moving |= MathF.Abs(Room - _room) > .01f; _fd.More = new(_lights + _lamps, (float)_clock, _appear, _room);
         Rows(model, map, picked, dt, calm);

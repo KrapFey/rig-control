@@ -160,9 +160,9 @@ public sealed class PcModel
         m.Box(cx + 40, B + 14, 141, 150, 5, 8, trim, 2); // the dust filter's grip
         // the frame the glass closes on, with its catches
         m.Box((R + Left) / 2, Top - 3, 141, R - Left + 8, 8, 7, trim, 2); m.Box((R + Left) / 2, B + 3, 141, R - Left + 8, 8, 7, trim, 2); m.Box(Left - 1, cy, 141, 8, h, 7, trim, 2); if (!open) m.Box(R + 1, cy, 141, 8, h, 7, trim, 2);
-        foreach (var y in (float[])[Top + 30, B - 30]) m.Knob(new(Left - 1, y, 144), 7, 5, 0x9da2a6 | Metal);
+        foreach (var y in (float[])[Top + 30, B - 30]) m.Knob(new(Left - 1, y, 144), 6, 5, 0x6c7277 | Metal);
         // buttons and sockets on the roof's edge
-        if (!open) { m.Knob(new(R + 24, Top - 9, 140), 7, 4, 0xaab0b4 | Metal); foreach (var x in (float[])[R - 16, R - 46]) m.Box(x, Top - 9, 141.5f, 20, 6, 3, dark, 1); }
+        if (!open) { m.Knob(new(R + 24, Top - 9, 140), 5, 4, 0x6c7277 | Metal); foreach (var x in (float[])[R - 16, R - 46]) m.Box(x, Top - 9, 141.5f, 20, 6, 3, dark, 1); }
 
         // ---- the back, cut low so it doesn't hide the inside: sockets, slot covers, and the power supply's chamber
         m.Box(Left - 3, cy, -112, 6, h, 60, shell, 1); m.Box(Left - 3, B - 24, 0, 6, 48, 280, shell, 1); m.Box(Left - 3, Top + 12, 0, 6, 24, 280, shell, 1);
@@ -194,7 +194,7 @@ public sealed class PcModel
         // ---- motherboard
         float bh = compact ? 402 : 474, by = -262 + bh / 2; const float bx = -88;
         m.Box(bx, by, -133, 404, bh, 5, 0x1f2426 | Gloss, 1);
-        foreach (var x in (float[])[-280, -90, 104]) foreach (var y in (float[])[-252, -8, -272 + bh]) m.Knob(new(x, y, -130.5f), 5, 2.5f, 0xaeb3b6 | Metal);
+        foreach (var x in (float[])[-280, -90, 104]) foreach (var y in (float[])[-252, -8, -272 + bh]) m.Knob(new(x, y, -130.5f), 4, 2.5f, 0x7f8589 | Metal);
         for (int i = 0; i < 9; i++) { m.Box(-236 + i * 4, 178 - i * 2, -130.2f, 1.2f, 60, .8f, 0x39413f, .2f); m.Box(-30 + i * 4.5f, -16, -130.2f, 1.2f, 40, .8f, 0x39413f, .2f); }
         // the cover over the sockets, and finned heatsinks around the processor
         m.Box(-264, -160, -101, 48, 196, 60, 0x33373a | Gloss, 7); m.Box(-262, -160, -70, 34, 176, 5, 0x6d7377 | Metal, 2);
@@ -210,7 +210,7 @@ public sealed class PcModel
         Cover(-120, 14, 226, 34); if (!compact) Cover(-110, 168, 170, 30);
         float cs = compact ? 118 : 172; m.Box(56, cs, -119, 92, 78, 20, 0x3f4448 | Metal, 5); m.Box(56, cs, -108, 78, 64, 4, 0x575d61 | Metal, 3); for (int i = 0; i < 4; i++) m.Box(36 + i * 13, cs, -105.5f, 3, 46, 1.4f, 0x202325, .4f);
         for (int i = 0; i < 4; i++) m.Box(105, 10 + i * 17, -124, 18, 12, 14, dark, 1); for (int i = 0; i < 6; i++) m.Box(-262 + i * 40, -272 + bh, -125, 24, 9, 12, dark, 1); // plugs along the edges
-        m.Knob(new(-6, compact ? 128 : 206, -131), 10, 5, 0xb9bec1 | Metal);
+        m.Knob(new(-6, compact ? 128 : 206, -131), 8, 5, 0x7f8589 | Metal);
 
         // ---- memory: metal covers, lit along the top
         for (int i = 0; i < 4; i++) { m.Box(12 + i * 23, -130, -126, 9, 186, 12, 0x2c3033 | Gloss, 1); foreach (var y in (float[])[-226, -34]) m.Box(12 + i * 23, y, -120, 10, 9, 20, 0x54595c, 2); }
@@ -275,7 +275,7 @@ public sealed class PcModel
             {
                 float y = -204 + i * 29.6f, px = x + (i % 2 * 2 - 1) * w * .22f, foot = -152 + i * 8.8f;
                 m.Tube(new(-100 + (x + 100) * .4f, foot, -112), new(px, foot, -100), new(px, y, -96), new(px, y, -48), 5, 0xb98a68 | Metal, 12, 8);
-                m.Tube(new(px, y, -50), new(px, y, -10), new(px, y, 40), new(px, y, 92), 5, 0xb98a68 | Metal, 1, 10); m.Knob(new(px, y, 88), 5.4f, 5, 0xc9cdd0 | Metal);
+                m.Tube(new(px, y, -50), new(px, y, -10), new(px, y, 40), new(px, y, 92), 5, 0xb98a68 | Metal, 1, 10); m.Knob(new(px, y, 88), 5.4f, 5, 0x7d8286 | Metal);
             }
         }
         // the wires that hold the fans

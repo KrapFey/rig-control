@@ -92,7 +92,7 @@ float4 Shade(Lit i, bool full)
         l = mat == 1 ? l * .55 + room * lerp(alb * 1.5, 1, edge * .5) : l + room * (.05 + edge * .5);
     }
     else if (mat == 0) { float3 h = normalize(Sun.xyz + v); l += pow(saturate(dot(n, h)), 40) * .07 * sh + pow(1 - saturate(dot(n, v)), 5) * .03 * open; }
-    int lights = full ? (int)More.x : 4; float glow = 3.4 - 2.4 * More.w; /* in a dark room lights reach further */ float shine = mat == 1 ? .25 : mat == 2 ? .12 : .015;
+    int lights = full ? (int)More.x : 4; float glow = max(1, 3.4 - 2.4 * More.w); /* in a dark room lights reach further */ float shine = mat == 1 ? .25 : mat == 2 ? .12 : .015;
     [loop] for (int k = 0; k < lights; k++)
     {
         float3 d = Glow[k].xyz - i.wp; float q = dot(d, d); d /= sqrt(q); float f = Glow[k].w * glow / (1 + q / 2600);
@@ -145,7 +145,7 @@ Air AirVS(uint id : SV_VertexID, float4 a : S0, float4 b : S1, float4 c : S2, fl
     float2 dir = normalize((q.xy / q.w - p.xy / p.w) * Screen.xy + 1e-5);
     p.xy += float2(-dir.y, dir.x) * side * (Streak.y + 1 / Screen.z) * 2 / Screen.xy * p.w;
     Air o; o.pos = p; o.side = side * (Streak.y * Screen.z + 1);
-    float fade = saturate(a.w / .06) * saturate((1 - a.w) / .1);
+    float fade = saturate(a.w / .03) * saturate((1 - a.w) / .06);
     o.col = float4(HeatOf(lerp(26, Screen.w, saturate((u - .22) / .5))), Streak.z * (1 - t * .85) * fade); return o;
 }
 float4 AirPS(Air i) : SV_Target { float a = i.col.a * saturate(Streak.y * Screen.z + .5 - abs(i.side)); return float4(i.col.rgb * a, a); }

@@ -78,7 +78,7 @@ public sealed class Stage : SwapChainPanel
     public int Span { get; set { field = value; ShowBand(); _view?.Touch(); } }
     public bool Band { get; set { if (field == value) return; field = value; ShowBand(); _view?.Touch(); } } = true;
     /// <summary>The lights are what matters (Lighting): every part shows its own, the devices stand in front, and the room is darker.</summary>
-    public bool LightsOn { get; set { if (field == value) return; field = value; if (_view != null) _view.Room = value ? .5f : 1; Remodel(); } }
+    public bool LightsOn { get; set { if (field == value) return; field = value; if (_view != null) _view.Room = Daylight; Remodel(); } }
     /// <summary>The places to pick out while the lights are on; null = all.</summary>
     public IReadOnlySet<string>? Picked { get; set { field = value; if (_view != null) { _view.Picked = value; _view.Touch(); } } }
     /// <summary>The lights of this PC, where each is, and which of those are only guessed.</summary>
@@ -86,8 +86,11 @@ public sealed class Stage : SwapChainPanel
     internal Dictionary<string, string> LightAt { get; private set; } = [];
     internal HashSet<string> LightGuessed { get; private set; } = [];
 
+    /// <summary>Lights matter most in a darker room; a dark device on its own needs more light than the PC.</summary>
+    float Daylight => LightsOn ? .5f : Alone is null ? 1 : 1.55f;
+
     /// <summary>One device in place of the PC (Devices): its lighting's key or its own, and what it's drawn as.</summary>
-    internal (string Key, RgbDeviceType Type)? Alone { get; set { if (field == value) return; field = value; Remodel(); } }
+    internal (string Key, RgbDeviceType Type)? Alone { get; set { if (field == value) return; field = value; if (_view != null) _view.Room = Daylight; Remodel(); } }
 
     /// <summary>The fan to pick out, or several with | between: the others fade back.</summary>
     public string? Lit { get; set { if (field == value) return; field = value; Push(); } }
@@ -148,7 +151,7 @@ public sealed class Stage : SwapChainPanel
         if (_view != null || ActualWidth < 1) return;
         Live.Instance.Attach(); Live.Instance.Refreshed += OnLive;
         Remodel();
-        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true, Room = LightsOn ? .5f : 1, Picked = Picked };
+        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true, Room = Daylight, Picked = Picked };
         _view.Failed += why => DispatcherQueue.TryEnqueue(() => { Problem = why; Arranged?.Invoke(); });
         Dress(); ShowBand(); Push(); Pause(); _view.Start();
     }
