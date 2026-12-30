@@ -47,6 +47,8 @@ public sealed class PcLayout
     public Dictionary<string, List<string>> Fans { get; set; } = [];
     /// <summary>Which way a fan blows, where it was set.</summary>
     public Dictionary<string, PcAir> Airflow { get; set; } = [];
+    /// <summary>Which part a light is on, where it was set (<see cref="LightMap"/>): the light's id -> "front1", "ram2", "strip1", or "" for none.</summary>
+    public Dictionary<string, string> Lights { get; set; } = [];
 
     /// <summary>In at the front, bottom and side, out at the top and back; a cooler's fans towards the back.</summary>
     public static PcAir Usual(PcPlace p) => p is PcPlace.Front or PcPlace.Bottom or PcPlace.Side ? PcAir.In : PcAir.Out;
@@ -202,7 +204,7 @@ public sealed class PcLayout
 
         bool chosen = saved is { Skipped: false };
         var l = new PcLayout { RingsShowLighting = saved?.RingsShowLighting ?? false, Skipped = saved?.Skipped ?? false };
-        if (saved is not null) (l.Color, l.GlassFront, l.Memory, l.ShortCard, l.DualTower) = (saved.Color, saved.GlassFront, Math.Clamp(saved.Memory, 1, 4), saved.ShortCard, saved.DualTower);
+        if (saved is not null) (l.Color, l.GlassFront, l.Memory, l.ShortCard, l.DualTower, l.Lights) = (saved.Color, saved.GlassFront, Math.Clamp(saved.Memory, 1, 4), saved.ShortCard, saved.DualTower, new(saved.Lights ?? []));
         // The card's fans: as many as there are channels at least, and each on one of them.
         List<string> channels = [.. fans.Where(Gpu).Select(f => f.Id)];
         l.CardFans = Math.Clamp(Math.Max(saved?.CardFans is > 0 and var said ? said : l.ShortCard ? 2 : 3, channels.Count), 1, 3);

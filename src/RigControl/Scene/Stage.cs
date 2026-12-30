@@ -55,7 +55,7 @@ public sealed class Stage : SwapChainPanel
 {
     Renderer? _view;
     Window? _window; nint _hwnd;
-    readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(500) }, _rings = new() { Interval = TimeSpan.FromMilliseconds(250) }, _cover = new() { Interval = TimeSpan.FromMilliseconds(300) };
+    readonly DispatcherTimer _watch = new() { Interval = TimeSpan.FromMilliseconds(500) }, _cover = new() { Interval = TimeSpan.FromMilliseconds(300) };
     bool _uncovered = true, _seen = true; int _looks;
     string _modelIs = "";
 
@@ -77,6 +77,15 @@ public sealed class Stage : SwapChainPanel
     /// <summary>0, 1, 2: 3 minutes, 15 minutes, an hour.</summary>
     public int Span { get; set { field = value; ShowBand(); _view?.Touch(); } }
     public bool Band { get; set { if (field == value) return; field = value; ShowBand(); _view?.Touch(); } } = true;
+    /// <summary>The lights are what matters (Lighting): every part shows its own, the devices stand in front, and the room is darker.</summary>
+    public bool LightsOn { get; set { if (field == value) return; field = value; if (_view != null) _view.Room = value ? .5f : 1; Remodel(); } }
+    /// <summary>The places to pick out while the lights are on; null = all.</summary>
+    public IReadOnlySet<string>? Picked { get; set { field = value; if (_view != null) { _view.Picked = value; _view.Touch(); } } }
+    /// <summary>The lights of this PC, where each is, and which of those are only guessed.</summary>
+    internal List<LightPiece> Pieces { get; private set; } = [];
+    internal Dictionary<string, string> LightAt { get; private set; } = [];
+    internal HashSet<string> LightGuessed { get; private set; } = [];
+
     /// <summary>The fan to pick out, or several with | between: the others fade back.</summary>
     public string? Lit { get; set { if (field == value) return; field = value; Push(); } }
 
@@ -86,7 +95,6 @@ public sealed class Stage : SwapChainPanel
         SizeChanged += (_, _) => Fit();
         CompositionScaleChanged += (_, _) => Fit();
         _watch.Tick += (_, _) => Look();
-        _rings.Tick += (_, _) => { if (_view is { Paused: false }) Push(); };
         _cover.Tick += (_, _) => { _cover.Stop(); Pause(); }; // once the page over it has faded in
         AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw); // what it shows is said by the labels over it
     }
@@ -137,7 +145,7 @@ public sealed class Stage : SwapChainPanel
         if (_view != null || ActualWidth < 1) return;
         Live.Instance.Attach(); Live.Instance.Refreshed += OnLive;
         Remodel();
-        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true };
+        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true, Room = LightsOn ? .5f : 1, Picked = Picked };
         _view.Failed += why => DispatcherQueue.TryEnqueue(() => { Problem = why; Arranged?.Invoke(); });
         Dress(); ShowBand(); Push(); Pause(); _view.Start();
     }
@@ -158,7 +166,7 @@ public sealed class Stage : SwapChainPanel
 
     public void Stop()
     {
-        _watch.Stop(); _rings.Stop(); _cover.Stop(); _window = null;
+        _watch.Stop(); _cover.Stop(); _window = null;
         if (_view is null) return;
         Live.Instance.Refreshed -= OnLive; Live.Instance.Detach();
         try { Native.SetSwapChain(this, 0); } catch (Exception e) { App.Log($"3D view: {e.Message}"); } // the panel would keep the graphics device
@@ -210,6 +218,29 @@ public sealed class Stage : SwapChainPanel
         return found;
     }
 
+    /// <summary>What's lit at a point in the window, the nearest to you: a fan's spot, "ram1", "gpu", "desk:" and a device's key.</summary>
+    public string? PartAt(Point p)
+    {
+        float w = (float)ActualWidth, h = (float)ActualHeight; var vp = Shot.Matrix(w, h, out var view); Matrix4x4.Invert(vp, out var back); Matrix4x4.Invert(view, out var inv);
+        var eye = Vector3.Transform(Shot.Eye, inv); var q = Vector4.Transform(new Vector4((float)p.X / w * 2 - 1, 1 - (float)p.Y / h * 2, .5f, 1), back); var ray = q.AsVector3() / q.W - eye;
+        string? found = null; float near = float.MaxValue; var lit = LightAt.Values.ToHashSet();
+        void Hit(string place, Vector3 lo, Vector3 hi)
+        {
+            if (!lit.Contains(place) && !place.StartsWith("desk:")) return; // what's behind it may have a light
+            Vector3 a = (lo - eye) / ray, b = (hi - eye) / ray, from = Vector3.Min(a, b), to = Vector3.Max(a, b);
+            float t0 = Math.Max(from.X, Math.Max(from.Y, from.Z)), t1 = Math.Min(to.X, Math.Min(to.Y, to.Z));
+            if (t0 <= t1 && t1 > 0 && t0 < near) (near, found) = (t0, place);
+        }
+        foreach (var (place, lo, hi) in Model.Parts) Hit(place, lo - new Vector3(6), hi + new Vector3(6)); // thin ones are easier to hit
+        foreach (var f in Model.Fans) if (f.Framed && f.Id != "wait") { var half = (Vector3.Abs(f.X) + Vector3.Abs(f.Y)) * f.Size / 2 + Vector3.Abs(f.Normal) * f.Depth; Hit(f.Id, f.At - half, f.At + half); }
+        return found;
+    }
+
+    /// <summary>Where a line to a place ends: the middle of its part, or of its fan.</summary>
+    public Vector3? Middle(string place) =>
+        Model.Fans.FirstOrDefault(f => f.Id == place) is { Id: not null } fan ? fan.At + fan.Normal * fan.Depth * .5f + (fan.Normal.Z > .5f ? Vector3.Zero : new(0, 0, fan.Size * .45f))
+        : Model.Parts.FirstOrDefault(x => x.Place == place) is { Place: not null } part ? new Vector3((part.Lo.X + part.Hi.X) / 2, (part.Lo.Y + part.Hi.Y) / 2, part.Hi.Z) : null;
+
     /// <summary>Where a spot on the PC is in the window, once the camera has arrived.</summary>
     public Vector2 Project(Vector3 p) => Shot.Project(Shot.Matrix((float)ActualWidth, (float)ActualHeight, out _), p, (float)ActualWidth, (float)ActualHeight);
 
@@ -218,7 +249,6 @@ public sealed class Stage : SwapChainPanel
     void OnLive()
     {
         Remodel(); Push(); ShowBand();
-        bool lights = App.Instance!.Config.Pc?.RingsShowLighting == true; if (lights != _rings.IsEnabled) { if (lights) _rings.Start(); else _rings.Stop(); }
     }
 
     readonly Dictionary<string, (StarterFan Fan, long At)> _known = [];
@@ -241,16 +271,23 @@ public sealed class Stage : SwapChainPanel
         return PcLayout.Resolve(saved, fans, Live.LiquidSensor(temps)?.Device, out guessed, card: Live.GpuSensor(temps) is not null || fans.Any(f => FanChannel.OnCard(f.Id)));
     }
 
-    void Remodel()
+    public void Remodel()
     {
         var saved = Trying ?? App.Instance!.Config.Pc; var layout = Resolve(saved, out var guessed);
         foreach (var id in layout.Fans.Keys.Where(id => !Here(id)).ToList()) layout.Fans.Remove(id);
         List<string> waiting = [.. layout.Fans.Where(f => f.Value.Count == 0 && saved?.Fans.GetValueOrDefault(f.Key) is not [PcLayout.Off]).Select(f => f.Key)];
-        var key = JsonSerializer.Serialize(layout) + string.Join('|', guessed.Order()) + string.Join('|', waiting) + (Trying is null);
+        bool lights = LightsOn || saved?.RingsShowLighting == true; (string, RgbDeviceType)[] desk = []; HashSet<string> extras = [];
+        if (lights)
+        {
+            Pieces = LightMap.Pieces(App.Instance!.Lighting.Targets); LightAt = LightMap.Resolve(layout, Pieces, out var guess); LightGuessed = guess;
+            extras = [.. LightAt.Values.Where(p => p is "board" or "strip1" or "strip2")];
+            if (LightsOn) desk = [.. Pieces.Where(p => LightAt[p.Id] == LightMap.Desk).DistinctBy(p => p.Key).Select(p => (p.Key, p.Type))];
+        }
+        var key = JsonSerializer.Serialize(layout) + lights + string.Join('|', extras.Order()) + string.Join('|', LightAt.Select(x => x.Key + x.Value)) + string.Join('|', Pieces.Select(p => p.Count)) + desk.Length + LightsOn + string.Join('|', guessed.Order()) + string.Join('|', waiting) + (Trying is null);
         if (key == _modelIs) return;
-        _modelIs = key; Guessed = guessed; Waiting = waiting; Model = new(layout, Trying is null ? waiting : null);
+        _modelIs = key; Guessed = guessed; Waiting = waiting; Model = new(layout, Trying is null && !LightsOn ? waiting : null, extras, desk); var map = lights ? Map() : null;
         foreach (var f in Live.Instance.Fans) f.Count = Math.Max(1, Model.FanIds.Count(id => id == f.Id));
-        if (_view != null) _view.Model = Model;
+        if (_view != null) (_view.Model, _view.Map) = (Model, map);
         Push(); Arranged?.Invoke();
     }
 
@@ -267,25 +304,31 @@ public sealed class Stage : SwapChainPanel
         if (_view is null) return;
         var app = App.Instance!; var temps = app.Hub.Temps; double? cpu = Live.CpuSensor(temps)?.Value, gpu = Live.GpuSensor(temps)?.Value;
         double hot = Math.Max(cpu ?? 0, gpu ?? 0); if (hot <= 0) hot = 40;
-        var ids = Model.FanIds; var rpm = new float[ids.Length]; var color = new Vector3[ids.Length]; var lights = app.Config.Pc?.RingsShowLighting == true ? LightsNow() : null;
+        var ids = Model.FanIds; var rpm = new float[ids.Length]; var color = new Vector3[ids.Length];
         for (int i = 0; i < ids.Length; i++)
         {
             var fan = Live.Instance.Fans.FirstOrDefault(f => f.Id == ids[i]);
             // a fan that reports no speed turns with what it's told
             rpm[i] = fan is null ? float.NaN : fan.Channel.Rpm is float r ? r : fan.DutyKnown ? (float)fan.Duty.Target * 14 : float.NaN;
-            if (lights is not null) { var led = lights[i * (lights.Length - 1) / Math.Max(1, ids.Length - 1)]; color[i] = new Vector3(led.R, led.G, led.B) / 255; continue; }
             app.Config.Fans.TryGetValue(ids[i], out var s);
             color[i] = Renderer.HeatOf((float)(Model.Fans[i].Place == PcPlace.Gpu ? gpu ?? hot : (app.Config.Drives(ids[i]) && s!.Manual is null ? Input(s.Curve) : null) ?? hot));
         }
         _view.Live = new(rpm, color, (float)hot, Lit?.Split('|'));
     }
 
-    // ponytail: which light is in which fan isn't known, so the case's lights are spread over the rings from left to right
-    static Rgb[]? LightsNow()
+    /// <summary>Which LEDs light which part.</summary>
+    LitMap Map()
     {
-        var app = App.Instance!; if (!app.Config.Lighting.Enabled) return null;
-        var frames = app.Lighting.Frames; var leds = app.Lighting.Targets.Where(t => t.Type is RgbDeviceType.Cooler or RgbDeviceType.LedStrip or RgbDeviceType.Motherboard).SelectMany(t => frames.GetValueOrDefault(t.Key) ?? []).ToArray();
-        return leds.Length > 0 ? leds : null;
+        var app = App.Instance!; var targets = app.Lighting.Targets; var rows = new List<LitRow>();
+        int[] Order(IRgbTarget t, IEnumerable<int> leds) => t.Type is RgbDeviceType.Keyboard or RgbDeviceType.Keypad or RgbDeviceType.Laptop ? [.. leds.OrderBy(i => t.LedX[i])] : [.. leds]; // from left to right
+        foreach (var at in Pieces.GroupBy(p => LightAt[p.Id] == LightMap.Desk ? "desk:" + p.Key : LightAt[p.Id]))
+        {
+            int desk = Array.FindIndex(Model.Desk, d => "desk:" + d.Key == at.Key), fan = Array.FindIndex(Model.Fans, f => f.Id == at.Key), row = desk >= 0 ? PcModel.DeskRow + desk : at.Key == "gpu" || fan < 0 ? PcModel.RowOf(at.Key) : PcModel.FanRow + fan;
+            if (row == 0 || targets.FirstOrDefault(t => t.Key == at.First().Key) is not { } target) continue;
+            bool flat = target.Type is RgbDeviceType.Keyboard or RgbDeviceType.Keypad or RgbDeviceType.Laptop or RgbDeviceType.Monitor or RgbDeviceType.Gamepad;
+            rows.Add(new(row, target.Key, Order(target, at.Where(p => p.Key == target.Key).SelectMany(p => Enumerable.Range(p.Start, p.Count))), desk >= 0 ? !flat : row >= PcModel.FanRow || row == PcModel.RowOf("pump")));
+        }
+        return new([.. rows], () => app.Config.Lighting.Enabled ? app.Lighting.Frames : null);
     }
 
     void ShowBand()
@@ -315,6 +358,13 @@ static class Shots
         var vp = s.Matrix(w, h, out _); Vector2 lo = new(1e9f), hi = new(-1e9f);
         foreach (var c in of) { var p = Shot.Project(vp, c, w, h); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
         return (lo, hi);
+    }
+
+    /// <summary>The PC and the devices in front of it, from a little above, in the free part of the window (left, top, right, bottom).</summary>
+    public static Shot Lights(PcModel m, float w, float h, Vector4 free)
+    {
+        var at = m.Corners().ToList(); foreach (var (place, lo, hi) in m.Parts) if (place.StartsWith("desk:")) foreach (var x in (float[])[lo.X, hi.X]) foreach (var y in (float[])[lo.Y, hi.Y]) foreach (var z in (float[])[lo.Z, hi.Z]) at.Add(new(x, y, z));
+        return Fit(new(-11, 27, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, m.Center), at, w, h, free.Y, free.W, free.Z - free.X);
     }
 
     static Shot Fit(Shot s, IEnumerable<Vector3> of, float w, float h, float top, float bottom, float widest, float nearest = 300)

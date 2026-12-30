@@ -15,6 +15,8 @@ public sealed class EffectSettings
     public double Speed { get; set; } = 50;
     /// <summary>0..100.</summary>
     public double Brightness { get; set; } = 100;
+    /// <summary>Rainbow: the wave runs the other way.</summary>
+    public bool Reverse { get; set; }
     /// <summary>Temperature: sensor id and the range mapped onto the colours.</summary>
     public string? Sensor { get; set; }
     public double ColdTemp { get; set; } = 35;
@@ -262,7 +264,7 @@ public static class EffectMath
             {
                 EffectKind.Static => Gradient(colors, x),
                 EffectKind.Breathing => colors[(int)(t / p) % colors.Length].Scale((1 - Math.Cos(2 * Math.PI * t / p)) / 2),
-                EffectKind.Rainbow => Rgb.Hsv(360 * (x - t / p)),
+                EffectKind.Rainbow => Rgb.Hsv(360 * (e.Reverse ? x + t / p : x - t / p)),
                 EffectKind.ColorCycle => Rgb.Hsv(360 * t / p),
                 EffectKind.Temperature => Gradient(heat,
                     temp is double tv ? Math.Clamp((tv - e.ColdTemp) / Math.Max(1, e.HotTemp - e.ColdTemp), 0, 1) : 1), // no reading: show hot

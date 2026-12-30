@@ -9,21 +9,23 @@ cbuffer Frame : register(b0)
     float4 Sun;          // direction to the light
     float4 Streak;       // tail length, half width (dips), opacity
     float4 Back;         // the window's background; a dimmed fan fades towards it
-    float4 Glow[16];     // the coloured lights: position, strength
-    float4 GlowColor[16];
-    float4 More;         // how many lights, seconds, how far a new case has come in
+    float4 Glow[30];     // the coloured lights: position, strength
+    float4 GlowColor[30];
+    float4 More;         // how many lights, seconds, how far a new case has come in, how light the room is
 };
+Texture2D Rows : register(t3); // each part's light colours along it, a row per part; alpha = how visible the part is
 Texture2D<float> ShadowMap : register(t0);
 SamplerComparisonState ShadowSampler : register(s0);
 Texture2D Atlas : register(t1);
 Texture2D<float> Heights : register(t2); // the PC seen straight from the glass: how far out each point reaches
 SamplerState Linear : register(s1);
 
-struct VsIn { float3 pos : POSITION; float3 nor : NORMAL; float4 col : COLOR; };
-struct Inst { float4 ax : I0; float4 ay : I1; float4 an : I2; float4 at : I3; float4 light : I4; }; // ax.w = angle, ay.w = how visible, an.w = body offset, at.w = lit
-struct Lit { float4 pos : SV_Position; float3 wp : WP; float3 nor : NORMAL; float4 col : COLOR; nointerpolation float4 light : LIGHT; };
+struct VsIn { float3 pos : POSITION; float3 nor : NORMAL; float4 col : COLOR; uint part : PART; };
+struct Inst { float4 ax : I0; float4 ay : I1; float4 an : I2; float4 at : I3; float4 light : I4; }; // ax.w = angle, ay.w = how visible, an.w = body offset, at.w = lit, light.w = its row
+struct Lit { float4 pos : SV_Position; centroid float3 wp : WP; centroid float3 nor : NORMAL; centroid float4 col : COLOR; nointerpolation float2 light : LIGHT; }; // its row, how visible
+float3 LightAt(float row, float u) { return Rows.SampleLevel(Linear, float2((saturate(u) * 31 + .5) / 32, (row + .5) / 50), 0).rgb; }
 
-Lit SceneVS(VsIn v) { Lit o; o.pos = mul(float4(v.pos, 1), VP); o.wp = v.pos; o.nor = v.nor; o.col = v.col; o.light = float4(Heat.rgb, More.z); return o; }
+Lit SceneVS(VsIn v) { Lit o; o.pos = mul(float4(v.pos, 1), VP); o.wp = v.pos; o.nor = v.nor; o.col = v.col; o.light = float2(v.part, More.z * Rows.Load(int3(0, v.part, 0)).a); return o; }
 float4 ShadowVS(VsIn v) : SV_Position { return mul(float4(v.pos, 1), LightVP); }
 
 float4 Height(float3 p) { return float4(p.x / 480, -p.y / 480, (240 - p.z) / 560, 1); }
@@ -33,7 +35,7 @@ float3 Place(float3 p, Inst i) { return i.at.xyz + i.ax.xyz * p.x + i.ay.xyz * p
 Lit Fan(VsIn v, Inst i, float3 p, float3 n)
 {
     Lit o; o.wp = Place(p, i); o.nor = normalize(i.ax.xyz * n.x + i.ay.xyz * n.y + i.an.xyz * n.z);
-    o.pos = mul(float4(o.wp, 1), VP); o.col = v.col; o.light = float4(i.light.rgb, i.ay.w); return o;
+    o.pos = mul(float4(o.wp, 1), VP); o.col = v.col; o.light = float2(i.light.w, i.ay.w); return o;
 }
 Lit FrameVS(VsIn v, Inst i) { return Fan(v, i, v.pos, v.nor); }
 float4 FrameShadowVS(VsIn v, Inst i) : SV_Position { return mul(float4(Place(v.pos, i), 1), LightVP); }
@@ -77,47 +79,59 @@ float3 Room(float3 r)
 
 float4 Shade(Lit i, bool full)
 {
-    if (i.col.a > .5) return float4(lerp(Back.rgb, lerp(i.light.rgb, 1, .12), i.light.a), 1);
+    if (i.col.a > .5) return float4(lerp(Back.rgb, lerp(LightAt(i.light.x, i.col.g), 1, .1), i.light.y), 1);
     int mat = (int)(i.col.a * 255 / 8 + .5); // 0 matte, 1 metal, 2 gloss, 3 soft
     float3 v = normalize(Eye.xyz - i.wp), n = normalize(i.nor); if (dot(n, v) < 0) n = -n;
     float3 alb = pow(abs(i.col.rgb), 2.2);
     float sh = Shadow(i.wp, n, full), open = full ? Open(i.wp, n) : lerp(.6, 1, saturate((i.wp.z + 140) / 280)); open *= open;
-    float3 l = alb * (saturate(dot(n, Sun.xyz)) * sh * 1.35 + (lerp(.2, .62, saturate(-n.y * .5 + .5)) + .16 * saturate(-n.x)) * open);
+    float3 l = alb * (saturate(dot(n, Sun.xyz)) * sh * 1.35 + (lerp(.2, .62, saturate(-n.y * .5 + .5)) + .16 * saturate(-n.x)) * open) * More.w;
     if (mat == 1 || mat == 2)
     {
         float3 m = n; if (mat == 1) { float fine = saturate(1.3 - fwidth(i.wp.y) * 1.6); m = normalize(n + float3(0, (sin(i.wp.y * 2.3) + sin(i.wp.y * 5.1 + i.wp.z)) * .035 * fine, 0)); } // brushed
-        float3 room = Room(reflect(-v, m)) * lerp(.35, 1, sh) * open; float edge = pow(1 - saturate(dot(n, v)), 5);
+        float3 room = Room(reflect(-v, m)) * lerp(.35, 1, sh) * open * More.w; float edge = pow(1 - saturate(dot(n, v)), 5);
         l = mat == 1 ? l * .55 + room * lerp(alb * 1.5, 1, edge * .5) : l + room * (.05 + edge * .5);
     }
     else if (mat == 0) { float3 h = normalize(Sun.xyz + v); l += pow(saturate(dot(n, h)), 40) * .07 * sh + pow(1 - saturate(dot(n, v)), 5) * .03 * open; }
-    int lights = full ? (int)More.x : 4; float shine = mat == 1 ? .25 : mat == 2 ? .12 : .015;
+    int lights = full ? (int)More.x : 4; float glow = 3.4 - 2.4 * More.w; /* in a dark room lights reach further */ float shine = mat == 1 ? .25 : mat == 2 ? .12 : .015;
     [loop] for (int k = 0; k < lights; k++)
     {
-        float3 d = Glow[k].xyz - i.wp; float q = dot(d, d); d /= sqrt(q); float f = Glow[k].w / (1 + q / 2600);
+        float3 d = Glow[k].xyz - i.wp; float q = dot(d, d); d /= sqrt(q); float f = Glow[k].w * glow / (1 + q / 2600);
         l += GlowColor[k].rgb * f * (alb * 1.25 * saturate(dot(n, d) * .8 + .2) + shine * pow(saturate(dot(reflect(-v, n), d)), 12)) * lerp(.5, 1, open);
     }
     l = l / (1 + max(0, l - .7) * .6); // bright metal keeps its shape
-    return float4(lerp(Back.rgb, pow(saturate(l), 1 / 2.2), i.light.a), 1);
+    return float4(lerp(Back.rgb, pow(saturate(l), 1 / 2.2), i.light.y), 1);
 }
 float4 ScenePS(Lit i) : SV_Target { return Shade(i, true); }
 float4 LitePS(Lit i) : SV_Target { return Shade(i, false); }
+
+// What it all stands on: dark, seen by the lights that fall on it and shine in it.
+float4 FloorPS(Lit i) : SV_Target
+{
+    float3 v = normalize(Eye.xyz - i.wp), n = float3(0, -1, 0), r = reflect(-v, n), l = 0;
+    [loop] for (int k = 0; k < (int)More.x; k++)
+    {
+        float3 d = Glow[k].xyz - i.wp; float q = dot(d, d); d /= sqrt(q); float f = Glow[k].w / (1 + q / 2600);
+        l += GlowColor[k].rgb * f * (.16 * saturate(dot(n, d) * .9 + .1) + .3 * pow(saturate(dot(r, d)), 24));
+    }
+    return float4((pow(saturate(l + .0021), 1 / 2.2) - .061) * i.light.y, 0);
+}
 
 // The panel in front: a slanted reflection that slides as you look around.
 float4 GlassPS(Lit i) : SV_Target
 {
     float3 v = normalize(Eye.xyz - i.wp); float s = (i.wp.x * .9 + i.wp.y * .55) / 660 + (Eye.x - Eye.y) / 1500 + sin(More.y * .11) * .12;
     float a = smoothstep(0, .02, frac(s)) * smoothstep(.34, .3, frac(s)) * .6 + smoothstep(.38, .39, frac(s)) * smoothstep(.44, .43, frac(s)) * .4;
-    float edge = pow(1 - abs(dot(normalize(i.nor), v)), 3); a = a * lerp(.05, .012, saturate((i.wp.y + 330) / 660)) + edge * .05;
+    float edge = pow(saturate(1 - abs(dot(normalize(i.nor), v))), 3); a = a * lerp(.05, .012, saturate((i.wp.y + 330) / 660)) + edge * .05;
     return float4(i.col.rgb * a, a * .3);
 }
 
-struct Halo { float4 pos : SV_Position; float2 p : P; nointerpolation float4 light : L; };
+struct Halo { float4 pos : SV_Position; float2 p : P; nointerpolation float2 light : L; };
 Halo HaloVS(uint id : SV_VertexID, Inst i)
 {
-    float2 q = float2(id & 1, id >> 1) * 2 - 1; q *= 1.4; Halo o; o.p = q; o.light = float4(i.light.rgb, i.at.w * i.ay.w);
+    float2 q = float2(id & 1, id >> 1) * 2 - 1; q *= 1.4; Halo o; o.p = q; o.light = float2(i.light.w, i.at.w * i.ay.w);
     o.pos = mul(float4(Place(float3(q, .12), i), 1), VP); return o;
 }
-float4 HaloPS(Halo i) : SV_Target { float r = abs(length(i.p) - .92); return float4(i.light.rgb * i.light.a * (exp(-r * 13) * .34) * saturate((1.4 - length(i.p)) * 4), 0); }
+float4 HaloPS(Halo i) : SV_Target { float r = abs(length(i.p) - .92); return float4(LightAt(i.light.x, frac(atan2(i.p.y, i.p.x) / 6.2831853 + 1)) * i.light.y * (exp(-r * 13) * .34) * saturate((1.4 - length(i.p)) * 4), 0); }
 
 static const float4 Stops[5] = { float4(159, 211, 234, 24), float4(223, 230, 223, 42), float4(255, 207, 107, 56), float4(255, 138, 60, 70), float4(255, 74, 50, 86) };
 float3 HeatOf(float t) { float3 c = Stops[0].rgb; [unroll] for (int i = 0; i < 4; i++) c = lerp(c, Stops[i + 1].rgb, saturate((t - Stops[i].w) / (Stops[i + 1].w - Stops[i].w))); return c / 255; }

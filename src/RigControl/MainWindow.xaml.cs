@@ -30,7 +30,7 @@ public sealed partial class MainWindow : Window
         ["Setup"] = typeof(SetupPage), // no tab of its own: it opens from the Overview
     };
     /// <summary>The pages laid over the 3D PC; the others have a plain background.</summary>
-    static readonly HashSet<Type> OnStage = [typeof(OverviewPage), typeof(CoolingPage), typeof(SetupPage)];
+    static readonly HashSet<Type> OnStage = [typeof(OverviewPage), typeof(CoolingPage), typeof(SetupPage), typeof(LightingPage)];
 
     /// <summary>The 3D view behind the pages.</summary>
     public Scene.Stage Stage => View;

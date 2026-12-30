@@ -38,6 +38,11 @@ public readonly record struct Shot(float Pitch, float Yaw, float X, float Y, flo
 /// <param name="Lit">The fans to pick out, the others fade back; null = all.</param>
 public sealed record SceneLive(float[] Rpm, Vector3[] Color, float Hot, string[]? Lit);
 
+/// <summary>The lights of one part (<see cref="PcModel.RowOf"/>, or FanRow and the fan's number): which of a device's LEDs, in order along it or around it.</summary>
+public sealed record LitRow(int Row, string Device, int[] Leds, bool Ring);
+/// <summary>Where every light is, and what they all show now.</summary>
+public sealed record LitMap(LitRow[] Rows, Func<IReadOnlyDictionary<string, Rgb[]>?> Now);
+
 /// <summary>The 3D view. Its own thread owns the device, the swap chain and every frame; the page only sets the fields under
 /// "from the page". A lost device is built again; without one Windows draws in software.</summary>
 public sealed unsafe class Renderer
@@ -47,6 +52,12 @@ public sealed unsafe class Renderer
     public volatile bool Focused = true, Leading = true, Tilt = true;
     public volatile Leader[] Leaders = []; /* the window changes size: lines follow at once */ public volatile bool Snap; public volatile Palette Palette = Palette.Normal; public volatile BandView? Band;
     public volatile PcModel Model; public volatile SceneLive? Live;
+    /// <summary>Parts show their lights; null: the temperatures.</summary>
+    public volatile LitMap? Map;
+    /// <summary>The parts to pick out, the others fade back; null = all.</summary>
+    public volatile IReadOnlySet<string>? Picked;
+    /// <summary>How light the room is: less where the lights matter.</summary>
+    public volatile float Room = 1;
     public Shot Shot { set { _shot = new(value); Touch(); } }
     sealed record Box(Shot S); volatile Box _shot = new(default(Shot));
     public bool Calm { get => _calm; set { _calm = value; _wake.Set(); } }
@@ -63,8 +74,8 @@ public sealed unsafe class Renderer
 
     [StructLayout(LayoutKind.Sequential)]
     struct FrameData { public Matrix4x4 VP, LightVP; public Vector4 Eye, Heat, Screen, Sun, Streak, Back; public Lights Glow, GlowColor; public Vector4 More; }
-    const int MostLights = 14; // of fans; two more are the memory's and the card's
-    [InlineArray(16)] struct Lights { Vector4 _; }
+    const int MostLights = 14; // of fans; the rest are the other parts'
+    const int AllLights = 30; [InlineArray(AllLights)] struct Lights { Vector4 _; }
     [StructLayout(LayoutKind.Sequential)] struct Inst { public Vector4 X, Y, N, At, Light; }
     [StructLayout(LayoutKind.Sequential)] struct Air { public Vector4 A, B, C, D; }
 
@@ -83,13 +94,14 @@ public sealed unsafe class Renderer
     readonly List<IDisposable> _own = []; T Own<T>(T x) where T : IDisposable { _own.Add(x); return x; }
     ID3D11RenderTargetView? _rtv; ID3D11DepthStencilView? _dsv; ID3D11Texture2D? _msaa, _back; int _pw, _ph, _samples; float _atlasScale;
     ID3D11VertexShader _sceneVS = null!, _frameVS = null!, _rotorVS = null!, _haloVS = null!, _airVS = null!, _flatVS = null!, _shadowVS = null!, _frameShadowVS = null!, _heightVS = null!, _frameHeightVS = null!;
-    ID3D11PixelShader _scenePS = null!, _haloPS = null!, _airPS = null!, _flatPS = null!, _litePS = null!, _glassPS = null!;
+    ID3D11PixelShader _scenePS = null!, _haloPS = null!, _airPS = null!, _flatPS = null!, _litePS = null!, _glassPS = null!, _floorPS = null!;
+    ID3D11Texture2D _rowsTex = null!; ID3D11ShaderResourceView _rowsView = null!;
     ID3D11InputLayout _sceneIL = null!, _fanIL = null!, _haloIL = null!, _airIL = null!, _flatIL = null!;
     ID3D11Buffer _cb = null!, _frameVB = null!, _rotorVB = null!, _instVB = null!, _airVB = null!, _flatVB = null!, _flatIB = null!; ID3D11Buffer? _caseVB;
     ID3D11BlendState _blend = null!; ID3D11DepthStencilState _write = null!, _read = null!, _off = null!; ID3D11RasterizerState _raster = null!;
     ID3D11SamplerState _cmp = null!, _linear = null!; ID3D11ShaderResourceView _shadow = null!; ID3D11DepthStencilView _shadowDsv = null!, _heightDsv = null!; ID3D11ShaderResourceView _heights = null!; ID3D11ShaderResourceView? _atlas;
-    const SwapChainFlags Flags = SwapChainFlags.FrameLatencyWaitableObject; const int MostFans = 32, MostAir = 170;
-    static readonly Mesh FrameMesh = Mesh.Frame(), RotorMesh = Mesh.Rotor(); int _caseN, _glassN; PcModel? _built;
+    const SwapChainFlags Flags = SwapChainFlags.FrameLatencyWaitableObject; const int MostFans = PcModel.MostFans, MostAir = 170;
+    static readonly Mesh FrameMesh = Mesh.Frame(), RotorMesh = Mesh.Rotor(); int _caseN, _floorN, _glassN; PcModel? _built;
 
     static byte[] Code(string name)
     {
@@ -124,8 +136,8 @@ public sealed unsafe class Renderer
 
         ID3D11VertexShader VS(string n) => Own(_dev.CreateVertexShader(Code(n))); ID3D11PixelShader PS(string n) => Own(_dev.CreatePixelShader(Code(n)));
         _sceneVS = VS("SceneVS"); _frameVS = VS("FrameVS"); _rotorVS = VS("RotorVS"); _haloVS = VS("HaloVS"); _airVS = VS("AirVS"); _flatVS = VS("FlatVS"); _shadowVS = VS("ShadowVS"); _frameShadowVS = VS("FrameShadowVS"); _heightVS = VS("HeightVS"); _frameHeightVS = VS("FrameHeightVS");
-        _scenePS = PS("ScenePS"); _haloPS = PS("HaloPS"); _airPS = PS("AirPS"); _flatPS = PS("FlatPS"); _litePS = PS("LitePS"); _glassPS = PS("GlassPS");
-        InputElementDescription[] vert = [new("POSITION", 0, Format.R32G32B32_Float, 0, 0), new("NORMAL", 0, Format.R32G32B32_Float, 12, 0), new("COLOR", 0, Format.R8G8B8A8_UNorm, 24, 0)];
+        _scenePS = PS("ScenePS"); _haloPS = PS("HaloPS"); _airPS = PS("AirPS"); _flatPS = PS("FlatPS"); _litePS = PS("LitePS"); _glassPS = PS("GlassPS"); _floorPS = PS("FloorPS");
+        InputElementDescription[] vert = [new("POSITION", 0, Format.R32G32B32_Float, 0, 0), new("NORMAL", 0, Format.R32G32B32_Float, 12, 0), new("COLOR", 0, Format.R8G8B8A8_UNorm, 24, 0), new("PART", 0, Format.R32_UInt, 28, 0)];
         InputElementDescription[] Per(string s, int n, uint slot) => [.. Enumerable.Range(0, n).Select(i => new InputElementDescription(s, (uint)i, Format.R32G32B32A32_Float, (uint)i * 16, slot, InputClassification.PerInstanceData, 1))];
         _sceneIL = Own(_dev.CreateInputLayout(vert, Code("SceneVS"))); _fanIL = Own(_dev.CreateInputLayout([.. vert, .. Per("I", 5, 1)], Code("RotorVS")));
         _haloIL = Own(_dev.CreateInputLayout(Per("I", 5, 0), Code("HaloVS"))); _airIL = Own(_dev.CreateInputLayout(Per("S", 4, 0), Code("AirVS")));
@@ -136,6 +148,8 @@ public sealed unsafe class Renderer
         _flatVB = Dynamic(sizeof(FlatVertex) * _flat.V.Length, BindFlags.VertexBuffer);
         var ix = new ushort[Flat.MaxQuads * 6]; for (int i = 0; i < Flat.MaxQuads; i++) { int v = i * 4, k = i * 6; ix[k] = (ushort)v; ix[k + 1] = (ushort)(v + 1); ix[k + 2] = (ushort)(v + 2); ix[k + 3] = (ushort)v; ix[k + 4] = (ushort)(v + 2); ix[k + 5] = (ushort)(v + 3); }
         _flatIB = Own(Static(ix, BindFlags.IndexBuffer));
+
+        _rowsTex = Own(_dev.CreateTexture2D(new Texture2DDescription(Format.R8G8B8A8_UNorm, Columns, PcModel.Rows, 1, 1, BindFlags.ShaderResource, ResourceUsage.Dynamic, CpuAccessFlags.Write))); _rowsView = Own(_dev.CreateShaderResourceView(_rowsTex));
 
         _blend = Own(_dev.CreateBlendState(new BlendDescription(Blend.One, Blend.InverseSourceAlpha))); // colours arrive premultiplied; alpha 0 adds light
         _write = Own(_dev.CreateDepthStencilState(DepthStencilDescription.Default)); _read = Own(_dev.CreateDepthStencilState(DepthStencilDescription.DepthRead)); _off = Own(_dev.CreateDepthStencilState(DepthStencilDescription.None));
@@ -165,9 +179,11 @@ public sealed unsafe class Renderer
     /// <summary>Another PC to draw: its triangles, its fans, and its shadow, drawn once because neither light nor case ever moves.</summary>
     void Build(PcModel m)
     {
-        var h = new HashCode(); h.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(m.Case.V))); int hash = h.ToHashCode();
+        var h = new HashCode(); h.AddBytes(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(m.Case.V)[..m.Case.Core])); int hash = h.ToHashCode();
         if (hash != _shape) { if (_built is not null) _appear = .2f; _shape = hash; } // another case or part: it comes in from the dark
-        _caseVB?.Dispose(); _glassN = m.Case.V.Count - m.Case.Glass; _caseN = m.Case.Glass; _caseVB = Static(m.Case.V.ToArray(), BindFlags.VertexBuffer);
+        _caseVB?.Dispose(); _glassN = m.Case.V.Count - m.Case.Glass; _floorN = m.Case.Glass - m.Case.Floor; _caseN = m.Case.Floor;
+        for (int i = 0; i < m.Desk.Length; i++) if (_built is null || i >= _built.Desk.Length || _built.Desk[i] != m.Desk[i]) _seen[PcModel.DeskRow + i] = 0; // it fades in
+        _caseVB = Static(m.Case.V.ToArray(), BindFlags.VertexBuffer);
         var old = Enumerable.Range(0, _built is null ? 0 : _fans).ToDictionary(i => _state[i].Key, i => (_state[i], Framed: i < _framed)); bool first = _built is null;
         _built = m; _fans = _framed = 0; var many = new Dictionary<string, int>();
         void Add(Spot f, int of, string key)
@@ -185,8 +201,9 @@ public sealed unsafe class Renderer
         foreach (var (key, (state, framed)) in old)
             if (framed && !keys.Contains(key) && state.Grow > .05f && _fans < MostFans - own) { _state[_fans] = state; _state[_fans].Of = -1; _inst[_fans] = default; _place[_fans++] = PcPlace.Pump; _framed++; }
         for (int i = 0; i < m.Fans.Length && _fans < MostFans; i++) if (!m.Fans[i].Framed) Add(m.Fans[i], i, keys[i]);
-        // the first two lights are the memory's and the card's, then one before each fan
-        _lights = Math.Min(MostLights, _framed); _fd.Glow[0] = new(46, -130, -34, .5f); _fd.Glow[1] = new(-80, 112, 104, .55f);
+        // the first two lights are the memory's and the card's, then one before each fan, then the other parts'
+        _lights = Math.Min(MostLights, _framed); _lamps = Math.Min(m.Lamps.Count, AllLights - _lights); for (int i = 0; i < AllLights; i++) _fd.Glow[i] = default;
+        for (int i = 0; i < _lamps; i++) _fd.Glow[Lamp(i)] = new(m.Lamps[i].At, 0);
         for (int i = 0; i < _lights; i++) { var f = _state[i].To; float r = f.X.AsVector3().Length(); _fd.Glow[2 + i] = new(f.At.AsVector3() + f.N.AsVector3() * (.24f + 34 / Math.Max(1, r)), 0); }
 
         Upload(_cb, ref _fd); Upload<Inst>(_instVB, _inst);
@@ -334,6 +351,60 @@ public sealed unsafe class Renderer
         _air[i] = new() { A = new(from, 0), B = new(from + ni * reach + bend, 0), C = new(to + no * reach + bend, 0), D = new(to - no * 40, 0) }; _airSpeed[i] = Rnd(.75f, 1.25f) * speed;
     }
 
+    // ---- the lights: what each part shows along it, on its way to what its LEDs show
+    const int Columns = 32; readonly Vector3[] _rows = new Vector3[PcModel.Rows * Columns]; readonly float[] _seen = [.. Enumerable.Repeat(1f, PcModel.Rows)]; readonly LitRow?[] _from = new LitRow?[PcModel.Rows];
+    LitMap? _map; IReadOnlyDictionary<string, Rgb[]>? _frames; Rgb[] _leds = new Rgb[64]; int _lamps; float _room = 1;
+    int Lamp(int i) => i < 2 ? i : i + _lights;
+
+    /// <summary>A part's row goes towards its LEDs' colours, or to one colour. Returns its mean.</summary>
+    Vector3 Row(int row, LitRow? from, Vector3 plain, float ease)
+    {
+        var to = _rows.AsSpan(row * Columns, Columns); var sum = Vector3.Zero; Span<Rgb> now = stackalloc Rgb[Columns]; bool lit = false;
+        if (from is not null)
+        {
+            if (_frames?.GetValueOrDefault(from.Device) is { } all)
+            {
+                if (_leds.Length < from.Leds.Length) _leds = new Rgb[from.Leds.Length];
+                for (int i = 0; i < from.Leds.Length; i++) _leds[i] = from.Leds[i] < all.Length ? all[from.Leds[i]] : default;
+                LightMap.Along(_leds.AsSpan(0, from.Leds.Length), now, from.Ring);
+            }
+            lit = true; // no frame: dark
+        }
+        for (int c = 0; c < Columns; c++) { to[c] += ((lit ? new Vector3(now[c].R, now[c].G, now[c].B) / 255 : plain) - to[c]) * ease; sum += to[c]; }
+        return sum / Columns;
+    }
+
+    /// <summary>The case, its parts and the desk; the fans do their own.</summary>
+    void Rows(PcModel m, LitMap? map, IReadOnlySet<string>? picked, float dt, bool calm)
+    {
+        if (!ReferenceEquals(map, _map)) { _map = map; Array.Clear(_from); foreach (var r in map?.Rows ?? []) _from[r.Row] = r; }
+        _frames = map?.Now(); float fast = calm ? 1 : 1 - MathF.Exp(-dt / .06f), dim = calm ? 1 : 1 - MathF.Exp(-dt / .12f);
+        Span<Vector3> mean = stackalloc Vector3[PcModel.FanRow];
+        for (int r = 0; r < PcModel.FanRow; r++)
+        {
+            float to = picked is null || r == 0 && picked.Count == 0 ? 1 : r == 0 ? .42f : .28f;
+            if (picked is not null && r > 0) foreach (var p in picked) if (r < PcModel.DeskRow ? PcModel.RowOf(p) == r : r - PcModel.DeskRow < m.Desk.Length && p.AsSpan().StartsWith("desk:") && p.AsSpan(5).SequenceEqual(m.Desk[r - PcModel.DeskRow].Key)) to = 1;
+            _seen[r] += (to - _seen[r]) * dim; _moving |= MathF.Abs(to - _seen[r]) > .02f;
+            if (r > 0) mean[r] = Row(r, _from[r], map is null && r < PcModel.DeskRow ? _fd.Heat.AsVector3() : new(.05f, .052f, .056f), map is null && _map is null ? 1 : fast);
+        }
+        for (int i = 0; i < _lamps; i++)
+        {
+            var (row, u, _, strength) = m.Lamps[i]; int k = Lamp(i); bool on = map is null ? row < PcModel.DeskRow : _from[row] is not null;
+            var at = _rows[row * Columns + (int)(u * (Columns - 1))]; _fd.Glow[k].W = on ? strength * _seen[row] : 0; _fd.GlowColor[k] = new(Vector3.Lerp(at, mean[row], .4f), 0);
+        }
+    }
+
+    void UploadRows()
+    {
+        var to = _ctx.Map(_rowsTex, 0, MapMode.WriteDiscard);
+        for (int r = 0; r < PcModel.Rows; r++)
+        {
+            var line = new Span<uint>((byte*)to.DataPointer + r * to.RowPitch, Columns); uint a = (uint)(Math.Clamp(_seen[r], 0, 1) * 255) << 24;
+            for (int c = 0; c < Columns; c++) { var v = Vector3.Clamp(_rows[r * Columns + c], default, Vector3.One) * 255; line[c] = (uint)v.X | (uint)v.Y << 8 | (uint)v.Z << 16 | a; }
+        }
+        _ctx.Unmap(_rowsTex, 0);
+    }
+
     void Frame(float dt)
     {
         var model = Model; if (!ReferenceEquals(model, _built)) Build(model);
@@ -351,27 +422,30 @@ public sealed unsafe class Renderer
 
         _fd.VP = new Shot(_cam[0].X + _my.X, _cam[1].X + _mx.X, _cam[2].X, _cam[3].X, _cam[4].X, new(_cam[5].X, _cam[6].X, _cam[7].X)).Matrix(W, H, out var view); Matrix4x4.Invert(view, out var inv);
         _fd.Eye = new(Vector3.Transform(Shot.Eye, inv), 0); _fd.Heat = new(HeatOf(_hot), 0); _fd.Screen = new(W, H, Scale, _hot); _fd.Streak = new(.07f, 1, .62f, 0);
-        _fd.Back = new((c.Back >> 16 & 255) / 255f, (c.Back >> 8 & 255) / 255f, (c.Back & 255) / 255f, 1); _fd.GlowColor[0] = _fd.GlowColor[1] = _fd.Heat; _clock += calm ? 0 : dt; _fd.More = new(2 + _lights, (float)_clock, _appear, 0);
+        _fd.Back = new((c.Back >> 16 & 255) / 255f, (c.Back >> 8 & 255) / 255f, (c.Back & 255) / 255f, 1); _clock += calm ? 0 : dt; var map = Map; var picked = Picked;
+        _room += (Room - _room) * (calm ? 1 : 1 - MathF.Exp(-dt / .22f)); _moving |= MathF.Abs(Room - _room) > .01f; _fd.More = new(_lights + _lamps, (float)_clock, _appear, _room);
+        Rows(model, map, picked, dt, calm);
 
-        float glide = calm ? 1 : 1 - MathF.Exp(-dt / .14f), total = 0;
+        float glide = calm ? 1 : 1 - MathF.Exp(-dt / .14f), fast = calm ? 1 : 1 - MathF.Exp(-dt / .06f), total = 0;
         for (int i = 0; i < _fans; i++)
         {
             ref var a = ref _state[i]; ref var f = ref a.Now; float rpm = a.Of >= 0 ? live?.Rpm[a.Of] ?? float.NaN : float.NaN; bool runs = rpm > 0;
             a.Speed += ((runs ? Math.Clamp(rpm / 620, .25f, 4.2f) : 0) - a.Speed) * ease; // slower than life, or it would seem to stand still
-            float angle = calm ? f.X.W : (f.X.W + a.Speed * MathF.Tau * dt) % MathF.Tau, seen = live?.Lit is { } lit && a.Of >= 0 && Array.IndexOf(lit, model.FanIds[a.Of]) < 0 ? .28f : 1, shown = f.Y.W + (seen - f.Y.W) * (calm ? 1 : 1 - MathF.Exp(-dt / .12f));
+            float angle = calm ? f.X.W : (f.X.W + a.Speed * MathF.Tau * dt) % MathF.Tau, seen = a.Of >= 0 && (picked is not null ? !picked.Contains(model.Fans[a.Of].Id) : live?.Lit is { } lit && Array.IndexOf(lit, model.FanIds[a.Of]) < 0) ? .28f : 1, shown = f.Y.W + (seen - f.Y.W) * (calm ? 1 : 1 - MathF.Exp(-dt / .12f));
             float gone = a.Of < 0 ? 0 : 1; a.Grow += (gone - a.Grow) * glide; if (MathF.Abs(gone - a.Grow) < .004f) a.Grow = gone;
             _moving |= MathF.Abs(seen - shown) > .02f || a.Grow != gone || Vector4.DistanceSquared(f.At with { W = 0 }, a.To.At) > .1f;
             f.X = Vector4.Lerp(f.X, a.To.X, glide) with { W = angle }; f.Y = Vector4.Lerp(f.Y, a.To.Y, glide) with { W = shown }; f.N = Vector4.Lerp(f.N, a.To.N, glide) with { W = a.To.N.W }; f.At = Vector4.Lerp(f.At, a.To.At, glide);
-            a.Lit += ((runs ? 1 : 0) - a.Lit) * ease;
+            var source = map is not null && a.Of >= 0 ? _from[PcModel.FanRow + a.Of] : null; a.Lit += ((map is null ? runs : source is not null) ? 1 - a.Lit : -a.Lit) * (map is null ? ease : glide);
             // a ring that's off is a dull grey
             if (live != null && a.Of >= 0) f.Light = Vector4.Lerp(f.Light, new(Vector3.Lerp(new(.17f, .175f, .185f), live.Color[a.Of], a.Lit), 0), calm ? 1 : 1 - MathF.Exp(-dt / .25f));
-            if (i < _lights) { _fd.Glow[2 + i].W = .7f * a.Lit * shown * a.Grow; _fd.GlowColor[2 + i] = f.Light; }
+            f.Light.W = PcModel.FanRow + i; var mean = Row(PcModel.FanRow + i, source, map is null || a.Of < 0 ? f.Light.AsVector3() : new(.1f, .103f, .11f), map is null ? 1 : fast);
+            if (i < _lights) { int k = _lamps > 1 ? 2 + i : _lamps + i; _fd.Glow[k].W = .7f * a.Lit * shown * a.Grow; _fd.GlowColor[k] = new(mean, 0); }
             ref var g = ref _inst[i]; g = f; g.X = new(f.X.AsVector3() * a.Grow, angle); g.Y = new(f.Y.AsVector3() * a.Grow, shown); g.N = new(f.N.AsVector3() * a.Grow, f.N.W); g.At.W = i < _framed ? a.Lit : 0;
             if (i < _framed && _place[i] != PcPlace.Pump) total += Moves(i);
         }
-        _appear += (1 - _appear) * glide; _moving |= _appear < .99f; _fd.More.Z = _appear;
+        _appear += (1 - _appear) * glide; _moving |= _appear < .99f; _fd.More.Z = _appear; UploadRows();
         Upload(_cb, ref _fd); Upload<Inst>(_instVB, _inst);
-        int streaks = calm || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(total * 7));
+        int streaks = calm || Room < 1 || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(total * 7));
         for (int i = 0; i < streaks; i++) { _air[i].A.W += dt * (.05f + _airSpeed[i] * .13f); if (_air[i].A.W > 1.05f) Born(i); }
         if (streaks > 0) Upload<Air>(_airVB, _air);
 
@@ -393,19 +467,21 @@ public sealed unsafe class Renderer
 
         _ctx.OMSetRenderTargets(_rtv!, _dsv); _ctx.ClearRenderTargetView(_rtv!, new Color4(_fd.Back)); _ctx.ClearDepthStencilView(_dsv!, DepthStencilClearFlags.Depth, 1, 0);
         _ctx.RSSetViewport(0, 0, _pw, _ph); _ctx.RSSetState(_raster); _ctx.VSSetConstantBuffer(0, _cb); _ctx.PSSetConstantBuffer(0, _cb);
-        _ctx.PSSetShaderResource(0, _shadow); _ctx.PSSetShaderResource(1, _atlas!); _ctx.PSSetShaderResource(2, _heights); _ctx.PSSetSampler(0, _cmp); _ctx.PSSetSampler(1, _linear);
+        _ctx.PSSetShaderResource(0, _shadow); _ctx.PSSetShaderResource(1, _atlas!); _ctx.PSSetShaderResource(2, _heights); _ctx.PSSetShaderResource(3, _rowsView); _ctx.VSSetShaderResource(3, _rowsView); _ctx.PSSetSampler(0, _cmp); _ctx.PSSetSampler(1, _linear);
 
         _ctx.OMSetBlendState(null); _ctx.OMSetDepthStencilState(_write); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList); _ctx.PSSetShader(_lite ? _litePS : _scenePS);
         _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB!, (uint)sizeof(Vertex)); _ctx.VSSetShader(_sceneVS); _ctx.Draw((uint)_caseN, 0);
         if (_framed > 0) { Fans(_frameVB); _ctx.VSSetShader(_frameVS); _ctx.DrawInstanced((uint)FrameMesh.V.Count, (uint)_framed, 0, 0); }
         Fans(_rotorVB); _ctx.VSSetShader(_rotorVS); _ctx.DrawInstanced((uint)RotorMesh.V.Count, (uint)_fans, 0, 0);
 
-        _ctx.OMSetBlendState(_blend); _ctx.OMSetDepthStencilState(_read); _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
+        _ctx.OMSetBlendState(_blend); _ctx.OMSetDepthStencilState(_read);
+        if (_floorN > 0 && _fd.Eye.Y < model.Ground && c == Palette.Normal) { _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB!, (uint)sizeof(Vertex)); _ctx.VSSetShader(_sceneVS); _ctx.PSSetShader(_floorPS); _ctx.Draw((uint)_floorN, (uint)_caseN); }
+        _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleStrip);
         if (streaks > 0) { _ctx.IASetInputLayout(_airIL); _ctx.IASetVertexBuffer(0, _airVB, (uint)sizeof(Air)); _ctx.VSSetShader(_airVS); _ctx.PSSetShader(_airPS); _ctx.DrawInstanced(18, (uint)streaks, 0, 0); }
         if (_framed > 0) { _ctx.IASetInputLayout(_haloIL); _ctx.IASetVertexBuffer(0, _instVB, (uint)sizeof(Inst)); _ctx.VSSetShader(_haloVS); _ctx.PSSetShader(_haloPS); _ctx.DrawInstanced(4, (uint)_framed, 0, 0); }
 
         _ctx.IASetPrimitiveTopology(PrimitiveTopology.TriangleList);
-        if (_glassN > 0) { _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB!, (uint)sizeof(Vertex)); _ctx.VSSetShader(_sceneVS); _ctx.PSSetShader(_glassPS); _ctx.Draw((uint)_glassN, (uint)_caseN); }
+        if (_glassN > 0) { _ctx.IASetInputLayout(_sceneIL); _ctx.IASetVertexBuffer(0, _caseVB!, (uint)sizeof(Vertex)); _ctx.VSSetShader(_sceneVS); _ctx.PSSetShader(_glassPS); _ctx.Draw((uint)_glassN, (uint)(_caseN + _floorN)); }
         _ctx.OMSetDepthStencilState(_off); _ctx.IASetInputLayout(_flatIL); _ctx.IASetVertexBuffer(0, _flatVB, (uint)sizeof(FlatVertex));
         _ctx.IASetIndexBuffer(_flatIB, Format.R16_UInt, 0); _ctx.VSSetShader(_flatVS); _ctx.PSSetShader(_flatPS); _ctx.DrawIndexed((uint)_flat.Quads * 6, 0, 0);
         if (_msaa != null) _ctx.ResolveSubresource(_back!, 0, _msaa, 0, Format.B8G8R8A8_UNorm);

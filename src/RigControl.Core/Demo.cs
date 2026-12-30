@@ -244,7 +244,13 @@ public static class Demo
     // ---------------- RGB devices
     sealed class DemoRgb(string key, string name, RgbDeviceType type, int leds, params (string name, int leds, bool resizable)[] zones) : IRgbTarget
     {
-        static readonly RgbMode[] ModeList = [new() { Name = "Direct", Flags = ModeFlags.HasPerLedColor, ColorMode = ColorMode.PerLed }, new() { Name = "Off" }];
+        static readonly RgbMode[] ModeList =
+        [
+            new() { Name = "Direct", Flags = ModeFlags.HasPerLedColor, ColorMode = ColorMode.PerLed },
+            new() { Name = "Breathing", Flags = ModeFlags.HasModeSpecificColor | ModeFlags.HasSpeed, SpeedMin = 0, SpeedMax = 4, Speed = 2, ColorsMin = 1, ColorsMax = 1, Colors = [new(255, 90, 30)] },
+            new() { Name = "Wave", Flags = ModeFlags.HasDirectionLR | ModeFlags.HasDirectionUD | ModeFlags.HasSpeed | ModeFlags.HasBrightness, SpeedMin = 5, SpeedMax = 1, Speed = 3, BrightnessMax = 4, Brightness = 4 },
+            new() { Name = "Off" },
+        ];
         public string Key => key;
         public string Name => name;
         public string Tag => "";
@@ -272,6 +278,7 @@ public static class Demo
                     z.Segments.Add(new RgbSegment { Name = $"Fan {s + 1}", StartIndex = s * (uint)perFan, LedsCount = (uint)perFan });
             return d;
         }
+        var kind = Variant; if (kind == "wait") return [];
         return
     [
         new DemoRgb("demo/rgb/ram1", "RGB memory", RgbDeviceType.Dram, 8),
@@ -281,6 +288,17 @@ public static class Demo
         new DemoRgb("demo/rgb/fans", "Case fans (ARGB)", RgbDeviceType.Cooler, 48, ("Front fan 1", 16, false), ("Front fan 2", 16, false), ("Front fan 3", 16, false)),
         new DemoRgb("demo/rgb/kb", "Hall-effect keyboard", RgbDeviceType.Keyboard, 104),
         Fans(new DemoRgb("demo/rgb/hub", "Fan & LED controller", RgbDeviceType.LedStrip, 40, ("Channel 1", 24, false), ("Channel 2", 16, false)), 8),
+        .. kind is "air" or "full" ? (IRgbTarget[])[] : [new DemoRgb("demo/rgb/pump", "Liquid cooler", RgbDeviceType.Cooler, 12, ("Pump", 12, false))],
+        new DemoRgb("demo/rgb/mouse", "Wireless gaming mouse", RgbDeviceType.Mouse, 14, ("Wheel", 2, false), ("Logo", 2, false), ("Underglow", 10, false)),
+        new DemoRgb("demo/rgb/mat", "Mouse mat", RgbDeviceType.Mousemat, 15),
+        new DemoRgb("demo/rgb/headset", "Wireless headset", RgbDeviceType.Headset, 2),
+        new DemoRgb("demo/rgb/mic", "Streaming microphone", RgbDeviceType.Microphone, 10, ("Bottom ring", 6, false), ("Top ring", 4, false)),
+        .. kind == "many" ? (IRgbTarget[])
+        [
+            new DemoRgb("demo/rgb/lamp1", "Desk lamp", RgbDeviceType.Light, 1), new DemoRgb("demo/rgb/lamp2", "Desk lamp", RgbDeviceType.Light, 1), new DemoRgb("demo/rgb/pad", "Wireless gamepad", RgbDeviceType.Gamepad, 8),
+            new DemoRgb("demo/rgb/speakers", "Speakers", RgbDeviceType.Speaker, 24), new DemoRgb("demo/rgb/monitor", "27-inch monitor", RgbDeviceType.Monitor, 30), new DemoRgb("demo/rgb/keypad", "Keypad", RgbDeviceType.Keypad, 20),
+            new DemoRgb("demo/rgb/strip", "LED strip", RgbDeviceType.LedStrip, 60), new DemoRgb("demo/rgb/stand", "Headset stand", RgbDeviceType.HeadsetStand, 12), new DemoRgb("demo/rgb/ssd", "Drive", RgbDeviceType.Storage, 8), new DemoRgb("demo/rgb/laptop", "Gaming laptop", RgbDeviceType.Laptop, 87),
+        ] : [],
     ];
     }
 }

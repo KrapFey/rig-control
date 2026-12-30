@@ -2094,6 +2094,32 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     Check(AppConfig.FromSnapshot(c.Snapshot().Replace("\"Pc\"", "\"FromANewerVersion\"")) is { Pc: null, HotAlert: 88 }, "config: a version that doesn't know a setting loads the rest");
 }
 
+{
+    // which part each light is on
+    var pc = PcLayout.Resolve(null, [new("a", "Front top", "B"), new("b", "Front mid", "B"), new("c", "Rear", "B"), new("d", "CPU", "B")], null, out _);
+    var lights = LightMap.Pieces([new Lamp("ram1", RgbDeviceType.Dram, ("LEDs", 8, 0)), new Lamp("ram2", RgbDeviceType.Dram, ("LEDs", 8, 0)), new Lamp("gpu", RgbDeviceType.Gpu, ("LEDs", 4, 0)),
+        new Lamp("board", RgbDeviceType.Motherboard, ("Back panel", 4, 0)), new Lamp("hub", RgbDeviceType.LedStrip, ("Channel 1", 24, 3), ("Channel 2", 10, 0)), new Lamp("rear", RgbDeviceType.Cooler, ("Rear fan", 8, 0)),
+        new Lamp("kb", RgbDeviceType.Keyboard, ("Keys", 104, 0)), new Lamp("ssd", RgbDeviceType.Storage, ("LEDs", 3, 0)), new Lamp("empty", RgbDeviceType.LedStrip, ("Header", 0, 0))]);
+    Check(lights.Count == 11 && lights.Single(p => p.Id == "hub|Channel 1|2") is { Start: 16, Count: 8 }, "lights: a channel's fans are told apart, an empty header isn't one");
+    var on = LightMap.Resolve(pc, lights, out var hints);
+    Check(on["ram1|LEDs|0"] == "ram1" && on["ram2|LEDs|0"] == "ram2" && on["gpu|LEDs|0"] == "gpu" && on["board|Back panel|0"] == "board" && on["kb|Keys|0"] == LightMap.Desk && on["ssd|LEDs|0"] == LightMap.None && on["hub|Channel 2|0"] == "strip1", "lights: each kind on its part");
+    Check(on["rear|Rear fan|0"] == "rear1" && on["hub|Channel 1|0"] == "front1" && on["hub|Channel 1|1"] == "front2" && on["hub|Channel 1|2"] == "cpu1", "lights: a name that says where goes first, the others in order");
+    Check(!hints.Contains("kb|Keys|0") && hints.Contains("ram1|LEDs|0"), "lights: only what can be somewhere else is a suggestion");
+    pc.Lights = new() { ["hub|Channel 1|0"] = "rear1", ["ram1|LEDs|0"] = "ram2", ["gpu|LEDs|0"] = LightMap.None, ["hub|Channel 2|0"] = "side3" };
+    on = LightMap.Resolve(pc, lights, out hints);
+    Check(on["hub|Channel 1|0"] == "rear1" && on["ram1|LEDs|0"] == "ram2" && on["gpu|LEDs|0"] == LightMap.None && on["rear|Rear fan|0"] != "rear1" && !hints.Contains("hub|Channel 1|0"), "lights: a place that was set wins");
+    Check(on["hub|Channel 2|0"] == "strip1" && hints.Contains("hub|Channel 2|0"), "lights: a place this PC doesn't have is a suggestion again");
+    Check(PcLayout.Resolve(pc, [], null, out _).Lights.Count == 4, "lights: their places stay with the layout");
+    pc = PcLayout.Resolve(null, [], null, out _, card: false); on = LightMap.Resolve(pc, lights, out _);
+    Check(on["gpu|LEDs|0"] == LightMap.None && on["hub|Channel 1|0"] == LightMap.None, "lights: no card and no fans, no place");
+    Span<Rgb> cols = new Rgb[9]; LightMap.Along([new(0, 0, 0), new(200, 0, 0)], cols, ring: false); Check(cols[0].R == 0 && cols[4].R == 100 && cols[8].R == 200, "lights: along a strip, end to end");
+    LightMap.Along([new(0, 0, 0), new(200, 0, 0)], cols, ring: true); Check(cols[0].R == 0 && cols[4].R == 200 && cols[8].R == 0, "lights: around a ring, back to the first");
+    LightMap.Along([], cols, ring: true); Check(cols[4] == default, "lights: none is dark");
+    var there = new Rgb[4]; var reversed = new Rgb[4]; float[] xs = [0, .25f, .5f, .75f];
+    EffectMath.Render(new() { Kind = EffectKind.Rainbow }, .5, xs, null, there); EffectMath.Render(new() { Kind = EffectKind.Rainbow, Reverse = true }, -.5, xs, null, reversed);
+    Check(there.SequenceEqual(reversed) && !there.SequenceEqual(new Rgb[4]), "effects: a wave the other way");
+}
+
 Console.WriteLine(failed == 0 ? "\nall checks passed" : $"\n{failed} check(s) FAILED");
 return failed == 0 ? 0 : 1;
 
@@ -2196,4 +2222,18 @@ sealed class PacedTarget(string key, int fps) : IRgbTarget
     public void ApplyMode(int index, RgbMode mode) { }
     /// <summary>Milliseconds between frames, skipping the first few while the engine starts.</summary>
     public double[] Gaps() { lock (_at) return [.. _at.Skip(4).Zip(_at.Skip(5), (a, b) => b - a)]; }
+}
+
+/// <summary>A device with lights that does nothing: its zones as (name, lights, fans).</summary>
+sealed class Lamp(string key, RgbDeviceType type, params (string Name, int Leds, int Fans)[] zones) : IRgbTarget
+{
+    public string Key => key; public string Name => key; public string Tag => ""; public RgbDeviceType Type => type; public IReadOnlyList<RgbMode> Modes => [];
+    public IReadOnlyList<RgbZone> Zones { get; } = [.. zones.Select((z, i) =>
+    {
+        var zone = new RgbZone { Name = z.Name, LedsCount = (uint)z.Leds, LedsMin = (uint)z.Leds, LedsMax = (uint)z.Leds, StartLed = zones.Take(i).Sum(p => p.Leds) };
+        for (uint s = 0; s < z.Fans; s++) zone.Segments.Add(new RgbSegment { Name = $"Fan {s + 1}", StartIndex = s * (uint)(z.Leds / z.Fans), LedsCount = (uint)(z.Leds / z.Fans) });
+        return zone;
+    })];
+    public int LedCount => zones.Sum(z => z.Leds); public float[] LedX => new float[LedCount]; public int MaxFps => 30;
+    public void EnterDirect() { } public void SetLeds(Rgb[] colors) { } public void ApplyMode(int index, RgbMode mode) { }
 }
