@@ -1946,6 +1946,25 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     Check(DevicePart.Of("Left trigger") == "left trigger" && DevicePart.Of("Buttons · kept in the mouse") == "side" && DevicePart.Of("Something new") == "", "device parts: names with more words, and unknown ones");
 }
 
+// --- how devices are drawn: which keys, and which LED lights each
+{
+    var pro = DeviceLook.Of(RgbDeviceType.Keyboard, "SteelSeries Apex Pro", KeyCap.Layout(false, true));
+    Check(pro is { Size: KeySize.Full, Screen: true, Wheel: true, Rest: true, Iso: false } && pro.Keys.Count == 104, "looks: a full-size Apex Pro with its screen, wheel and rest");
+    int[] counts = [.. new[] { "Apex Pro TKL", "Keyboard 75%", "Keyboard 65%", "Apex Pro Mini" }.Select(n => DeviceLook.Of(RgbDeviceType.Keyboard, n).Keys.Count)];
+    Check(counts is [87, > 80 and < 87, > 64 and < 72, 61] && DeviceLook.Of(RgbDeviceType.Keyboard, "Apex Pro Mini") is { Screen: false }, "looks: smaller keyboards have fewer keys: " + string.Join(", ", counts));
+    foreach (var size in Enum.GetValues<KeySize>()) foreach (bool iso in new[] { false, true })
+    {
+        var keys = new DeviceLook(RgbDeviceType.Keyboard, size, iso).Keys;
+        Check(keys.Select(k => k.Cap.Hid).Distinct().Count() == keys.Count && keys.Max(k => k.Row) < DeviceLook.Rows && keys.Max(k => k.Column) < 32, $"looks: {size}, tall Enter {iso}: every key once, within the rows");
+        var caps = keys.Select(k => k.Cap).ToList(); var seen = new HashSet<KeyCap> { caps[0] }; var next = new Queue<KeyCap>(seen);
+        while (next.TryDequeue(out var at)) foreach (var to in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }) if (KeyCap.Beside(caps, at, to) is { } k && seen.Add(k)) next.Enqueue(k);
+        Check(seen.Count == caps.Count, $"looks: {size}, tall Enter {iso}: the arrow keys reach every key" + string.Concat(caps.Except(seen).Select(k => ", not " + k.Label)));
+    }
+    Check(KeyCap.HidOf("Key: A", out _) == 4 && KeyCap.HidOf("Logo", out _) is null, "looks: LEDs by name");
+    var leds = pro.KeyLeds(["Key: A", .. pro.Keys.Skip(1).Select(_ => "Logo")], []); Check(leds.Length == DeviceLook.Rows && leds.Sum(r => r.Count(l => l == 0)) == 1, "looks: a key's LED lights that key only");
+    Check(DeviceLook.Of(RgbDeviceType.Headset, "Razer Hammerhead").Type == RgbDeviceType.Earbuds && DeviceLook.Of(RgbDeviceType.Headset, "Arctis 7") is { Type: RgbDeviceType.Headset, Strap: true }, "looks: earbuds aren't a headset");
+}
+
 // --- your PC: guesses by name, the saved layout as it is, and room made on a spot
 {
     List<StarterFan> fans = [new("/lpc/0", "CPU fan", "Board"), new("/x/1", "Pump", "AIO"), new("/x/2", "Fan 1", "AIO"), new("/x/3", "Fan 2", "AIO"),

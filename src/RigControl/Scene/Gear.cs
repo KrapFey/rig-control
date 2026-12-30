@@ -23,21 +23,22 @@ static class Gear
     // ---- mouse: one body, and shells on it with gaps between, for the buttons, the palm and the thumb
     static Vector3 Shape(float t, float a, float up)
     {
-        float x = t * 2 - 1, round = MathF.Pow(Math.Max(0, 1 - MathF.Pow(MathF.Abs(x), t < .5f ? 5.5f : 3.2f)), t < .5f ? .36f : .5f); // blunt in front, rounder at the palm
+        float x = t * 2 - 1, round = MathF.Pow(Math.Max(0, 1 - MathF.Pow(MathF.Abs(x), t < .5f ? 5.5f : 3.8f)), t < .5f ? .36f : .5f); // blunt in front, rounder at the palm
         float wide = (34.5f - 3.4f * Hill(t, .42f, .2f) + 2.2f * Hill(t, .78f, .2f) + 1.2f * Hill(t, .06f, .14f)) * round + up * round, high = (24 + 22 * MathF.Pow(MathF.Sin(Math.Clamp(t * .8f + .13f, 0, 1) * MathF.PI), 1.15f)) * MathF.Pow(round, .75f) + up * round;
-        var (s, c) = MathF.SinCos(a * MathF.PI); float side = Pow(c, .72f), top = Pow(Math.Max(0, s), .74f);
+        var (s, c) = MathF.SinCos(a * MathF.PI); float full = Step(.55f, 1, t), side = Pow(c, .72f + .28f * full), top = Pow(Math.Max(0, s), .74f + .26f * full); // round all the way at the back
         float waist = 1 - .1f * MathF.Pow(1 - top, 2); // it draws in towards the desk
         return new(side * wide * waist + 1.2f * top, -2 - top * high, (t - .5f) * (146 + up));
     }
     static void Shell(Mesh m, float t0, float t1, float a0, float a1, float up, int rgb, int nt = 24, int na = 18) => m.Surface((u, v) =>
     {
+        if (t1 > .95f) u = 1 - (1 - u) * (1 - u); // finer towards the end, which is round
         float edge = MathF.Pow(Math.Clamp(Math.Min(Math.Min(u, 1 - u) * (t1 - t0) * 146, Math.Min(v, 1 - v) * (a1 - a0) * 105) / 2.2f, 0, 1), .5f);
         return Shape(float.Lerp(t0, t1, u), float.Lerp(a0, a1, v), up * edge - .6f * (1 - edge));
     }, nt, na, rgb);
 
     public static void Mouse(Mesh m)
     {
-        m.Surface((u, v) => Shape(u, v, 0), 48, 40, Dark | Soft); m.Box(0, -1.4f, -2, 40, 2, 96, Rubber, .8f);
+        m.Surface((u, v) => Shape(.5f - .5f * MathF.Cos(u * MathF.PI), v, 0), 64, 40, 0, color: (u, a) => u > .83f ? a is > .16f and < .84f ? 0x2a2d30 | Gloss : Rubber : Dark | Soft); m.Box(0, -1.4f, -2, 40, 2, 96, Rubber, .8f);
         Shell(m, .012f, .47f, .17f, .468f, 1.7f, 0x2c2f32 | Gloss); Shell(m, .012f, .47f, .532f, .83f, 1.7f, 0x2c2f32 | Gloss); // the buttons
         Shell(m, .485f, .998f, .17f, .83f, 1.7f, 0x2a2d30 | Gloss, 30, 30); Shell(m, .03f, .992f, .0f, .158f, 1.2f, Rubber, 40, 8); Shell(m, .03f, .992f, .842f, 1, 1.2f, Rubber, 40, 8);
         Shell(m, .3f, .455f, .775f, .86f, 3.2f, 0x43484c | Gloss, 14, 8); Shell(m, .468f, .635f, .775f, .86f, 3.2f, 0x43484c | Gloss, 14, 8); // two for the thumb
@@ -46,7 +47,7 @@ static class Gear
         foreach (int k in (int[])[-1, 1]) { int r = m.V.Count; m.Surface((u, v) => { var (s, c) = MathF.SinCos(u * MathF.Tau); return new(c * 12.5f, s * 12.5f, k * (3.6f + v * 1.4f)); }, 40, 1, 0xffffff, true); m.Between(r, 0, 0); }
         var at = Shape(.235f, .5f, 0); m.Turn(g, Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(at + new Vector3(0, 6.5f, 0)));
         foreach (float t in (float[])[.375f, .44f]) { var p = Shape(t, .5f, 0); m.Box(p.X, p.Y - .8f, p.Z, 5.4f, 3, 7, 0x6d7377 | Metal, 1.2f); }
-        g = m.V.Count; m.Surface((u, v) => { var (s, c) = MathF.SinCos(u * MathF.Tau); float r = .72f + .28f * v; return Shape(.775f + s * .062f * r, .5f + c * .078f * r, 2.05f); }, 48, 2, 0xffffff, true); m.Between(g, 1, 1); // and light on its back
+        g = m.V.Count; m.Surface((u, v) => { var (s, c) = MathF.SinCos(u * MathF.Tau); float r = .84f + .16f * v; return Shape(.775f + s * .062f * r, .5f + c * .078f * r, 2.05f); }, 48, 2, 0xffffff, true); m.Between(g, 1, 1); // and light on its back
         m.Tube(new(0, -9, -70), new(0, -9, -92), new(6, -3, -96), new(14, -3, -140), 2.2f, 0x17181a | Soft); m.Box(0, -9, -73, 7, 6, 10, Rubber, 2);
     }
 

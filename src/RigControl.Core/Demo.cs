@@ -208,7 +208,13 @@ public static class Demo
         return x;
     }
 
-    internal static List<IPeripheral> Peripherals() => Variant == "wait" ? [] :
+    /// <summary>The devices, without those named in unplugged.txt in the settings folder (read at every rescan).</summary>
+    internal static List<IPeripheral> Peripherals()
+    {
+        string[] gone = []; try { gone = File.ReadAllLines(Path.Combine(AppConfig.Folder, "unplugged.txt")); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return [.. AllPeripherals().Where(p => !gone.Contains(p.Name))];
+    }
+    static List<IPeripheral> AllPeripherals() => Variant == "wait" ? [] :
     [
         new DemoPeripheral("demo/mouse", "Wireless gaming mouse", "Mouse",
             new PeripheralCaps { DpiMin = 100, DpiMax = 26000, MaxStages = 5, PollRates = [125, 500, 1000, 2000, 4000], SleepTimeout = true, LowBatteryThreshold = true, Battery = true, Charging = true,

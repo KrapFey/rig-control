@@ -45,7 +45,7 @@
                                         <TextBlock Text="{x:Bind Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{x:Bind Source}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,5,0,0" VerticalAlignment="Top" Visibility="{x:Bind BatteryVisibility, Mode=OneWay}">
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,5,26,0" VerticalAlignment="Top" Visibility="{x:Bind BatteryVisibility, Mode=OneWay}">
                                         <FontIcon Glyph="{x:Bind BatteryGlyph, Mode=OneWay}" FontSize="16" />
                                         <TextBlock Text="{x:Bind BatteryText, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" />
                                     </StackPanel>
@@ -265,9 +265,19 @@
                                 </StackPanel>
                                 </StackPanel>
 
-                                <StackPanel Spacing="22" Visibility="{x:Bind KeyTab, Mode=OneWay}">
+                                <Grid RowSpacing="18" ColumnSpacing="{x:Bind KeysGap}" Visibility="{x:Bind KeyTab, Mode=OneWay}">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition />
+                                    <ColumnDefinition Width="{x:Bind KeysColumn}" />
+                                </Grid.ColumnDefinitions>
+                                <!-- The keyboard, to pick keys from, where the drawn one can't be used -->
+                                <c:KeyboardView Grid.ColumnSpan="2" Card="{x:Bind}" Visibility="{x:Bind PlainKeysVisibility, Mode=OneWay}" />
                                 <!-- Keyboard switches -->
-                                <StackPanel Tag="at:keys" Spacing="8" Visibility="{x:Bind ActuationVisibility}">
+                                <StackPanel Grid.Row="1" Tag="at:keys" Spacing="8" Visibility="{x:Bind ActuationVisibility}">
                                     <Slider Header="{x:Bind ActuationText, Mode=OneWay}" Minimum="0" Maximum="{x:Bind ActuationMax}" StepFrequency="1" TickFrequency="1" TickPlacement="BottomRight"
                                             Value="{x:Bind ActuationIndex, Mode=OneWay}" IsThumbToolTipEnabled="False" Tag="actuation" ValueChanged="Slider_ValueChanged" />
                                     <Grid>
@@ -279,14 +289,13 @@
                                                   Tag="rapid" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind RapidVisibility}" />
                                 </StackPanel>
 
-                                <!-- The keyboard, to pick keys from -->
-                                <StackPanel Spacing="10" Visibility="{x:Bind KeysVisibility}">
-                                    <c:KeyboardView Card="{x:Bind}" />
-                                    <TextBlock Text="{x:Bind KeyHint, Mode=OneWay}" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{x:Bind NoKeyVisibility, Mode=OneWay}" />
+                                <!-- The picked keys -->
+                                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="10" Visibility="{x:Bind KeysVisibility}">
+                                    <TextBlock Text="{x:Bind KeyHint, Mode=OneWay}" Tag="at:hint" Style="{StaticResource Caption}" TextWrapping="Wrap" Visibility="{x:Bind NoKeyVisibility, Mode=OneWay}" />
                                     <ItemsControl ItemsSource="{x:Bind KeyGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />
                                     <Button Content="Reset these keys" Click="ResetKeys_Click" Visibility="{x:Bind KeyVisibility, Mode=OneWay}" />
                                 </StackPanel>
-                                </StackPanel>
+                                </Grid>
 
                                 <!-- Settings the device describes itself (sensor, buttons, microphone…) -->
                                 <ItemsControl ItemsSource="{x:Bind OtherGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" />

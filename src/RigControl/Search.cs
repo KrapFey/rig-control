@@ -34,13 +34,13 @@ static class Search
         yield return new("Synced effect", "Lighting", "Lighting", null, "rgb colour color rainbow breathing static audio temperature");
         yield return new("Lighting profiles", "Lighting", "Lighting", null, "rgb");
         yield return new("Philips Hue", "Lighting", "Lighting", null, "bridge lamps");
-        foreach (var l in LightingPage.Cards(app.Lighting.Targets)) yield return new(l.Name, "Lighting · device", "Lighting", l.Key, "rgb leds colour color");
         var states = app.Peripherals.States;
         foreach (var d in app.Peripherals.Devices)
         {
             yield return new(d.Name, $"Devices · {d.Kind}", "Devices", d.Key);
             foreach (var (label, tab) in new PeripheralCard(d, states.GetValueOrDefault(d.Key)).Findable()) yield return new(label, $"Devices · {d.Name}", "Devices", $"{d.Key}|{tab}");
         }
+        foreach (var l in LightingPage.Cards(app.Lighting.Targets)) yield return new(l.Name, "Lighting · device", "Lighting", l.Key, "rgb leds colour color");
         foreach (var (title, words) in Settings) yield return new(title, "Settings", "Settings", title, words);
     }
 

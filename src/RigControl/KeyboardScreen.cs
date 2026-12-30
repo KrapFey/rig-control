@@ -59,6 +59,9 @@ static class KeyboardScreen
 {
     const int W = 128, H = 40;
 
+    /// <summary>In a drawing, while the keyboard shows its own: RigControl can't know what that is, so only a frame.</summary>
+    public static readonly bool[] Idle = [.. Enumerable.Range(0, W * H).Select(i => (i % W, i / W) is var (x, y) && x is >= 3 and < W - 3 && y is >= 3 and < H - 3 && (x is 3 or W - 4 || y is 3 or H - 4))];
+
     /// <summary>Two lines of text.</summary>
     public static bool[] Text(string top, string bottom) => Draw(g =>
     {

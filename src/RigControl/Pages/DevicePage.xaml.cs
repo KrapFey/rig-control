@@ -26,20 +26,10 @@ public sealed partial class DevicePage : Page
                 if (at is FrameworkElement { Tag: string tag } && tag.StartsWith("at:")) { About?.Invoke(tag[3..]); return; }
             if (_card?.OnLighting == true) About?.Invoke("lights");
         };
-        Loaded += (_, _) =>
-        {
-            App.Instance!.Peripherals.Changed += OnChanged;
-            App.Instance.Peripherals.Watch(true);
-            Build();
-            StartMeter();
-        };
-        Unloaded += (_, _) =>
-        {
-            _metering?.Cancel();
-            App.Instance!.Peripherals.Changed -= OnChanged;
-            App.Instance.Peripherals.Watch(false);
-        };
     }
+
+    /// <summary>The settings can be seen; until then the microphone isn't listened to.</summary>
+    internal bool Shown { get; set { if (field == value) return; field = value; if (!value) { _metering?.Cancel(); _metering = null; } else if (_card is not null) StartMeter(); } }
 
     CancellationTokenSource? _metering;
     /// <summary>Shows the microphone's level while the page is open. Opening it can take a moment, so not on the UI thread.</summary>
@@ -67,7 +57,20 @@ public sealed partial class DevicePage : Page
         finally { meter?.Dispose(); }
     }
 
-    protected override void OnNavigatedTo(NavigationEventArgs e) => _key = e.Parameter as string;
+    // Not by Loaded: that comes only once the settings show, and the labels beside the device need its card before.
+    bool _on;
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        _key = e.Parameter as string; _on = true;
+        App.Instance!.Peripherals.Changed += OnChanged; App.Instance.Peripherals.Watch(true); Build();
+    }
+    protected override void OnNavigatedFrom(NavigationEventArgs e) => End();
+    /// <summary>The page is left.</summary>
+    internal void End()
+    {
+        if (!_on) return; _on = false; Shown = false;
+        App.Instance!.Peripherals.Changed -= OnChanged; App.Instance.Peripherals.Watch(false);
+    }
 
     void Build()
     {
@@ -94,7 +97,7 @@ public sealed partial class DevicePage : Page
     {
         if (_card is null) return;
         if (_card.Tabs.Contains(tab)) { _card.Tab = tab; ShowTabs(); }
-        UpdateLayout();
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => Find(CardHost, "at:" + section)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0, VerticalOffset = 16, AnimationDesired = Scene.Motion.On })); // once the panel has its size
         static FrameworkElement? Find(DependencyObject at, string tag)
         {
             if (at is FrameworkElement { Visibility: Visibility.Visible } e && (string?)(e.Tag as string) == tag) return e;
@@ -102,7 +105,6 @@ public sealed partial class DevicePage : Page
             for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at); i++) if (Find(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at, i), tag) is { } found) return found;
             return null;
         }
-        Find(CardHost, "at:" + section)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0, VerticalOffset = -16, AnimationDesired = Scene.Motion.On });
     }
 
     void ShowTabs()

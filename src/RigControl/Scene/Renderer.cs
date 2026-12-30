@@ -460,7 +460,7 @@ public sealed unsafe class Renderer
         }
         _appear += (1 - _appear) * glide; _moving |= _appear < .99f; _fd.More.Z = _appear; UploadRows();
         Upload(_cb, ref _fd); Upload<Inst>(_instVB, _inst);
-        int streaks = calm || m.Only is not null || Room < 1 || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(total * 7));
+        int streaks = calm || _built!.Only is not null || Room < 1 || c != Palette.Normal ? 0 : Math.Min(_air.Length, (int)MathF.Round(total * 7));
         for (int i = 0; i < streaks; i++) { _air[i].A.W += dt * (.05f + _airSpeed[i] * .13f); if (_air[i].A.W > 1.05f) Born(i); }
         if (streaks > 0) Upload<Air>(_airVB, _air);
 

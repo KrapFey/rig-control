@@ -51,6 +51,15 @@ public sealed record KeyCap(byte Hid, string Label, double X, double Y, double W
         return [.. keys];
     }
 
+    /// <summary>The key next to one, to the left, right, above or below: the nearest in the same row, or in the next row with any.</summary>
+    public static KeyCap? Beside(IEnumerable<KeyCap> keys, KeyCap at, (int X, int Y) to)
+    {
+        double cx = at.X + at.W / 2, cy = at.Y + at.H / 2;
+        return keys.Where(k => k != at).Select(k => (k, dx: k.X + k.W / 2 - cx, dy: k.Y + k.H / 2 - cy, over: Math.Min(k.X + k.W, at.X + at.W) - Math.Max(k.X, at.X), beside: Math.Min(k.Y + k.H, at.Y + at.H) - Math.Max(k.Y, at.Y)))
+            .Where(t => to.X != 0 ? t.dx * to.X > 0 && t.beside > .3 : t.dy * to.Y > 0 && t.over <= t.k.W && Math.Abs(t.dy) > .3 && (t.over > 0 || Math.Abs(t.dx) < 3))
+            .OrderBy(t => to.X != 0 ? Math.Abs(t.dx) : Math.Abs(t.dy) + (t.over > 0 ? 0 : 1) + Math.Abs(t.dx) * .1).Select(t => t.k).FirstOrDefault();
+    }
+
     /// <summary>The keys of a keyboard of one size, for both layouts.</summary>
     public static KeyCap[] Layout(KeySize size)
     {

@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using RigControl.Controls;
 using RigControl.Core;
 using RigControl.Scene;
 using System.Numerics;
@@ -196,7 +197,7 @@ public sealed class PeripheralCard : Observable
     public List<ExtraGroup> OtherGroups { get; private set; } = [];
 
     // ---------------- Tabs, for a device with a lot of settings
-    const string General = "General", KeysTab = "Keys", LightingTab = "Lighting";
+    internal const string KeysTab = "Keys"; const string General = "General", LightingTab = "Lighting";
     /// <summary>The tab last open per device, so it's still open when you come back.</summary>
     public static readonly Dictionary<string, string> OpenTabs = [];
     /// <summary>Empty: everything fits on one page.</summary>
@@ -304,6 +305,11 @@ public sealed class PeripheralCard : Observable
 
     // ---------------- Single keys, picked in the keyboard's drawing
     public Visibility KeysVisibility => Show(Caps.Keys.Length > 0);
+    /// <summary>The keys as plain buttons, where the drawn keyboard can't be picked from (<see cref="Controls.KeyPicker.Plain"/>).</summary>
+    internal static bool PlainKeys;
+    public Visibility PlainKeysVisibility => Show(PlainKeys && Caps.Keys.Length > 0);
+    public double KeysGap => Caps.Keys.Length > 0 ? 36 : 0;
+    public GridLength KeysColumn => Caps.Keys.Length > 0 ? new(1, GridUnitType.Star) : new(0);
     public bool IsoLayout => ExtraValue("iso") == 1;
     public IEnumerable<KeyCap> KeyCaps => Caps.Keys.Where(k => k.Iso is null || k.Iso == IsoLayout);
     /// <summary>By HID usage, in the order they were picked.</summary>
@@ -312,7 +318,7 @@ public sealed class PeripheralCard : Observable
     public Visibility NoKeyVisibility => Show(PickedKeys.Count == 0);
     public Visibility KeyVisibility => Show(PickedKeys.Count > 0);
     public string KeyHint => Caps.Extras.Any(e => e.Key is not null && _state.Extras?.ContainsKey(e.Id) == true)
-        ? "Click a key to give it settings of its own. Ctrl + click adds more keys."
+        ? PlainKeys ? "Click a key to give it settings of its own. Ctrl + click adds more keys." : "Click a key to give it settings of its own, or drag over several. Ctrl + click adds more keys."
         : "This keyboard can't be asked for its settings: set the actuation for all keys above first, then single keys can differ from it.";
 
     string KeyName(byte key) => KeyCaps.FirstOrDefault(c => c.Hid == key)?.Label ?? "";
@@ -698,7 +704,7 @@ public sealed class PeripheralCard : Observable
 /// <summary>The devices in a list, the open one drawn as its kind in the middle, its settings at the right.</summary>
 public sealed partial class DevicesPage : Page, IKeepsPlace
 {
-    public string? Place => _key;
+    public string? Place => _open && Open?.Card is { } c ? $"{_key}|{c.Tab}" : _key;
 
     sealed record Row(PeripheralCard Card, RadioButton Button, TextBlock Vital, StackPanel Battery);
     sealed record Said(Topic Topic, Button Button, TextBlock Value);
@@ -706,7 +712,10 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
     readonly List<Row> _rows = [];
     readonly List<Said> _labels = [];
     string? _key, _section;
+    string? _want; // the one chosen last: it opens again when it is plugged back in
     bool _loading;
+    /// <summary>The settings show: only once one of them, or all, were chosen. A device opens on its drawing.</summary>
+    bool _open;
 
     static App AppI => App.Instance!;
     static Stage? View => AppI.Stage;
@@ -717,22 +726,27 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
     {
         InitializeComponent();
         SizeChanged += (_, _) => Arrange();
+        Keys.Picked += () => { if (!_open || Open?.Card?.Wide != true) { Open?.Open(PeripheralCard.KeysTab, "keys"); Unfold(true); } };
+        KeyDown += (_, e) => { if (e.Key == Windows.System.VirtualKey.Escape && _open) { Unfold(false); e.Handled = true; } };
         Loaded += (_, _) =>
         {
             AppI.Peripherals.Changed += OnChanged; AppI.LightingStateChanged += Relight; AppI.Peripherals.Watch(true);
             if (View is { } v) { v.Band = false; v.Arranged += Arrange; }
+#if UITEST
+            if (Environment.GetEnvironmentVariable("RIGCONTROL_KEYS") is { Length: > 0 } steps) { var wait = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) }; wait.Tick += (_, _) => { wait.Stop(); Keys.Act(steps); }; wait.Start(); }
+#endif
             Motion.Enter(ListScroll, x: -30); Motion.Enter(Panel, x: 60);
             Build();
         };
-        Unloaded += (_, _) => { AppI.Peripherals.Changed -= OnChanged; AppI.LightingStateChanged -= Relight; AppI.Peripherals.Watch(false); };
+        Unloaded += (_, _) => { AppI.Peripherals.Changed -= OnChanged; AppI.LightingStateChanged -= Relight; AppI.Peripherals.Watch(false); Open?.End(); Keys.Show(null, null, null, false, false); };
     }
 
     /// <summary>A device key opens that device (from the overview), "key|tab" that part of it (from the search box).</summary>
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         if ((e.Parameter as string)?.Split('|') is not [var key, .. var tab]) return;
-        _key = key;
-        if (tab is [var open]) PeripheralCard.OpenTabs[key] = open;
+        _key = _want = key;
+        if (tab is [var open]) { PeripheralCard.OpenTabs[key] = open; _open = true; }
     }
 
     /// <summary>The PC comes back before the next page arranges it.</summary>
@@ -765,11 +779,11 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
             var icon = new FontIcon { Glyph = card.Glyph, FontSize = 16, Width = 20, VerticalAlignment = VerticalAlignment.Center }; Grid.SetRowSpan(icon, 2); Put(icon, 0, 0);
             Put(new TextBlock { Text = card.Name, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis }, 1, 0); Put(battery, 2, 0); Put(vital, 1, 1, 2);
             var b = new RadioButton { Style = Res("ListRow"), GroupName = "Devices", Padding = new(14, 7, 10, 8), Content = line, IsChecked = false };
-            b.Checked += (_, _) => { if (!_loading) Select(card.Key); }; List.Children.Add(b); var r = new Row(card, b, vital, battery); _rows.Add(r); Say(r);
+            b.Checked += (_, _) => { if (!_loading) { _want = card.Key; Select(card.Key); } }; List.Children.Add(b); var r = new Row(card, b, vital, battery); _rows.Add(r); Say(r);
         }
         bool none = _rows.Count == 0; Empty.Visibility = none ? Visibility.Visible : Visibility.Collapsed; Panel.Visibility = Drawn.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
         _loading = false;
-        Select(_rows.FirstOrDefault(r => r.Card.Key == _key)?.Card.Key ?? _rows.FirstOrDefault()?.Card.Key); // the same one stays open when others come and go
+        Select(_rows.FirstOrDefault(r => r.Card.Key == _want)?.Card.Key ?? _rows.FirstOrDefault(r => r.Card.Key == _key)?.Card.Key ?? _rows.FirstOrDefault()?.Card.Key); // the same one stays open when others come and go
     }
 
     static void Say(Row r)
@@ -785,6 +799,7 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
         if (key is null) { _key = null; Detail.Content = null; if (View is { } v) v.Alone = null; Arrange(); return; }
         if (key != _key || Open is null)
         {
+            if (key != _key) _open = false;
             (_key, _section) = (key, null); // the one that's open stays as it is
             Detail.Navigate(typeof(DevicePage), key, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()); Detail.BackStack.Clear();
             if (Open is { } page) { page.About += s => { if (page == Open && s != _section) { _section = s; Arrange(); } }; page.Moved += () => { if (page == Open) { SayRow(); Arrange(); } }; }
@@ -794,18 +809,30 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
     }
     void SayRow() { if (_rows.FirstOrDefault(r => r.Card.Key == _key) is { } r) Say(r); }
 
+    /// <summary>Shows the settings beside the drawing (under a keyboard, for its keys), or puts them away.</summary>
+    void Unfold(bool open)
+    {
+        bool was = _open; _open = open; if (!open) _section = null; Arrange();
+        if (open && !was) Motion.Enter(Panel, x: 60); else if (!open && was) All.Focus(FocusState.Programmatic);
+    }
+    void All_Click(object sender, RoutedEventArgs e) => Unfold(true);
+    void Close_Click(object sender, RoutedEventArgs e) => Unfold(false);
+
     // ---- the device and its labels
 
     void Arrange()
     {
         double w = ActualWidth, h = ActualHeight; if (w < 1 || View is not { ActualHeight: > 1 } v) return;
-        FootRow.Height = new(v.FooterHeight); double left = 34 + ListScroll.Width + 24, bottom = h - v.FooterHeight; bool wide = Open?.Card?.Wide == true;
-        Panel.Width = wide ? w - left : Math.Clamp(w * .36, 392, 540); v.Uncovered = !wide && _key is not null; Hud.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
-        if (wide || _key is null || v.Alone is not { } alone) { Label([], 0, 0, 0, 0); return; }
-        double right = w - Panel.Width; const double Wide = 138; bool labels = right - left > 500; // too narrow for words beside it: the settings say it all
+        FootRow.Height = new(v.FooterHeight); double left = 34 + ListScroll.Width + 24, bottom = h - v.FooterHeight; bool shown = _key is not null && (_open || v.Problem is not null), plain = PeripheralCard.PlainKeys = KeyPicker.Plain(v), keys = shown && Open?.Card?.Wide == true;
+        bool wide = keys && plain, below = keys && !plain; // the keys' settings go under the keyboard, which needs the width; only the plain keys cover it
+        Panel.Visibility = shown ? Visibility.Visible : Visibility.Collapsed; Shut.Visibility = v.Problem is null ? Visibility.Visible : Visibility.Collapsed; if (Open is { } page) page.Shown = shown;
+        Panel.Width = keys ? w - left : Math.Clamp(w * .36, 392, 540); Panel.Height = below ? Math.Clamp(h * .4, 236, 400) : double.NaN; Panel.VerticalAlignment = below ? VerticalAlignment.Bottom : VerticalAlignment.Stretch; Panel.Margin = new(0, below ? 0 : 64, 0, 0);
+        v.Uncovered = !wide && _key is not null; Hud.Visibility = wide ? Visibility.Collapsed : Visibility.Visible; All.Visibility = shown || _key is null ? Visibility.Collapsed : Visibility.Visible;
+        if (wide || _key is null || v.Alone is not { } alone) { Label([], 0, 0, 0, 0); Keys.Show(null, null, null, false, false); return; }
+        double right = shown && !below ? w - Panel.Width : w - 34; if (below) bottom -= Panel.Height - 34; const double Wide = 138; bool labels = !below && right - left > (alone.Look.Type == RgbDeviceType.Keyboard ? 700 : 500); // too narrow for words beside it: the settings say it all
         double x0 = labels ? left + Wide + 26 : left + 10, x1 = labels ? right - Wide - 38 : right - 24;
-        var parts = Desk.Parts(alone.Look); string? part = _section is null ? null : DevicePart.Of(_section);
-        var shot = Shots.Device(v.Model, alone.Look, part is not null && parts.ContainsKey(part) ? part : null, (float)w, (float)h, new((float)x0, 90, (float)x1, (float)bottom - 50));
+        var parts = Desk.Parts(alone.Look); string? part = below ? "keys" : _section is null ? null : DevicePart.Of(_section); All.Margin = new((x0 + x1) / 2 - 62, 0, 0, 14); All.Width = 124;
+        var shot = Shots.Device(v.Model, alone.Look, part is not null && parts.ContainsKey(part) ? part : null, (float)w, (float)h, new((float)x0, 90, (float)x1, (float)bottom - (shown ? 50 : 84)));
         var topics = labels && Open?.Card is { } card ? card.Topics() : [];
         // each on the side its part is on, in the order of their heights: the lines don't cross
         var vp = shot.Matrix((float)w, (float)h, out _); var at = topics.Select(t => (Topic: t, Anchor: parts.TryGetValue(t.Part, out var p) ? p : parts.TryGetValue("body", out p) ? p : (Vector3?)null)).Select(t => (t.Topic, t.Anchor, On: t.Anchor is { } a ? Shot.Project(vp, a, (float)w, (float)h) : new Vector2(float.MaxValue))).OrderBy(t => t.On.X).Take(10).ToList();
@@ -822,7 +849,9 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
                 if (t.Anchor is { } a) lines.Add(side == 0 ? new(a, (float)(x + Wide + 4), (float)(x + Wide + 20), (float)top + 27, t.Topic.Name) : new(a, (float)x - 4, (float)x - 20, (float)top + 27, t.Topic.Name));
             }
         }
-        v.Go(shot, [.. lines], leading: true, tilt: true, glide: _size == (w, h)); _size = (w, h); SayLabels();
+        bool pick = !plain && Open?.Card is { KeysVisibility: Visibility.Visible }; // what sits on the keys has to stay on them
+        bool moves = v.Shot != shot && _size == (w, h); v.Go(shot, [.. lines], leading: true, tilt: !pick, glide: _size == (w, h)); _size = (w, h); SayLabels();
+        Keys.Show(pick ? Open!.Card : null, alone.Look, p => Shot.Project(vp, p, (float)w, (float)h), below, moves);
     }
     (double, double) _size;
 
@@ -835,7 +864,7 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
         {
             var value = new TextBlock { FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis };
             var b = new Button { Style = Res("Plain"), Width = wide, Padding = new(10, 5, 10, 6), Content = new StackPanel { Children = { new TextBlock { Text = t.Name, Style = Res("Caption"), TextTrimming = TextTrimming.CharacterEllipsis }, value } } };
-            b.Click += (_, _) => { _section = t.Section; Open?.Open(t.Tab, t.Section); Arrange(); };
+            b.Click += (_, _) => { _section = t.Section; Unfold(true); Open?.Open(t.Tab, t.Section); Arrange(); };
             Hud.Children.Add(b); _labels.Add(new(t, b, value));
         }
         Motion.Enter(Hud, y: 10);

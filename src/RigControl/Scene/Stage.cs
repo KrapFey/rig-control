@@ -100,7 +100,7 @@ public sealed class Stage : SwapChainPanel
         Loaded += (_, _) => Begin();
         SizeChanged += (_, _) => Fit();
         CompositionScaleChanged += (_, _) => Fit();
-        _watch.Tick += (_, _) => Look();
+        _watch.Tick += (_, _) => Look(); _dots.Tick += (_, _) => Dots();
         _cover.Tick += (_, _) => { _cover.Stop(); Pause(); }; // once the page over it has faded in
         AutomationProperties.SetAccessibilityView(this, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw); // what it shows is said by the labels over it
     }
@@ -153,7 +153,7 @@ public sealed class Stage : SwapChainPanel
         Remodel();
         _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true, Room = Daylight, Picked = Picked };
         _view.Failed += why => DispatcherQueue.TryEnqueue(() => { Problem = why; Arranged?.Invoke(); });
-        Dress(); ShowBand(); Push(); Pause(); _view.Start();
+        Dress(); ShowBand(); Push(); Screens(); Pause(); _view.Start();
     }
     /// <summary>Why nothing is drawn, when neither the graphics card nor Windows itself can; it's tried again every minute.</summary>
     public string? Problem { get; private set; }
@@ -172,7 +172,7 @@ public sealed class Stage : SwapChainPanel
 
     public void Stop()
     {
-        _watch.Stop(); _cover.Stop(); _window = null;
+        _watch.Stop(); _cover.Stop(); _dots.Stop(); _window = null;
         if (_view is null) return;
         Live.Instance.Refreshed -= OnLive; Live.Instance.Detach();
         try { Native.SetSwapChain(this, 0); } catch (Exception e) { App.Log($"3D view: {e.Message}"); } // the panel would keep the graphics device
@@ -277,6 +277,26 @@ public sealed class Stage : SwapChainPanel
         return PcLayout.Resolve(saved, fans, Live.LiquidSensor(temps)?.Device, out guessed, card: Live.GpuSensor(temps) is not null || fans.Any(f => FanChannel.OnCard(f.Id)));
     }
 
+    // ---- what a drawn keyboard's own screen shows: what RigControl puts on the real one
+    readonly DispatcherTimer _dots = new(); string? _screenOf;
+    void Screens()
+    {
+        _screenOf = null; if (Model.Keyboard >= 0 && Model.Desk[Model.Keyboard] is { Look.Screen: true, Key: var key })
+        {
+            var app = App.Instance!; var lit = app.Lighting.Targets.FirstOrDefault(t => t.Key == key);
+            _screenOf = app.Peripherals.Devices.FirstOrDefault(d => d.Key == key || lit is not null && LightingEngine.SameDevice(lit, d))?.Key;
+            Dots(); _dots.Start();
+        }
+        else _dots.Stop();
+    }
+    void Dots()
+    {
+        if (_view is null || _view.Paused) return; var app = App.Instance!; int shows = 0;
+        if (_screenOf is { } key) shows = app.Config.Peripherals.GetValueOrDefault(key)?.Extras?.TryGetValue("screen", out int set) == true ? set : app.Peripherals.States.GetValueOrDefault(key)?.Extras?.GetValueOrDefault("screen") ?? 0;
+        _dots.Interval = TimeSpan.FromMilliseconds(shows > 2 && Motion.On ? 100 : 1000); // a title that moves along, a GIF
+        _view.Screen = shows > 0 && SteelSeriesKeyboard.DrawScreen?.Invoke(shows) is { } on ? on : KeyboardScreen.Idle; if (!Motion.On) _view.Touch(); // still pictures wait to be told
+    }
+
 #if UITEST
     /// <summary>A model of the gallery's in place of the PC, and its lights.</summary>
     internal (PcModel Model, LitMap Map)? Fixed { get; set { field = value; Remodel(); } }
@@ -299,7 +319,7 @@ public sealed class Stage : SwapChainPanel
             _modelIs = name; Model = new(one.Key, one.Look);
             LitMap light = new(target is null ? [] : [Own(PcModel.DeskRow, target, Enumerable.Range(0, target.LedCount), true), .. KeyRows(target)], () => App.Instance!.Config.Lighting.Enabled ? App.Instance.Lighting.Frames : null);
             if (_view != null) (_view.Model, _view.Map) = (Model, light);
-            Push(); Arranged?.Invoke(); return;
+            Push(); Screens(); Arranged?.Invoke(); return;
         }
         var saved = Trying ?? App.Instance!.Config.Pc; var layout = Resolve(saved, out var guessed);
         foreach (var id in layout.Fans.Keys.Where(id => !Here(id)).ToList()) layout.Fans.Remove(id);
@@ -316,7 +336,7 @@ public sealed class Stage : SwapChainPanel
         _modelIs = key; Guessed = guessed; Waiting = waiting; Model = new(layout, Trying is null && !LightsOn ? waiting : null, extras, desk); var map = lights ? Map() : null;
         foreach (var f in Live.Instance.Fans) f.Count = Math.Max(1, Model.FanIds.Count(id => id == f.Id));
         if (_view != null) (_view.Model, _view.Map) = (Model, map);
-        Push(); Arranged?.Invoke();
+        Push(); Screens(); Arranged?.Invoke();
     }
 
     /// <summary>The temperature a curve goes by: its sensor's, or the hottest one that a mix is made of.</summary>
@@ -415,11 +435,12 @@ static class Shots
         var (pitch, yaw) = (look.Type, part) switch
         {
             (RgbDeviceType.Mouse, "side") => (-22f, 66f), (RgbDeviceType.Mouse, "sensor") => (24f, 30f), (RgbDeviceType.Mouse, "wheel" or "dpi" or "cable") => (-52f, 14f), (RgbDeviceType.Mouse, "light") => (-13f, 48f), (RgbDeviceType.Mouse, "power") => (-34f, -30f), (RgbDeviceType.Mouse, _) => (-36f, 30f),
-            (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, "keys") => (-56f, 6f), (RgbDeviceType.Keyboard, "screen") => (-44f, -30f), (RgbDeviceType.Keyboard, "light") => (-46f, 12f), (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, _) => (-36f, 20f),
+            (RgbDeviceType.Keyboard, "keys") => (-60f, 0f), (RgbDeviceType.Keypad, "keys") => (-56f, 6f), (RgbDeviceType.Keyboard, "screen") => (-44f, -30f), (RgbDeviceType.Keyboard, "light") => (-46f, 12f), (RgbDeviceType.Keyboard, _) => (-48f, 12f), (RgbDeviceType.Keypad, _) => (-36f, 20f),
             (RgbDeviceType.Headset, "sound") => (-5f, -52f), (RgbDeviceType.Headset, "mic") => (-6f, 44f), (RgbDeviceType.Headset, "power") => (-24f, 26f), (RgbDeviceType.Laptop, "screen") => (-8f, 12f), (RgbDeviceType.Laptop, _) => (-26f, 24f),
             (RgbDeviceType.Gamepad, "left trigger") => (-24f, 140f), (RgbDeviceType.Gamepad, "right trigger") => (-24f, 220f), (RgbDeviceType.Gamepad, _) => (-46f, 20f), (RgbDeviceType.Mousemat, _) => (-40f, 24f), (RgbDeviceType.Earbuds, _) => (-30f, 26f), (_, "screen" or "dial") => (-6f, 8f), _ => (-12f, 26f),
         };
         var s = Desk.Size(look); var at = new List<Vector3>(); foreach (int x in (int[])[-1, 1]) foreach (int y in (int[])[0, 1]) foreach (int z in (int[])[-1, 1]) at.Add(new(x * s.X / 2, -y * s.Y, z * s.Z / 2));
+        if ((look.Type, part) is (RgbDeviceType.Keyboard, "keys")) { at.Clear(); foreach (var k in look.Keys) at.AddRange(Keyboard.Top(look, k)); } // without its rest: the keys need the room
         return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, m.Center), at, w, h, free.Y, free.W, free.Z - free.X, 1350);
     }
 

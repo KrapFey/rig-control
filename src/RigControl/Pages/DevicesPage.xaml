@@ -2,6 +2,7 @@
     x:Class="RigControl.Pages.DevicesPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:RigControl.Controls"
     Background="{x:Null}">
 
     <Grid>
@@ -9,6 +10,9 @@
             <RowDefinition />
             <RowDefinition x:Name="FootRow" Height="72" />
         </Grid.RowDefinitions>
+
+        <!-- On the drawn keyboard: its keys, to pick from -->
+        <c:KeyPicker x:Name="Keys" Visibility="Collapsed" />
 
         <!-- Beside the drawn device: what can be set, with a line to the part it's about -->
         <Canvas x:Name="Hud" />
@@ -24,9 +28,16 @@
         </StackPanel>
         </Grid>
 
-        <!-- The open device's settings -->
+        <Button x:Name="All" Content="All settings" Click="All_Click" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,14" Visibility="Collapsed" />
+
+        <!-- The open device's settings, once one of them is chosen -->
         <Border x:Name="Panel" HorizontalAlignment="Right" Width="490" Margin="0,64,0,0" Background="{ThemeResource Band}" CornerRadius="14,0,0,0">
-            <Frame x:Name="Detail" />
+            <Grid>
+                <Frame x:Name="Detail" />
+                <Button x:Name="Shut" Style="{StaticResource Plain}" Click="Close_Click" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,8,0" Padding="9" ToolTipService.ToolTip="Close the settings (Esc)" AutomationProperties.Name="Close the settings">
+                    <FontIcon Glyph="&#xE711;" FontSize="13" />
+                </Button>
+            </Grid>
         </Border>
 
         <Grid Grid.Row="1" Padding="44,0,44,0" Background="{ThemeResource Back}">
