@@ -391,7 +391,7 @@ static class Shots
         var (pitch, yaw) = (type, part) switch
         {
             (RgbDeviceType.Mouse, "side") => (-22f, 66f), (RgbDeviceType.Mouse, "sensor") => (24f, 30f), (RgbDeviceType.Mouse, "wheel" or "dpi" or "cable") => (-52f, 14f), (RgbDeviceType.Mouse, "light") => (-13f, 48f), (RgbDeviceType.Mouse, "power") => (-34f, -30f), (RgbDeviceType.Mouse, _) => (-36f, 30f),
-            (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, "keys") => (-56f, 6f), (RgbDeviceType.Keyboard, "screen") => (-44f, -30f), (RgbDeviceType.Keyboard, "light") => (-36f, 34f), (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, _) => (-36f, 20f),
+            (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, "keys") => (-56f, 6f), (RgbDeviceType.Keyboard, "screen") => (-44f, -30f), (RgbDeviceType.Keyboard, "light") => (-46f, 12f), (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, _) => (-36f, 20f),
             (RgbDeviceType.Headset, "sound") => (-5f, -52f), (RgbDeviceType.Headset, "mic") => (-6f, 44f), (RgbDeviceType.Headset, "power") => (-24f, 26f), (RgbDeviceType.Laptop, "screen") => (-8f, 12f), (RgbDeviceType.Laptop, _) => (-26f, 24f),
             (RgbDeviceType.Gamepad, "left trigger") => (-24f, 140f), (RgbDeviceType.Gamepad, "right trigger") => (-24f, 220f), (RgbDeviceType.Gamepad, _) => (-46f, 20f), (RgbDeviceType.Mousemat, _) => (-40f, 24f), (RgbDeviceType.Earbuds, _) => (-30f, 26f), (_, "screen" or "dial") => (-6f, 8f), _ => (-12f, 26f),
         };
