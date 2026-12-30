@@ -224,12 +224,12 @@ public sealed class Stage : SwapChainPanel
     readonly Dictionary<string, (StarterFan Fan, long At)> _known = [];
     const int Blink = 10_000, Forget = 600_000; // ms
 
-    /// <summary>The fans of this PC, as the setup and the guesses see them. One that's gone keeps its place for ten minutes.</summary>
+    /// <summary>The fans of this PC, as the setup and the guesses see them. One that stops answering keeps its place for ten minutes; one that isn't found any more, for ten seconds.</summary>
     public List<StarterFan> KnownFans()
     {
         long now = Environment.TickCount64; var fans = Live.Instance.Fans;
         foreach (var f in fans.Where(f => f.Present)) _known[f.Id] = (new(f.Id, f.Name, f.Device, f.Name == f.Channel.Name ? null : f.Channel.Name), now);
-        foreach (var id in _known.Where(k => now - k.Value.At > Forget).Select(k => k.Key).ToList()) _known.Remove(id);
+        foreach (var id in _known.Where(k => now - k.Value.At > (fans.Any(f => f.Id == k.Key) ? Forget : Blink)).Select(k => k.Key).ToList()) _known.Remove(id);
         return [.. fans.Where(f => _known.ContainsKey(f.Id)).Select(f => _known[f.Id].Fan), .. _known.Values.Select(k => k.Fan).Where(k => fans.All(f => f.Id != k.Id))]; // in the hardware's order
     }
     /// <summary>Plugged in, or missing for less than ten seconds.</summary>

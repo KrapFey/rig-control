@@ -131,7 +131,7 @@ public sealed partial class OverviewPage : Page
                 bool Here(string s) => PcLayout.PlaceOf(s) == place && !radiator.Contains(s);
                 var on = On(Here); bool left = place is PcPlace.Rear or PcPlace.Cpu or PcPlace.Gpu or PcPlace.Pump;
                 var ways = m.Fans.Select((f, i) => (f, i)).Where(x => x.f.Place == place && !radiator.Contains(x.f.Id)).Select(x => m.In[x.i]).Distinct().ToList();
-                Group(NameOf(place, on.Count > 1, ways.Count == 1 ? ways[0] : null), left, place == PcPlace.Gpu ? m.Fans.First(f => f.Place == PcPlace.Gpu).At + new Vector3(-20, 0, 62) : place == PcPlace.Pump ? new(-78, -104, -76) : At(Here, left), on);
+                Group(NameOf(place, on.Count > 1, ways.Count == 1 ? ways[0] : null), left, place == PcPlace.Gpu ? m.Fans.Where(f => f.Place == PcPlace.Gpu).Select(f => (Vector3?)f.At).FirstOrDefault() + new Vector3(-20, 0, 62) : place == PcPlace.Pump ? new(-78, -104, -76) : At(Here, left), on);
             }
             List<FanVm> waiting = [.. fans.Where(f => v.Waiting.Contains(f.Id))];
             Group("No place yet", false, waiting.Count > 0 ? m.Fans.First(f => f.Id == "wait") is var first ? first.At + new Vector3(first.Size * .42f, -first.Size * .4f, first.Depth) : null : null, waiting);
