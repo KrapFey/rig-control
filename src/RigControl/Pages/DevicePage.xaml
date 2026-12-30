@@ -193,7 +193,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="p:DpiPreset">
                                                 <Button Content="{x:Bind Label}" Click="{x:Bind Pick}" Padding="10,4" MinWidth="0" CornerRadius="12" Margin="0,0,6,6" HorizontalAlignment="Stretch"
-                                                        Background="{x:Bind Background, Mode=OneWay}" BorderBrush="{StaticResource CardStroke}" />
+                                                        Background="{x:Bind Background, Mode=OneWay}" Foreground="{x:Bind Foreground, Mode=OneWay}" BorderBrush="{StaticResource CardStroke}" />
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>

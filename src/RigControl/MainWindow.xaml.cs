@@ -68,6 +68,7 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => Motion.Changed -= ApplyMotion;
         ApplyMotion();
         Open("Overview", null);
+        Tabs.Loaded += (_, _) => (Tabs.Children[0] as Control)?.Focus(FocusState.Pointer); // not the first thing on the page
         UpdateStatus();
     }
 

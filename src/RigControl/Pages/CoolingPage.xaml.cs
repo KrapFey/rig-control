@@ -1,36 +1,23 @@
-using System.Collections.ObjectModel;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
 using RigControl.Core;
+using RigControl.Scene;
 
 namespace RigControl.Pages;
 
-/// <summary>A curve and the fans that follow it; with no curve, the fans that follow none (manual or the hardware's own control).</summary>
-public sealed class CurveGroup(CurveDef? def) : Observable
+/// <summary>A curve in the row of tabs: its name, what it asks for now, and what it goes by.</summary>
+public sealed class CurveTab(CurveDef def) : Observable
 {
-    public CurveDef? Def { get; } = def;
-    public ObservableCollection<FanVm> Members { get; } = [];
-
-    public string Title => Def?.Name ?? "Not on a curve";
-    public void Renamed() => Raise(nameof(Title));
-    public string Glyph => Def?.Kind switch { CurveKind.Mix => "", CurveKind.Flat => "", null => "", _ => "" };
-
-
+    public CurveDef Def { get; } = def;
+    public string Title => Def.Name;
     string _detail = "", _output = "";
     public string Detail { get => _detail; set => Set(ref _detail, value); }
     public string Output { get => _output; set => Set(ref _output, value); }
-    public string EmptyHint => Members.Count > 0 ? "" : Def is null ? "Every fan follows a curve." : "No fans yet: drag one here.";
-    public void MembersChanged() => Raise(nameof(EmptyHint));
-
-    bool _selected, _dropTarget;
-    public bool Selected { get => _selected; set { if (Set(ref _selected, value)) { Raise(nameof(Stroke)); Raise(nameof(StrokeThickness)); } } }
-    /// <summary>A dragged fan is over this card.</summary>
-    public bool DropTarget { get => _dropTarget; set { if (Set(ref _dropTarget, value)) { Raise(nameof(Stroke)); Raise(nameof(StrokeThickness)); } } }
-    public Brush Stroke => (Brush)Application.Current.Resources[Selected || DropTarget ? "AccentGradient" : "CardStroke"];
-    public Thickness StrokeThickness => new(Selected || DropTarget ? 2 : 1);
+    public void Renamed() => Raise(nameof(Title));
 }
 
 public sealed record TempOption(string Id, string Label);
@@ -89,6 +76,10 @@ public sealed class FanEdit(FanVm live, List<string> curveNames) : Observable
 
     static double Clean(double v) => double.IsNaN(v) ? 0 : Math.Clamp(v, 0, 100);
 
+    /// <summary>The tray: follow a curve, or run at a fixed speed; either takes the fan over from the hardware.</summary>
+    public void Follow(string curve) { (W.Enabled, W.Manual, W.Curve) = (true, null, curve); Changed(string.Empty); }
+    public void Fix(double percent) { (W.Enabled, W.Manual) = (true, Math.Clamp(percent, 0, 100)); Changed(string.Empty); }
+
     public void Identify() => App.Instance!.Engine.Identify(Live.Id);
 
     /// <summary>Re-read everything after the settings were changed underneath (a swap, a drag onto a curve).</summary>
@@ -99,29 +90,101 @@ public sealed class FanEdit(FanVm live, List<string> curveNames) : Observable
     }
 }
 
+/// <summary>One of a strip's buttons: the curve it makes the fan follow.</summary>
+public sealed class CurveKey(FanStrip strip, string curve) : Observable
+{
+    public string Curve { get; } = curve;
+    public string Group => "keys " + strip.Live.Id;
+    public string Spoken => $"{strip.Live.Name} follows {Curve}";
+    public bool On => strip.Follows == Curve;
+    public void Press() { if (!On) strip.Edit.Follow(Curve); }
+    public void Changed() => Raise(nameof(On));
+}
+
 /// <summary>
-/// Everything about cooling on one page: the curves with the fans that follow them (drag a fan to another curve),
-/// the selected curve's editor, and the selected fan's own settings beside it.
+/// A fan in the tray. Its fader stands where the fan runs; moving it fixes the speed there, and a curve's button hands
+/// the fan back to that curve.
+/// </summary>
+public sealed class FanStrip : Observable
+{
+    public FanEdit Edit { get; }
+    public FanVm Live => Edit.Live;
+    public List<CurveKey> Keys { get; }
+    public List<string> Curves => Edit.CurveNames;
+    /// <summary>More curves than fit as buttons: a list instead.</summary>
+    public bool ShowKeys => Keys.Count is > 0 and <= 4;
+    public bool ShowList => Keys.Count > 4;
+    public HorizontalAlignment FaderSide => ShowList ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
+    /// <summary>A pump's fader stops here; less can still be set, on purpose, in the fan's settings.</summary>
+    const double PumpFloor = 50;
+    readonly bool _pump;
+
+    public FanStrip(FanEdit edit)
+    {
+        Edit = edit; Keys = [.. edit.CurveNames.Select(c => new CurveKey(this, c))];
+        _pump = FanEngine.IsPump(edit.Live.Channel, App.Instance!.Config.Fans.GetValueOrDefault(edit.Live.Id));
+    }
+
+    /// <summary>The curve it follows now, if any.</summary>
+    public string? Follows => Edit is { Enabled: true, ManualOn: false } ? Edit.Curve : null;
+    public string? Choice { get => Follows; set { if (value is not null && value != Follows) Edit.Follow(value); } }
+    public string ChoiceHint => Edit is { Enabled: true, ManualOn: true } ? "Fixed speed" : "Its own control";
+
+    public double Fader
+    {
+        get => Math.Round(Edit is { Enabled: true, ManualOn: true } ? Math.Max(Edit.ManualValue, _pump ? PumpFloor : 0) : Live.Duty.Target);
+        set
+        {
+            var v = Math.Round(Math.Max(value, _pump ? PumpFloor : 0));
+            if (v != Fader) Edit.Fix(v);
+            if (v != value) Raise(nameof(Fader)); // back up to where a pump may be
+        }
+    }
+    /// <summary>Full strength while the speed is set by hand; fainter while a curve or the hardware moves the fader.</summary>
+    public double FaderOpacity => Edit is { Enabled: true, ManualOn: true } ? 1 : Follows is null ? .4 : .75;
+    public string Caption => (Live.Channel.Rpm is float r ? $"{r:N0} rpm" : "no reading") + (Live.DutyKnown ? $", {Live.Duty.Target:0}%" : "");
+    public string FaderName => $"{Live.Name}, speed in percent";
+    public string State => Follows is { } c ? $"follows {c}" : Edit is { Enabled: true, ManualOn: true } ? "fixed speed" : "runs by its own control";
+    public string Spoken => $"{Live.Name}, {Caption}, {State}. Opens its settings.";
+
+    string _was = "";
+    /// <summary>New readings, or new settings.</summary>
+    public void Tick()
+    {
+        var now = $"{Caption}|{Fader}|{State}|{Live.Name}";
+        if (now == _was) return;
+        _was = now;
+        foreach (var p in (string[])[nameof(Caption), nameof(Fader), nameof(FaderOpacity), nameof(Choice), nameof(ChoiceHint), nameof(FaderName), nameof(Spoken)]) Raise(p);
+        foreach (var k in Keys) k.Changed();
+    }
+}
+
+/// <summary>
+/// Everything about cooling: a tab per curve with its editor, the part it cools beside it, and every fan as a strip
+/// along the foot, with a fader for a fixed speed and a button per curve to follow.
 /// </summary>
 public sealed partial class CoolingPage : Page, IKeepsPlace
 {
     public string? Place => _sensors ? "sensors" : _fan?.Live.Id ?? (_sel?.Def is { } d ? "curve:" + d.Name : null);
 
-    readonly ObservableCollection<CurveGroup> _groups = [];
-    readonly CurveGroup _unassigned = new(null);
-    readonly List<ListView> _lists = [];
+    List<CurveTab> _curves = [];
+    List<FanStrip> _strips = [];
     List<TempOption> _temps = [];
-    CurveGroup? _sel;
+    CurveTab? _sel;
     FanEdit? _fan;
     string? _openFan, _openCurve; // asked for when navigating here (from the overview)
     bool _openSensors;
     bool _loading;
+    readonly DispatcherTimer _covered = new() { Interval = TimeSpan.FromMilliseconds(600) };
 
     static AppConfig Cfg => App.Instance!.Config;
+    static Stage? View => App.Instance!.Stage;
 
     public CoolingPage()
     {
         InitializeComponent();
+        var back = ((SolidColorBrush)Application.Current.Resources["Back"]).Color; var clear = back; clear.A = 0;
+        Shade.Fill = new LinearGradientBrush { EndPoint = new(1, 0), GradientStops = { new() { Color = back, Offset = .82 }, new() { Color = clear, Offset = 1 } } };
         Editor.PointsChanged += pts =>
         {
             if (_sel?.Def is null) return;
@@ -129,26 +192,33 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
             App.Instance!.ConfigChanged();
             if (!RowsMatch()) BuildPointRows(); // a drag, an undo, or typed values that got sorted or kept in range
         };
-        HookDrag();
+        _covered.Tick += (_, _) => { _covered.Stop(); if (View is { } v) v.Band = false; }; // the tray is up: nothing to draw under it
         SizeChanged += (_, _) => LayoutPanels();
         Loaded += (_, _) =>
         {
             _temps = [.. App.Instance!.Hub.Temps.OrderBy(t => t.Device).ThenBy(t => t.Name).Select(t => new TempOption(t.Id, $"{App.Instance.SensorLabel(t)} · {t.Device}"))];
             Live.Instance.Attach();
-            BuildGroups();
-            Groups.ItemsSource = _groups;
+            BuildCurves();
             ShowProfiles();
-            // Picked once loaded: before that, the bar resets itself to its first view.
-            if (_openSensors) Views.SelectedItem = SensorsView;
             var fan = Live.Instance.Fans.FirstOrDefault(f => f.Id == _openFan);
-            Select(_groups.FirstOrDefault(g => g.Def is not null && g.Def.Name == _openCurve)
-                   ?? (fan is not null ? GroupOf(fan) : null)
-                   ?? _groups.FirstOrDefault(g => g.Def is not null));
+            Select(_curves.FirstOrDefault(c => c.Def.Name == _openCurve)
+                   ?? (fan is not null ? _curves.FirstOrDefault(c => c.Def.Name == CurveOf(fan)) : null)
+                   ?? _curves.FirstOrDefault());
             if (fan is not null) ShowFan(fan);
             Live.Instance.Refreshed += OnLive;
-            OnLive();
+            if (View is { } v) v.Arranged += LayoutPanels;
+            LayoutPanels();
+            (_openSensors ? SensorsView : CurvesView).IsChecked = true;
+            Motion.Enter(CurvesColumn, x: -30);
+            Motion.Enter(Tray, y: 120, seconds: .55);
+            _covered.Start();
         };
-        Unloaded += (_, _) => { _calibration?.Cancel(); Live.Instance.Refreshed -= OnLive; Live.Instance.Detach(); };
+        Unloaded += (_, _) =>
+        {
+            _covered.Stop(); _calibration?.Cancel();
+            if (View is { } v) { v.Arranged -= LayoutPanels; v.Lit = null; }
+            Live.Instance.Refreshed -= OnLive; Live.Instance.Detach();
+        };
     }
 
     /// <summary>"curve:Name" selects that curve; a fan id opens that fan's settings; "sensors" opens the Sensors view.</summary>
@@ -160,7 +230,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         else _openFan = p;
     }
 
-    // ---- the curves and their fans
+    // ---- the curves
 
     /// <summary>The fans worth listing: those plugged in, and any RigControl controls.</summary>
     static IEnumerable<FanVm> ListedFans() =>
@@ -170,43 +240,48 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
     static string? CurveOf(FanVm fan) =>
         Cfg.Fans.TryGetValue(fan.Id, out var s) && s is { Enabled: true, Manual: null } ? s.Curve : null;
 
-    CurveGroup? GroupOf(FanVm fan) => _groups.FirstOrDefault(g => g.Def is not null && g.Def.Name == CurveOf(fan));
-
-    void BuildGroups()
+    void BuildCurves()
     {
-        var keep = _groups.Where(g => g.Def is not null).ToDictionary(g => g.Def!);
-        _groups.Clear();
-        foreach (var c in Cfg.Curves) _groups.Add(keep.TryGetValue(c, out var g) ? g : new CurveGroup(c));
-        _groups.Add(_unassigned);
-        FillMembers();
+        _curves = [.. Cfg.Curves.Select(c => new CurveTab(c))];
+        Tabs.ItemsSource = _curves;
+        BuildStrips();
     }
 
-    /// <summary>Puts each fan in the card of the curve it follows (after any change to who follows what).</summary>
-    void FillMembers()
+    /// <summary>The tray: a strip per fan (again when the curves or their names change).</summary>
+    void BuildStrips()
     {
-        foreach (var g in _groups) g.Members.Clear();
-        foreach (var fan in ListedFans())
-            ((_groups.FirstOrDefault(g => g.Def is not null && g.Def.Name == CurveOf(fan))) ?? _unassigned).Members.Add(fan);
-        foreach (var g in _groups) g.MembersChanged();
-        DispatcherQueue.TryEnqueue(MarkSelectedFan); // once the lists have their new items
+        List<string> names = [.. Cfg.Curves.Select(c => c.Name)];
+        _strips = [.. ListedFans().Select(f => new FanStrip(new FanEdit(f, names)))];
+        foreach (var s in _strips) { s.Edit.PropertyChanged += StripChanged; s.Tick(); }
+        Strips.ItemsSource = _strips;
+        NoFans.Visibility = _strips.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        LayoutPanels();
         OnLive();
+    }
+
+    void StripChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        var strip = _strips.FirstOrDefault(s => s.Edit == sender); strip?.Tick();
+        if (_fan is { } f && f.Live == strip?.Live) f.Reload(); // the open panel shows the same fan
     }
 
     void OnLive()
     {
         var engine = App.Instance!.Engine;
-        foreach (var g in _groups)
+        // Fans came or went (a rescan, a controller plugged in): their strips too.
+        if (!_strips.Select(s => s.Live).SequenceEqual(ListedFans())) { BuildStrips(); return; }
+        foreach (var c in _curves)
         {
-            if (g.Def is not { } d) { g.Detail = "Manual, or the hardware's own control"; g.Output = ""; continue; }
-            g.Output = engine.CurveOutputs.TryGetValue(d.Name, out var v) ? $"{v:0}%" : "–";
-            g.Detail = d.Kind switch
+            var d = c.Def;
+            c.Output = engine.CurveOutputs.TryGetValue(d.Name, out var v) ? $"{v:0}%" : "\u2013";
+            c.Detail = d.Kind switch
             {
                 CurveKind.Mix => $"{d.Mix} of {d.Inputs.Count} curve{(d.Inputs.Count == 1 ? "" : "s")}",
                 CurveKind.Flat => "Fixed speed",
-                _ => (App.Instance.Hub.Temps.FirstOrDefault(t => t.Id == d.Source) is { } t ? App.Instance.SensorLabel(t) : "No sensor")
-                     + (engine.CurveInputs.TryGetValue(d.Name, out var i) ? $" · {i:0}°" : ""),
+                _ => (engine.CurveInputs.TryGetValue(d.Name, out var i) ? $"{i:0}° " : "") + (App.Instance.Hub.Temps.FirstOrDefault(t => t.Id == d.Source) is { } t ? App.Instance.SensorLabel(t) : "No sensor"),
             };
         }
+        foreach (var s in _strips) s.Tick();
         if (_sel?.Def?.Kind == CurveKind.Graph)
         {
             double? input = engine.CurveInputs.TryGetValue(_sel.Def.Name, out var i) ? i : null;
@@ -215,150 +290,59 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         }
     }
 
-    void Group_Click(object sender, RoutedEventArgs e)
+    void Tab_Checked(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.DataContext is CurveGroup { Def: not null } g) Select(g);
+        if ((sender as FrameworkElement)?.DataContext is CurveTab c && c != _sel) Select(c);
+    }
+    /// <summary>The tabs are made after their list is set: the chosen one is marked as it appears.</summary>
+    void Tab_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is RadioButton { DataContext: CurveTab c } b && c == _sel) { b.IsChecked = true; b.StartBringIntoView(); }
     }
 
-    void Select(CurveGroup? g)
+    void Select(CurveTab? c)
     {
-        if (g?.Def is null) g = null;
-        foreach (var x in _groups) x.Selected = x == g;
-        _sel = g;
+        _sel = c;
+        if (c is not null && Tabs.ContainerFromItem(c) is ContentPresenter p && VisualTreeHelper.GetChildrenCount(p) > 0 && VisualTreeHelper.GetChild(p, 0) is RadioButton b) { b.IsChecked = true; b.StartBringIntoView(); }
         ShowEditor();
+        LookAt(c);
         OnLive();
     }
 
-    // ---- dragging a fan onto a curve
-
-    // Done with the pointer itself: Windows' own drag and drop never starts in a program run as administrator, which
-    // RigControl is. The handlers sit on the whole column and also get events its children handled (a list item
-    // takes the press for its click), so a drag can start on a fan row and end on any card.
-    FanVm? _dragFan;
-    Windows.Foundation.Point _dragFrom;
-    bool _dragging;
-    CurveGroup? _dropOn;
-
-    void HookDrag()
+    /// <summary>The camera goes to the part that the curve's temperature comes from.</summary>
+    static void LookAt(CurveTab? c)
     {
-        CurvesColumn.AddHandler(PointerPressedEvent, new PointerEventHandler(Drag_Pressed), true);
-        CurvesColumn.AddHandler(PointerMovedEvent, new PointerEventHandler(Drag_Moved), true);
-        CurvesColumn.AddHandler(PointerReleasedEvent, new PointerEventHandler(Drag_Released), true);
-        CurvesColumn.AddHandler(PointerCanceledEvent, new PointerEventHandler((_, _) => EndDrag()), true);
+        if (View is not { } v) return;
+        var kind = c?.Def is { Kind: CurveKind.Graph, Source: { } id } ? CoolingPresets.KindOf(id, SensorName(id)) : SensorKind.Other;
+        var m = v.Model;
+        v.Go(kind switch { SensorKind.Cpu => Shots.Cpu(m, v.Lift), SensorKind.Gpu => Shots.Gpu(m, v.Lift), SensorKind.Liquid => Shots.Liquid(m, v.Lift), _ => Shots.Case(m, v.Lift) }, [], leading: false);
     }
 
-    void Drag_Pressed(object sender, PointerRoutedEventArgs e)
-    {
-        var point = e.GetCurrentPoint(null);
-        bool mouse = e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Touch; // a finger scrolls the list
-        _dragFan = mouse && point.Properties.IsLeftButtonPressed ? FanAt(e.OriginalSource as DependencyObject) : null;
-        _dragFrom = point.Position;
-    }
+    // ---- the strips
 
-    /// <summary>The fan whose row holds an element (the row's text, its icon, or the list item around them).</summary>
-    static FanVm? FanAt(DependencyObject? d)
-    {
-        for (; d is not null and not ListView; d = VisualTreeHelper.GetParent(d))
-        {
-            if (d is ListViewItem { Content: FanVm item }) return item;
-            if (d is FrameworkElement { DataContext: FanVm fan }) return fan;
-        }
-        return null;
-    }
-
-    void Drag_Moved(object sender, PointerRoutedEventArgs e)
-    {
-        if (_dragFan is not { } fan) return;
-        var point = e.GetCurrentPoint(null);
-        if (!point.Properties.IsLeftButtonPressed) { EndDrag(); return; }
-        if (!_dragging)
-        {
-            if (Math.Abs(point.Position.X - _dragFrom.X) + Math.Abs(point.Position.Y - _dragFrom.Y) < 10) return; // still a click
-            _dragging = true;
-            CurvesColumn.CapturePointer(e.Pointer); // keeps the events coming when the pointer leaves the column
-            DragGhostName.Text = fan.Name;
-            DragGhost.Visibility = Visibility.Visible;
-        }
-        var at = e.GetCurrentPoint(DragLayer).Position;
-        Canvas.SetLeft(DragGhost, at.X + 14);
-        Canvas.SetTop(DragGhost, at.Y + 12);
-
-        var over = VisualTreeHelper.FindElementsInHostCoordinates(point.Position, Groups)
-            .Select(x => (x as FrameworkElement)?.DataContext).OfType<CurveGroup>().FirstOrDefault();
-        if (over == (GroupOf(fan) ?? _unassigned)) over = null; // where it already is
-        if (over != _dropOn)
-        {
-            if (_dropOn is not null) _dropOn.DropTarget = false;
-            _dropOn = over;
-            if (over is not null) over.DropTarget = true;
-        }
-        DragGhostHint.Text = over is null ? "Drop it on a curve" : over.Def is null ? "Take it off its curve" : $"Follow \"{over.Title}\"";
-
-        // Near the top or bottom of the list: scroll, so a card out of sight can be reached.
-        double y = e.GetCurrentPoint(GroupsScroll).Position.Y;
-        if (y < 28) GroupsScroll.ChangeView(null, GroupsScroll.VerticalOffset - 14, null, true);
-        else if (y > GroupsScroll.ActualHeight - 28) GroupsScroll.ChangeView(null, GroupsScroll.VerticalOffset + 14, null, true);
-    }
-
-    void Drag_Released(object sender, PointerRoutedEventArgs e)
-    {
-        var (fan, on) = (_dragFan, _dragging ? _dropOn : null);
-        EndDrag();
-        if (fan is not null && on is not null) Assign(fan, on);
-    }
-
-    void EndDrag()
-    {
-        if (_dropOn is not null) _dropOn.DropTarget = false;
-        (_dragFan, _dropOn) = (null, null);
-        if (!_dragging) return;
-        _dragging = false;
-        DragGhost.Visibility = Visibility.Collapsed;
-        CurvesColumn.ReleasePointerCaptures();
-    }
-
-    /// <summary>Makes a fan follow a group's curve; the no-curve group hands it back to the hardware.</summary>
-    void Assign(FanVm fan, CurveGroup g)
-    {
-        if (!Cfg.Fans.TryGetValue(fan.Id, out var fs)) Cfg.Fans[fan.Id] = fs = new FanSettings();
-        if (g.Def is { } d) { fs.Enabled = true; fs.Manual = null; fs.Curve = d.Name; }
-        else fs.Curve = null; // no curve: back to the hardware's own control (a fixed speed stays)
-        App.Instance!.ConfigChanged();
-        FillMembers();
-        if (_fan?.Live == fan) _fan.Reload();
-    }
+    void Strip_Click(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is FanStrip s) ShowFan(s.Live); }
+    void Strip_Entered(object sender, PointerRoutedEventArgs e) { if (View is { } v && (sender as FrameworkElement)?.DataContext is FanStrip s) v.Lit = s.Live.Id; }
+    void Strip_Exited(object sender, PointerRoutedEventArgs e) { if (View is { } v) v.Lit = null; }
+    void Key_Checked(object sender, RoutedEventArgs e) { if ((sender as FrameworkElement)?.DataContext is CurveKey k) k.Press(); }
 
     // ---- the selected fan
-
-    void Fans_Loaded(object sender, RoutedEventArgs e)
-    {
-        var list = (ListView)sender;
-        if (!_lists.Contains(list)) _lists.Add(list);
-        MarkSelectedFan();
-    }
-
-    void Fan_ItemClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is not FanVm fan) return;
-        if (GroupOf(fan) is { } g && g != _sel) Select(g); // its curve opens with it
-        ShowFan(fan);
-    }
 
     void ShowFan(FanVm fan)
     {
         _calibration?.Cancel(); // its button goes with the old panel
         if (_fan is not null) _fan.PropertyChanged -= FanChanged;
+        bool opens = _fan is null;
         _fan = new FanEdit(fan, [.. Cfg.Curves.Select(c => c.Name)]);
         _fan.PropertyChanged += FanChanged;
         FanHost.Content = _fan;
         LayoutPanels();
-        MarkSelectedFan();
+        if (opens) Motion.Enter(FanCard, x: 40, seconds: .4);
     }
 
-    /// <summary>The panel changed who the fan follows: move it to its new card.</summary>
+    /// <summary>The panel changed the fan: its strip shows it.</summary>
     void FanChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(FanEdit.Curve) or nameof(FanEdit.Enabled) or nameof(FanEdit.ManualOn)) FillMembers();
+        foreach (var s in _strips) if (s.Live == _fan?.Live) s.Tick();
     }
 
     void CloseFan_Click(object sender, RoutedEventArgs e)
@@ -368,14 +352,6 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         _fan = null;
         FanHost.Content = null;
         LayoutPanels();
-        MarkSelectedFan();
-    }
-
-    /// <summary>Highlights the open fan in whichever card holds it now.</summary>
-    void MarkSelectedFan()
-    {
-        foreach (var list in _lists)
-            list.SelectedItem = _fan is not null && list.Items.Contains(_fan.Live) ? _fan.Live : null;
     }
 
     CancellationTokenSource? _calibration;
@@ -503,7 +479,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         App.Instance!.ConfigChanged();
         a.Reload();
         new FanEdit(b, a.CurveNames).Reload(); // its name on its row
-        FillMembers();
+        OnLive();
     }
 
     void Rescan_Click(object sender, RoutedEventArgs e) => _ = App.Instance!.RescanFansAsync();
@@ -597,52 +573,43 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         App.Instance!.CoolingProfileChanged();
     }
 
-    const string CurvesCaption = "Curves turn temperatures into fan speeds. Drag a fan onto a curve to make it follow, or click it for its settings.";
+    // ---- the parts of the page
 
     /// <summary>Curves (with their fans) or Sensors (every temperature, to rename).</summary>
-    void Views_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) => ShowView(sender.SelectedItem == SensorsView);
+    void View_Checked(object sender, RoutedEventArgs e) => ShowView(sender == (object)SensorsView);
 
     bool _sensors;
-    const double FanPanelWidth = 320, EditorMinWidth = 440;
+    const double FanPanelWidth = 330, StripWidth = 150;
 
-    /// <summary>
-    /// The curve editor and the open fan's panel side by side, when there's room for both; in a narrower window the
-    /// fan's panel takes the editor's place until it's closed (squeezed beside it, the editor was unusable).
-    /// </summary>
+    /// <summary>The curve on the left, the PC beside it, an open fan's settings over the PC, and the strips as wide as they can be.</summary>
     void LayoutPanels()
     {
+        if (View is not { ActualHeight: > 1 } v || ActualWidth < 1) return;
+        double w = ActualWidth, foot = v.FooterHeight, tray = Math.Max(v.BandHeight, 222);
+        FootRow.Height = new(foot); TrayRow.Height = new(_sensors ? 0 : tray);
         bool fan = !_sensors && _fan is not null;
-        bool both = ActualWidth - 280 - FanPanelWidth - 2 * 16 >= EditorMinWidth; // curves column, panel, two gaps
+        CurvesColumn.Width = Math.Min(Math.Max(w * .56, 540), w - 34 - (fan ? FanPanelWidth + 20 : 34));
+        Shade.Width = Math.Min(w, 44 + CurvesColumn.Width + 150); SourceBox.MaxWidth = Math.Max(200, CurvesColumn.Width - 360);
+        FanCard.Width = FanPanelWidth;
         FanCard.Visibility = fan ? Visibility.Visible : Visibility.Collapsed;
-        FanColumn.Width = new GridLength(fan && both ? FanPanelWidth : 0);
-        Grid.SetColumn(FanCard, both ? 2 : 1);
-        EditorCard.Visibility = _sensors || (fan && !both) ? Visibility.Collapsed : Visibility.Visible;
+        double strip = _strips.Count == 0 ? StripWidth : Math.Clamp((w - 60) / _strips.Count, StripWidth, 210);
+        Strips.Width = strip * _strips.Count; // an even share each; past that they scroll
+        LookAt(_sel);
     }
 
     void ShowView(bool sensors)
     {
         if (sensors && SensorsFrame.Content is null) SensorsFrame.Navigate(typeof(SensorsPage));
         _sensors = sensors;
-        SensorsFrame.Visibility = sensors ? Visibility.Visible : Visibility.Collapsed;
-        CurvesColumn.Visibility = sensors ? Visibility.Collapsed : Visibility.Visible;
+        SensorsHost.Visibility = sensors ? Visibility.Visible : Visibility.Collapsed;
+        CurvesColumn.Visibility = Tray.Visibility = sensors ? Visibility.Collapsed : Visibility.Visible;
+        if (View is { } v) v.Uncovered = !sensors;
         LayoutPanels();
-        PageCaption.Text = sensors ? "Rename a sensor and the new name is used everywhere: curves, the overview, temperature lighting." : CurvesCaption;
+        ShowHint();
     }
 
-    // ---- the selected curve
-
-    /// <summary>A narrow editor (the fan panel is open) puts deadband and response under the name and sensor.</summary>
-    void EditorHeader_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        bool narrow = e.NewSize.Width < 620;
-        ((Grid)sender).RowSpacing = narrow ? 12 : 0;
-        Grid.SetRow(DeadbandBox, narrow ? 1 : 0);
-        Grid.SetColumn(DeadbandBox, narrow ? 0 : 2);
-        Grid.SetRow(ResponseBox, narrow ? 1 : 0);
-        Grid.SetColumn(ResponseBox, narrow ? 1 : 3);
-        Grid.SetRow(ShapeButton, narrow ? 1 : 0);
-        Grid.SetColumn(ShapeButton, narrow ? 2 : 4);
-    }
+    void ShowHint() => Hint.Text = _sensors ? "A sensor's new name is used everywhere: curves, the overview, temperature lighting."
+        : _sel?.Def.Kind == CurveKind.Graph ? "Drag a point. Double-click to add one, right-click to remove it." : "";
 
     // ---- the curve's points as numbers
 
@@ -658,8 +625,8 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         var points = Editor.Points;
         for (int i = 0; i < points.Count; i++)
         {
-            var temp = new NumberBox { Value = points[i].Temp, Minimum = Editor.TMin, Maximum = Editor.TMax, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 120 };
-            var percent = new NumberBox { Value = points[i].Percent, Minimum = 0, Maximum = 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 120 };
+            var temp = new NumberBox { Value = points[i].Temp, Minimum = Editor.TMin, Maximum = Editor.TMax, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 112 };
+            var percent = new NumberBox { Value = points[i].Percent, Minimum = 0, Maximum = 100, SpinButtonPlacementMode = NumberBoxSpinButtonPlacementMode.Compact, Width = 112 };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(temp, $"Point {i + 1} temperature, °C");
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(percent, $"Point {i + 1} fan speed, %");
             temp.ValueChanged += (_, _) => ApplyTypedPoints();
@@ -709,15 +676,13 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         var d = _sel?.Def;
         Empty.Visibility = d is null ? Visibility.Visible : Visibility.Collapsed;
         ImportButton.Visibility = File.Exists(FanControlImport.DefaultPath) ? Visibility.Visible : Visibility.Collapsed;
-        DeleteButton.IsEnabled = d is not null;
         bool graph = d?.Kind == CurveKind.Graph, mix = d?.Kind == CurveKind.Mix, flat = d?.Kind == CurveKind.Flat;
-        NameBox.Visibility = d is null ? Visibility.Collapsed : Visibility.Visible;
-        Editor.Visibility = SourceBox.Visibility = DeadbandBox.Visibility = ResponseBox.Visibility = PointsExpander.Visibility = ShapeButton.Visibility = graph ? Visibility.Visible : Visibility.Collapsed;
+        CurveMenu.Visibility = d is null ? Visibility.Collapsed : Visibility.Visible;
+        Editor.Visibility = SourceBox.Visibility = TuningButton.Visibility = PointsButton.Visibility = ShapeButton.Visibility = graph ? Visibility.Visible : Visibility.Collapsed;
         MixPanel.Visibility = MixBox.Visibility = mix ? Visibility.Visible : Visibility.Collapsed;
         FlatPanel.Visibility = flat ? Visibility.Visible : Visibility.Collapsed;
-        if (d is null) { _loading = false; return; }
+        if (d is null) { _loading = false; ShowHint(); return; }
 
-        NameBox.Text = d.Name;
         if (graph)
         {
             var opts = _temps.ToList();
@@ -736,7 +701,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
             MixInputs.Items.Clear();
             foreach (var other in Cfg.Curves.Where(c => c != d))
             {
-                var cb = new CheckBox { Content = other.Name, IsChecked = d.Inputs.Contains(other.Name) };
+                var cb = new CheckBox { Content = other.Name, IsChecked = d.Inputs.Contains(other.Name), MinWidth = 150 };
                 cb.Checked += (_, _) => { if (!d.Inputs.Contains(other.Name)) d.Inputs.Add(other.Name); App.Instance!.ConfigChanged(); };
                 cb.Unchecked += (_, _) => { d.Inputs.Remove(other.Name); App.Instance!.ConfigChanged(); };
                 MixInputs.Items.Add(cb);
@@ -748,28 +713,28 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
             FlatText.Text = $"{d.Percent:0}%";
         }
         _loading = false;
+        ShowHint();
     }
 
-    /// <summary>The fan panel's curve list changes with the curves: open it again with the new names.</summary>
+    /// <summary>What lists the curves by name does so again: the strips' buttons and the open fan's panel.</summary>
     void RefreshFanPanel()
     {
         if (_fan is { } f) ShowFan(f.Live);
     }
 
-    void NameBox_LostFocus(object sender, RoutedEventArgs e)
+    async void Rename_Click(object sender, RoutedEventArgs e)
     {
-        if (_sel?.Def is not { } d) return;
-        var old = d.Name;
-        var name = NameBox.Text.Trim();
-        if (name.Length == 0 || name == old) { NameBox.Text = old; return; }
+        if (_sel is not { } tab) return;
+        var d = tab.Def; var old = d.Name;
+        if (await Dialogs.AskName(XamlRoot, "Rename curve", old) is not { } name || (name = name.Trim()).Length == 0 || name == old) return;
         name = Unique(name);
         // Keep everything that pointed at the old name pointing at the curve.
         foreach (var f in Cfg.Fans.Values.Where(f => f.Curve == old)) f.Curve = name;
         foreach (var c in Cfg.Curves) c.Inputs = [.. c.Inputs.Select(i => i == old ? name : i)];
         d.Name = name;
-        _sel.Renamed();
-        NameBox.Text = name;
+        tab.Renamed();
         App.Instance!.ConfigChanged();
+        BuildStrips();
         RefreshFanPanel();
     }
 
@@ -779,6 +744,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         _sel.Def.Source = o.Id;
         App.Instance!.ConfigChanged();
         FitRange(_sel.Def);
+        LookAt(_sel);
         BuildPointRows(); // their limits follow the range
     }
 
@@ -829,8 +795,8 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         if (kind == CurveKind.Flat) def.Percent = 50;
         Cfg.Curves.Add(def);
         App.Instance!.ConfigChanged();
-        BuildGroups();
-        Select(_groups.First(g => g.Def == def));
+        BuildCurves();
+        Select(_curves.First(c => c.Def == def));
         RefreshFanPanel();
     }
 
@@ -858,8 +824,8 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         foreach (var c in Cfg.Curves) c.Inputs.Remove(name);
         Cfg.Curves.Remove(d);
         App.Instance!.ConfigChanged();
-        BuildGroups();
-        Select(_groups.FirstOrDefault(g => g.Def is not null));
+        BuildCurves();
+        Select(_curves.FirstOrDefault());
         RefreshFanPanel();
     }
 
@@ -870,8 +836,8 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
     {
         if (!await SettingsPage.ImportFanControl(XamlRoot)) return;
         Live.Instance.Refresh(); // imported names
-        BuildGroups();
-        Select(_groups.FirstOrDefault(g => g.Def is not null));
+        BuildCurves();
+        Select(_curves.FirstOrDefault());
     }
 
     static string Unique(string name)
@@ -879,5 +845,24 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         var taken = Cfg.Curves.Select(c => c.Name).ToHashSet();
         if (!taken.Contains(name)) return name;
         for (int i = 2; ; i++) if (!taken.Contains($"{name} {i}")) return $"{name} {i}";
+    }
+}
+
+/// <summary>Side by side, all equally wide.</summary>
+public sealed partial class EvenRow : Panel
+{
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size room)
+    {
+        if (double.IsInfinity(room.Width)) room.Width = 150 * Children.Count; // asked before the page has said how wide
+        double each = room.Width / Math.Max(1, Children.Count);
+        foreach (var c in Children) c.Measure(new(each, room.Height));
+        return new(room.Width, Children.Count == 0 ? 0 : double.IsInfinity(room.Height) ? Children.Max(c => c.DesiredSize.Height) : room.Height);
+    }
+
+    protected override Windows.Foundation.Size ArrangeOverride(Windows.Foundation.Size room)
+    {
+        double each = room.Width / Math.Max(1, Children.Count), x = 0;
+        foreach (var c in Children) { c.Arrange(new(x, 0, each, room.Height)); x += each; }
+        return room;
     }
 }

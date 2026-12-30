@@ -12,8 +12,9 @@ public sealed class DpiPreset(PeripheralCard card, int value) : Observable
     public int Value { get; } = value;
     public string Label { get; } = value.ToString();
     public Microsoft.UI.Xaml.Media.Brush Background => (int)card.Dpi == Value ? On : Off;
+    public Microsoft.UI.Xaml.Media.Brush Foreground => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[(int)card.Dpi == Value ? "OnInk" : "Ink"];
     public void Pick() => card.Dpi = Value;
-    public void Refresh() => Raise(nameof(Background));
+    public void Refresh() { Raise(nameof(Background)); Raise(nameof(Foreground)); }
 }
 
 public sealed class StageVm(PeripheralCard card, int index, int max) : Observable

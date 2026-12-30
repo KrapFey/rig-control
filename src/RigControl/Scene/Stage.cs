@@ -258,9 +258,9 @@ static class Shots
 {
     public static Shot Overview(PcModel m, float lift) => new(8, 31, .012f, lift, -1270, m.Center);
     public static Shot Setup(PcModel m) => new(9, 27, .17f, 20, -760, m.Center);
-    public static Shot Cpu(PcModel m, float lift) => new(5, 15, .27f, lift - 14, 330, m.Middle(PcPlace.Cpu) + new Vector3(30, -10, 0));
-    public static Shot Gpu(PcModel m, float lift) => new(30, 20, .27f, lift, 90, m.Middle(PcPlace.Gpu));
-    public static Shot Case(PcModel m, float lift) => new(6, 50, .27f, lift, -900, m.Center + new Vector3(30, 0, 0));
+    public static Shot Cpu(PcModel m, float lift) => new(5, 15, .30f, lift - 14, 330, m.Middle(PcPlace.Cpu) + new Vector3(30, -10, 0));
+    public static Shot Gpu(PcModel m, float lift) => new(30, 20, .30f, lift, 90, m.Middle(PcPlace.Gpu));
+    public static Shot Case(PcModel m, float lift) => new(6, 50, .30f, lift, -900, m.Center + new Vector3(30, 0, 0));
     /// <summary>The radiator, from the side its fans can be seen from; with an air cooler the CPU's.</summary>
     public static Shot Liquid(PcModel m, float lift)
     {
@@ -269,10 +269,10 @@ static class Shots
         return m.Layout.Radiator switch
         {
             PcPlace.Top => new(40, 12, .30f, lift - 25, 10, at + new Vector3(0, 60, 0)),
-            PcPlace.Bottom => new(-32, 14, .28f, lift, -60, at),
-            PcPlace.Side => new(6, 12, .26f, lift, -220, at),
-            PcPlace.Rear => new(8, -34, .27f, lift, 60, at),
-            _ => new(6, 48, .27f, lift, -260, at),
+            PcPlace.Bottom => new(-32, 14, .30f, lift, -60, at),
+            PcPlace.Side => new(6, 12, .29f, lift, -220, at),
+            PcPlace.Rear => new(8, -34, .30f, lift, 60, at),
+            _ => new(6, 48, .30f, lift, -260, at),
         };
     }
 }

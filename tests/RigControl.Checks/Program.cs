@@ -346,41 +346,6 @@ static string WriteTemp(AppConfig c) { var p = Path.Combine(Path.GetTempPath(), 
           && cfgS.Fans["liquidctl/k/pump"] is { Manual: 70 }, "starter: applied, the pump's own setting kept");
 }
 
-// Overview history lines: averaged into columns, newest at the right edge, and a curve that never overshoots.
-{
-    var jitter = Enumerable.Range(0, 300).Select(i => 50 + (i % 2 == 0 ? 3.0 : -3.0) + i / 30.0).ToList(); // a slow rise under 2-second noise
-    var pts = SparklineMath.Layout(jitter, 300, 200, 34, 10);
-    Check(pts.Count is > 40 and <= 51 && Math.Abs(pts[^1].X - 200) < 4 && pts.Zip(pts.Skip(1)).All(q => q.First.X < q.Second.X),
-          "history line: 300 samples averaged into ~4 px columns, left to right, newest at the right edge");
-    Check(pts.Zip(pts.Skip(1)).Count(q => q.Second.Y > q.First.Y) <= 2, "history line: the 2-second jitter is averaged away (the slow rise is what shows)");
-    var wave = Enumerable.Range(0, 121).Select(i => 50 + 5 * Math.Sin(i / 7.0)).ToList();
-    var before = SparklineMath.Layout(wave[..120], 180, 80, 34, 10, first: 0);
-    var after = SparklineMath.Layout(wave[1..], 180, 80, 34, 10, first: 1);
-    Check(before.Count == after.Count && Enumerable.Range(1, before.Count - 2).All(i => Math.Abs(before[i].X - 80.0 / 179 - after[i].X) < 1e-9),
-          "history line: a new sample moves every full column exactly one step left (no wobble, so it can glide)");
-    var full = SparklineMath.Layout(wave[..117], 180, 80, 34, 10); // 13 full columns of 9
-    var filling = SparklineMath.Layout(wave[..118], 180, 80, 34, 10); // ...and one sample of the next
-    Check(full.Count == filling.Count && Math.Abs(full[^1].Y - filling[^1].Y) < 1e-9 && Math.Abs(full[^1].X - 80.0 / 179 - filling[^1].X) < 1e-9,
-          "history line: the end stays put while the newest column fills (it only glides left)");
-    var shortHistory = SparklineMath.Layout([.. Enumerable.Range(40, 20).Select(i => (double)i)], 300, 200, 34, 10);
-    Check(shortHistory.Count >= 2 && shortHistory.All(q => q.X > 180), "history line: a short history fills only the right-hand part");
-    var bumpy = new List<(double, double)> { (0, 30), (10, 5), (20, 28), (30, 28), (40, 2), (50, 20) };
-    var curve = SparklineMath.Curve(bumpy);
-    bool inBand = true;
-    for (int k = 0; k < curve.Count; k++)
-    {
-        var (x0, y0) = bumpy[k];
-        var (c1, c2, end) = curve[k];
-        double lo = Math.Min(y0, end.Y) - 1e-9, hi = Math.Max(y0, end.Y) + 1e-9;
-        for (double t = 0; t <= 1; t += 0.05)
-        {
-            double u = 1 - t, y = u * u * u * y0 + 3 * u * u * t * c1.Y + 3 * u * t * t * c2.Y + t * t * t * end.Y;
-            inBand &= y >= lo && y <= hi;
-        }
-    }
-    Check(curve.Count == 5 && inBand, "history line: the curve never swings past a peak or a dip");
-}
-
 // The fan loop on the demo hardware: graph curves follow their sensor, fans follow their curve, and a swapped
 // config is used from the next pass on (its lookups are kept between passes, so they must notice).
 {

@@ -5,55 +5,166 @@
     xmlns:local="using:RigControl"
     xmlns:p="using:RigControl.Pages"
     xmlns:c="using:RigControl.Controls"
-    Background="Transparent">
+    Background="{x:Null}">
 
     <Page.Resources>
-        <!-- One fan in a curve's card: drag it onto another card to make it follow that curve -->
-        <DataTemplate x:Key="FanRow" x:DataType="local:FanVm">
-            <Grid Padding="0,6" ColumnSpacing="8" Background="Transparent" Opacity="{x:Bind local:Fmt.PresentOpacity(Present), Mode=OneWay}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="34" />
-                </Grid.ColumnDefinitions>
-                <c:FanGlyph Width="20" Height="20" Rpm="{x:Bind Rpm.Value, Mode=OneWay}" />
-                <TextBlock Grid.Column="1" Text="{x:Bind Name, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-                <FontIcon Grid.Column="2" Glyph="&#xE7BA;" FontSize="13" Foreground="{StaticResource SystemFillColorCriticalBrush}" VerticalAlignment="Center"
-                          Visibility="{x:Bind local:Fmt.ShowText(Error), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Error, Mode=OneWay}" />
-                <TextBlock Grid.Column="3" Text="{x:Bind local:Fmt.Rpm(Rpm.Value), Mode=OneWay}" Style="{StaticResource Caption}" VerticalAlignment="Center" />
-                <TextBlock Grid.Column="4" Text="{x:Bind local:Fmt.Duty(Duty.Value, DutyKnown), Mode=OneWay}" Style="{StaticResource Caption}" VerticalAlignment="Center" HorizontalAlignment="Right" />
-            </Grid>
+        <!-- A curve's tab: its contents under a line, which is bright for the chosen one -->
+        <Style x:Key="TabFrame" TargetType="RadioButton">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Width" Value="142" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid x:Name="Bd" Background="Transparent">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Hover}" /></VisualState.Setters></VisualState>
+                                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Rule}" /></VisualState.Setters></VisualState>
+                                    <VisualState x:Name="Disabled" />
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="CheckStates">
+                                    <VisualState x:Name="Unchecked" />
+                                    <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="Line.Background" Value="{ThemeResource Ink}" /><Setter Target="Cp.Opacity" Value="1" /></VisualState.Setters></VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Border x:Name="Line" Height="2" VerticalAlignment="Top" Background="{ThemeResource Strong}">
+                                <Border.BackgroundTransition><BrushTransition Duration="0:0:0.2" /></Border.BackgroundTransition>
+                            </Border>
+                            <ContentPresenter x:Name="Cp" Content="{TemplateBinding Content}" Margin="0,8,10,4" Opacity="0.72" HorizontalContentAlignment="Stretch" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="CurveTab" x:DataType="p:CurveTab">
+            <RadioButton GroupName="CurveTabs" Style="{StaticResource TabFrame}" Checked="Tab_Checked" Loaded="Tab_Loaded" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+                <StackPanel>
+                    <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontSize="15" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind Output, Mode=OneWay}" Style="{StaticResource Figure}" />
+                    <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </RadioButton>
         </DataTemplate>
 
-        <!-- A curve and the fans that follow it (or the fans on no curve) -->
-        <DataTemplate x:Key="GroupCard" x:DataType="p:CurveGroup">
-            <Border Style="{StaticResource Card}" Padding="6" BorderBrush="{x:Bind Stroke, Mode=OneWay}" BorderThickness="{x:Bind StrokeThickness, Mode=OneWay}"
-                    DataContext="{x:Bind}">
-                <StackPanel>
-                    <Button Style="{StaticResource TileButton}" Click="Group_Click" DataContext="{x:Bind}" AutomationProperties.Name="{x:Bind Title, Mode=OneWay}" Padding="0">
-                        <Grid Padding="8,6" ColumnSpacing="10">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="16" Foreground="{StaticResource AccentGradient}" />
-                            <StackPanel Grid.Column="1">
-                                <TextBlock Text="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind Detail, Mode=OneWay}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                            <TextBlock Grid.Column="2" Text="{x:Bind Output, Mode=OneWay}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        <!-- A mixing desk's fader, for the fixed speed -->
+        <Style x:Key="Fader" TargetType="Slider">
+            <Setter Property="Orientation" Value="Vertical" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="FocusVisualMargin" Value="-2" />
+            <Setter Property="Width" Value="48" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="ManipulationMode" Value="None" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid x:Name="SliderContainer" Background="Transparent">
+                            <Grid x:Name="VerticalTemplate">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*" />
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Rectangle x:Name="VerticalTrackRect" Grid.RowSpan="3" Width="6" RadiusX="3" RadiusY="3" Fill="{ThemeResource Rule}" />
+                                <Rectangle x:Name="VerticalDecreaseRect" Grid.Row="2" Width="6" RadiusX="3" RadiusY="3" Fill="{ThemeResource Strong}" />
+                                <Thumb x:Name="VerticalThumb" Grid.Row="1" Width="44" Height="26" AutomationProperties.AccessibilityView="Raw">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border x:Name="Cap" CornerRadius="6" Background="{ThemeResource CapBrush}" BorderBrush="{ThemeResource Back}" BorderThickness="0,0,0,2">
+                                                <VisualStateManager.VisualStateGroups>
+                                                    <VisualStateGroup x:Name="CommonStates">
+                                                        <VisualState x:Name="Normal" />
+                                                        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Cap.Background" Value="{ThemeResource Ink}" /></VisualState.Setters></VisualState>
+                                                        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Cap.Background" Value="{ThemeResource Ink}" /></VisualState.Setters></VisualState>
+                                                    </VisualStateGroup>
+                                                </VisualStateManager.VisualStateGroups>
+                                                <Rectangle Height="3" Margin="7,0" Fill="{ThemeResource Back}" VerticalAlignment="Center" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Grid>
                         </Grid>
-                    </Button>
-                    <ListView ItemsSource="{x:Bind Members}" ItemTemplate="{StaticResource FanRow}" SelectionMode="Single" IsItemClickEnabled="True"
-                              ItemClick="Fan_ItemClick" Loaded="Fans_Loaded"
-                              ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" />
-                    <TextBlock Text="{x:Bind EmptyHint, Mode=OneWay}" Style="{StaticResource Caption}" Margin="10,2,10,8" TextWrapping="Wrap"
-                               Visibility="{x:Bind local:Fmt.ShowText(EmptyHint), Mode=OneWay}" />
-                </StackPanel>
-            </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- A strip's button: pressed for the curve the fan follows -->
+        <Style x:Key="Key" TargetType="RadioButton">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="UseSystemFocusVisuals" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Height="29" Padding="6,0" CornerRadius="6" Background="{ThemeResource Rule}" BorderBrush="{ThemeResource Back}" BorderThickness="0,0,0,2">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.85" /></VisualState.Setters></VisualState>
+                                    <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.7" /></VisualState.Setters></VisualState>
+                                    <VisualState x:Name="Disabled"><VisualState.Setters><Setter Target="Bd.Opacity" Value="0.4" /></VisualState.Setters></VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="CheckStates">
+                                    <VisualState x:Name="Unchecked" />
+                                    <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Ink}" /><Setter Target="Cp.Foreground" Value="{ThemeResource OnInk}" /></VisualState.Setters></VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <ContentPresenter x:Name="Cp" Content="{TemplateBinding Content}" Foreground="{ThemeResource Ink}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="CurveKey" x:DataType="p:CurveKey">
+            <RadioButton Style="{StaticResource Key}" GroupName="{x:Bind Group}" IsChecked="{x:Bind On, Mode=OneWay}" Checked="Key_Checked" Margin="0,0,0,5"
+                         AutomationProperties.Name="{x:Bind Spoken}" ToolTipService.ToolTip="{x:Bind Curve}">
+                <TextBlock Text="{x:Bind Curve}" TextTrimming="CharacterEllipsis" />
+            </RadioButton>
+        </DataTemplate>
+        <DataTemplate x:Key="FanStrip" x:DataType="p:FanStrip">
+            <Grid Padding="10,10,10,8" Background="Transparent" BorderBrush="{ThemeResource Rule}" BorderThickness="1,0,0,0" RowSpacing="8"
+                  Opacity="{x:Bind local:Fmt.PresentOpacity(Live.Present), Mode=OneWay}" PointerEntered="Strip_Entered" PointerExited="Strip_Exited">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Button Style="{StaticResource Plain}" Padding="6,3" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Click="Strip_Click"
+                        AutomationProperties.Name="{x:Bind Spoken, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Live.Caption, Mode=OneWay}">
+                    <Grid>
+                        <StackPanel>
+                            <TextBlock Text="{x:Bind Live.Name, Mode=OneWay}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{x:Bind Caption, Mode=OneWay}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
+                        </StackPanel>
+                        <FontIcon Glyph="&#xE7BA;" FontSize="13" Foreground="{ThemeResource SystemFillColorCriticalBrush}" HorizontalAlignment="Right" VerticalAlignment="Top"
+                                  Visibility="{x:Bind local:Fmt.ShowText(Live.Error), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Live.Error, Mode=OneWay}" />
+                    </Grid>
+                </Button>
+                <Grid Grid.Row="1" ColumnSpacing="6" HorizontalAlignment="{x:Bind FaderSide}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Slider Style="{StaticResource Fader}" Minimum="0" Maximum="100" StepFrequency="1" SmallChange="1" LargeChange="10" Value="{x:Bind Fader, Mode=TwoWay}" Opacity="{x:Bind FaderOpacity, Mode=OneWay}"
+                            AutomationProperties.Name="{x:Bind FaderName, Mode=OneWay}" ToolTipService.ToolTip="Move it to run this fan at a fixed speed" />
+                    <!-- What the fan is told now -->
+                    <Grid Grid.Column="1" Width="4" Margin="0,2">
+                        <Rectangle Fill="{ThemeResource Rule}" RadiusX="2" RadiusY="2" />
+                        <Rectangle Fill="{ThemeResource AirBrush}" RadiusX="2" RadiusY="2" RenderTransformOrigin="0.5,1">
+                            <Rectangle.RenderTransform><ScaleTransform ScaleY="{x:Bind local:Fmt.Fraction(Live.Duty.Value), Mode=OneWay}" /></Rectangle.RenderTransform>
+                        </Rectangle>
+                    </Grid>
+                    <ItemsControl Grid.Column="2" ItemsSource="{x:Bind Keys}" ItemTemplate="{StaticResource CurveKey}" IsTabStop="False" VerticalAlignment="Center" Margin="4,0,0,0" Visibility="{x:Bind local:Fmt.Show(ShowKeys)}" />
+                </Grid>
+                <ComboBox Grid.Row="2" ItemsSource="{x:Bind Curves}" SelectedItem="{x:Bind Choice, Mode=TwoWay}" PlaceholderText="{x:Bind ChoiceHint, Mode=OneWay}" FontSize="13" MinWidth="0"
+                              HorizontalAlignment="Stretch" Visibility="{x:Bind local:Fmt.Show(ShowList)}" AutomationProperties.Name="Curve this fan follows" />
+            </Grid>
         </DataTemplate>
 
         <!-- The selected fan's own settings -->
@@ -72,13 +183,13 @@
                 </Grid>
                 <StackPanel>
                     <TextBlock>
-                        <Run Text="{x:Bind local:Fmt.Int(Live.Rpm.Value), Mode=OneWay}" FontSize="26" FontWeight="SemiBold" /><Run Text=" rpm" Foreground="{StaticResource Muted}" />
+                        <Run Text="{x:Bind local:Fmt.Int(Live.Rpm.Value), Mode=OneWay}" FontSize="26" FontWeight="SemiBold" /><Run Text=" rpm" Foreground="{ThemeResource Muted}" />
                     </TextBlock>
                     <TextBlock Style="{StaticResource Caption}">
-                        <Run Text="{x:Bind local:Fmt.Duty(Live.Duty.Value, Live.DutyKnown), Mode=OneWay}" /><Run Text=" · " /><Run Text="{x:Bind Live.Mode, Mode=OneWay}" />
+                        <Run Text="{x:Bind local:Fmt.Duty(Live.Duty.Value, Live.DutyKnown), Mode=OneWay}" /><Run Text=", " /><Run Text="{x:Bind Live.Mode, Mode=OneWay}" />
                     </TextBlock>
                 </StackPanel>
-                <TextBlock Text="{x:Bind Live.Error, Mode=OneWay}" Foreground="{StaticResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="{x:Bind local:Fmt.ShowText(Live.Error), Mode=OneWay}" />
+                <TextBlock Text="{x:Bind Live.Error, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="{x:Bind local:Fmt.ShowText(Live.Error), Mode=OneWay}" />
 
                 <TextBox Header="Name" Text="{x:Bind Name, Mode=TwoWay}" PlaceholderText="{x:Bind Live.Channel.Name}" />
                 <ToggleSwitch Header="Controlled by RigControl" IsOn="{x:Bind Enabled, Mode=TwoWay}" />
@@ -87,7 +198,7 @@
                 <Slider Header="{x:Bind local:Fmt.Percent(ManualValue), Mode=OneWay}" Minimum="0" Maximum="100" StepFrequency="1" Value="{x:Bind ManualValue, Mode=TwoWay}"
                         Visibility="{x:Bind local:Fmt.Show(ManualOn), Mode=OneWay}" />
 
-                <TextBlock Text="LIMITS" Style="{StaticResource Caption}" Margin="0,6,0,0" />
+                <TextBlock Text="Limits" Style="{StaticResource Caption}" Margin="0,6,0,0" />
                 <Grid ColumnSpacing="12" RowSpacing="12">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition />
@@ -123,35 +234,180 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid ColumnSpacing="16" RowSpacing="12">
+    <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="60" />
             <RowDefinition Height="*" />
+            <RowDefinition x:Name="TrayRow" Height="222" />
+            <RowDefinition x:Name="FootRow" Height="72" />
         </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="280" />
-            <ColumnDefinition />
-            <ColumnDefinition x:Name="FanColumn" Width="0" />
-        </Grid.ColumnDefinitions>
 
-        <Grid Grid.ColumnSpan="3">
-            <StackPanel>
-                <TextBlock Text="Cooling" Style="{StaticResource PageTitle}" Margin="0" />
-                <TextBlock x:Name="PageCaption" Text="Curves turn temperatures into fan speeds. Drag a fan onto a curve to make it follow, or click it for its settings." Style="{StaticResource Caption}" Margin="0,4,0,0" />
-                <SelectorBar x:Name="Views" SelectionChanged="Views_SelectionChanged" Margin="-12,4,0,0">
-                    <SelectorBarItem x:Name="CurvesView" Text="Curves" IsSelected="True" />
-                    <SelectorBarItem x:Name="SensorsView" Text="Sensors" />
-                </SelectorBar>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Top">
-                <!-- Cooling profiles: Quiet, Gaming… each its own curves and fan settings -->
-                <TextBlock Text="Profile" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0" />
-                <ComboBox x:Name="ProfileBox" Width="190" SelectionChanged="ProfileBox_SelectionChanged" AutomationProperties.Name="Cooling profile"
-                          ToolTipService.ToolTip="Cooling profile: its own curves and fan settings. Also switchable from the tray." />
-                <Button ToolTipService.ToolTip="Profile actions" AutomationProperties.Name="Cooling profile actions">
+        <!-- Keeps the curve readable: the PC fades out behind it -->
+        <Rectangle x:Name="Shade" Grid.RowSpan="2" HorizontalAlignment="Left" IsHitTestVisible="False" />
+
+        <!-- The curves, and the chosen one's editor -->
+        <Grid x:Name="CurvesColumn" Grid.Row="1" HorizontalAlignment="Left" Margin="44,4,0,10" RowSpacing="8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                    <ItemsControl x:Name="Tabs" ItemTemplate="{StaticResource CurveTab}" IsTabStop="False" AutomationProperties.Name="Curves">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="10" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+                <DropDownButton Grid.Column="1" VerticalAlignment="Top" Margin="0,6,0,0" AutomationProperties.Name="New curve" ToolTipService.ToolTip="New curve">
+                    <FontIcon Glyph="&#xE710;" FontSize="13" />
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="Graph (temperature → %)" Tag="Graph" Click="New_Click" />
+                            <MenuFlyoutItem Text="Mix (combine curves)" Tag="Mix" Click="New_Click" />
+                            <MenuFlyoutItem Text="Flat (fixed %)" Tag="Flat" Click="New_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnSpacing="6">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="SourceBox" MinWidth="200" HorizontalAlignment="Left" DisplayMemberPath="Label" SelectionChanged="SourceBox_SelectionChanged"
+                          AutomationProperties.Name="Temperature" ToolTipService.ToolTip="The temperature this curve goes by" />
+                <ComboBox x:Name="MixBox" MinWidth="150" HorizontalAlignment="Left" SelectionChanged="MixBox_SelectionChanged" Visibility="Collapsed" AutomationProperties.Name="Combine with" ToolTipService.ToolTip="How the input curves are combined">
+                    <x:String>Max</x:String>
+                    <x:String>Min</x:String>
+                    <x:String>Average</x:String>
+                </ComboBox>
+                <!-- Reshape this curve like a preset (undoable) -->
+                <DropDownButton x:Name="ShapeButton" Grid.Column="1" Content="Shape" AutomationProperties.Name="Shape this curve" ToolTipService.ToolTip="Give this curve a ready-made shape for its sensor. Undo takes it back.">
+                    <DropDownButton.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="Silent" Tag="Silent" Click="ShapeCurve_Click" />
+                            <MenuFlyoutItem Text="Balanced" Tag="Balanced" Click="ShapeCurve_Click" />
+                            <MenuFlyoutItem Text="Performance" Tag="Performance" Click="ShapeCurve_Click" />
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <DropDownButton x:Name="TuningButton" Grid.Column="2" Content="Tuning" ToolTipService.ToolTip="How soon the curve reacts">
+                    <DropDownButton.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <StackPanel Spacing="12" Width="230">
+                                <NumberBox x:Name="DeadbandBox" Header="Deadband °C" Minimum="0" Maximum="20" SpinButtonPlacementMode="Inline" ValueChanged="Tuning_ValueChanged" />
+                                <TextBlock Text="Temperature changes smaller than this are ignored." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                                <NumberBox x:Name="ResponseBox" Header="Response s" Minimum="0" Maximum="60" SpinButtonPlacementMode="Inline" ValueChanged="Tuning_ValueChanged" />
+                                <TextBlock Text="A change must last this long before the fans react." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <!-- The same points as numbers: exact values, and another keyboard way to edit a curve -->
+                <DropDownButton x:Name="PointsButton" Grid.Column="3" Content="Points" AutomationProperties.Name="Points as numbers" ToolTipService.ToolTip="The curve's points as numbers">
+                    <DropDownButton.Flyout>
+                        <Flyout Placement="BottomEdgeAlignedRight">
+                            <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+                                <StackPanel Spacing="8">
+                                    <StackPanel x:Name="PointRows" Spacing="6" />
+                                    <Button Content="Add a point" Click="AddPoint_Click" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <Button x:Name="CurveMenu" Grid.Column="4" AutomationProperties.Name="Curve actions" ToolTipService.ToolTip="Rename or delete this curve" VerticalAlignment="Stretch">
                     <FontIcon Glyph="&#xE712;" FontSize="14" />
                     <Button.Flyout>
-                        <MenuFlyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                            <MenuFlyoutItem Text="Rename curve…" Click="Rename_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE8AC;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                            <MenuFlyoutItem Text="Delete curve" Click="Delete_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE74D;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
+                        </MenuFlyout>
+                    </Button.Flyout>
+                </Button>
+            </Grid>
+
+            <c:CurveEditor x:Name="Editor" Grid.Row="2" />
+
+            <ScrollViewer x:Name="MixPanel" Grid.Row="2" VerticalScrollBarVisibility="Auto" Visibility="Collapsed">
+                <StackPanel Spacing="4" Margin="0,8,0,0">
+                    <TextBlock Text="Curves to combine" FontSize="16" FontWeight="SemiBold" />
+                    <TextBlock Text="Max follows whichever asks for the most, so one hot part is enough to speed the fans up." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <ItemsControl x:Name="MixInputs" IsTabStop="False" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel x:Name="FlatPanel" Grid.Row="2" Spacing="8" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Left" Width="420">
+                <TextBlock x:Name="FlatText" Style="{StaticResource Figure}" FontSize="76" LineHeight="80" CharacterSpacing="-45" />
+                <Slider x:Name="FlatSlider" Minimum="0" Maximum="100" StepFrequency="1" ValueChanged="FlatSlider_ValueChanged" AutomationProperties.Name="Fixed speed of this curve, in percent" />
+            </StackPanel>
+
+            <StackPanel x:Name="Empty" Grid.Row="2" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed">
+                <FontIcon Glyph="&#xE9D9;" FontSize="40" Opacity="0.5" />
+                <TextBlock Text="No curves yet. Set them up in one step, make one, or bring over your FanControl setup." Foreground="{ThemeResource Muted}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="420" />
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <Button x:Name="SetupButton" Content="Set up cooling…" Style="{StaticResource AccentButtonStyle}" Click="Setup_Click" />
+                    <Button x:Name="ImportButton" Content="Import FanControl setup" Click="Import_Click" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- The selected fan -->
+        <Border x:Name="FanCard" Grid.Row="1" HorizontalAlignment="Right" Background="{ThemeResource Back}" BorderBrush="{ThemeResource Rule}" BorderThickness="1,0,0,0" Padding="20,4,24,0" Visibility="Collapsed">
+            <Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,0">
+                    <ContentControl x:Name="FanHost" ContentTemplate="{StaticResource FanPanel}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" IsTabStop="False" Margin="0,4,0,16" />
+                </ScrollViewer>
+                <Button Style="{StaticResource Plain}" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseFan_Click" Padding="8" Margin="0,0,8,0" AutomationProperties.Name="Close fan settings" ToolTipService.ToolTip="Close">
+                    <FontIcon Glyph="&#xE711;" FontSize="12" />
+                </Button>
+            </Grid>
+        </Border>
+
+        <!-- Every fan, over the history -->
+        <Border x:Name="Tray" Grid.Row="2" Background="{ThemeResource Band}">
+            <Grid>
+                <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Padding="30,0">
+                    <ItemsControl x:Name="Strips" ItemTemplate="{StaticResource FanStrip}" IsTabStop="False" HorizontalAlignment="Left" AutomationProperties.Name="Fans">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><p:EvenRow /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ScrollViewer>
+                <TextBlock x:Name="NoFans" Text="No fans found. Rescan looks again." Foreground="{ThemeResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+            </Grid>
+        </Border>
+
+        <!-- Every temperature, to rename (the Sensors view) -->
+        <Grid x:Name="SensorsHost" Grid.RowSpan="3" Padding="44,68,44,0" Background="{ThemeResource Back}" Visibility="Collapsed">
+            <Frame x:Name="SensorsFrame" />
+        </Grid>
+
+        <Grid Grid.Row="3" Padding="44,0,44,0" Background="{ThemeResource Back}" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <!-- Cooling profiles: Quiet, Gaming, each its own curves and fan settings -->
+                <TextBlock Text="Profile" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,4,0" />
+                <ComboBox x:Name="ProfileBox" Width="170" SelectionChanged="ProfileBox_SelectionChanged" AutomationProperties.Name="Cooling profile"
+                          ToolTipService.ToolTip="Cooling profile: its own curves and fan settings. Also switchable from the tray." />
+                <Button Style="{StaticResource Plain}" ToolTipService.ToolTip="Profile actions" AutomationProperties.Name="Cooling profile actions">
+                    <FontIcon Glyph="&#xE712;" FontSize="14" />
+                    <Button.Flyout>
+                        <MenuFlyout Placement="TopEdgeAlignedLeft">
                             <MenuFlyoutItem Text="New profile (copy of this one)" Click="NewProfile_Click"><MenuFlyoutItem.Icon><FontIcon Glyph="&#xE710;" /></MenuFlyoutItem.Icon></MenuFlyoutItem>
                             <MenuFlyoutSubItem Text="New profile from a preset">
                                 <MenuFlyoutSubItem.Icon><FontIcon Glyph="&#xE9D9;" /></MenuFlyoutSubItem.Icon>
@@ -164,7 +420,7 @@
                         </MenuFlyout>
                     </Button.Flyout>
                 </Button>
-                <Button Click="Rescan_Click" AutomationProperties.Name="Rescan"
+                <Button Style="{StaticResource Plain}" Click="Rescan_Click" AutomationProperties.Name="Rescan"
                         ToolTipService.ToolTip="Look for fans and sensors again. Fans go back to their own control for the few seconds this takes.">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE72C;" FontSize="14" />
@@ -172,140 +428,11 @@
                     </StackPanel>
                 </Button>
             </StackPanel>
-        </Grid>
-
-        <!-- Every temperature, to rename (the Sensors view) -->
-        <Frame x:Name="SensorsFrame" Grid.Row="1" Grid.ColumnSpan="3" Visibility="Collapsed" />
-
-        <!-- Curves with their fans -->
-        <Grid x:Name="CurvesColumn" Grid.Row="1" RowSpacing="10">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <ScrollViewer x:Name="GroupsScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
-                <ItemsRepeater x:Name="Groups" ItemTemplate="{StaticResource GroupCard}">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Spacing="10" />
-                    </ItemsRepeater.Layout>
-                </ItemsRepeater>
-            </ScrollViewer>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8">
-                <DropDownButton Content="New curve">
-                    <DropDownButton.Flyout>
-                        <MenuFlyout Placement="Top">
-                            <MenuFlyoutItem Text="Graph (temperature → %)" Tag="Graph" Click="New_Click" />
-                            <MenuFlyoutItem Text="Mix (combine curves)" Tag="Mix" Click="New_Click" />
-                            <MenuFlyoutItem Text="Flat (fixed %)" Tag="Flat" Click="New_Click" />
-                        </MenuFlyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-                <Button x:Name="DeleteButton" Click="Delete_Click" ToolTipService.ToolTip="Delete curve" AutomationProperties.Name="Delete curve">
-                    <FontIcon Glyph="&#xE74D;" FontSize="14" />
-                </Button>
+            <TextBlock x:Name="Hint" Grid.Column="1" Style="{StaticResource Caption}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <RadioButton x:Name="CurvesView" GroupName="CoolingView" Style="{StaticResource Seg}" Content="Curves" Checked="View_Checked" />
+                <RadioButton x:Name="SensorsView" GroupName="CoolingView" Style="{StaticResource Seg}" Content="Sensors" Checked="View_Checked" />
             </StackPanel>
         </Grid>
-
-        <!-- The selected curve -->
-        <Border x:Name="EditorCard" Grid.Row="1" Grid.Column="1" Style="{StaticResource Card}" Padding="22">
-            <Grid RowSpacing="16">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid ColumnSpacing="16" SizeChanged="EditorHeader_SizeChanged">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="2*" MinWidth="110" />
-                        <ColumnDefinition Width="3*" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <!-- Reshape this curve like a preset (undoable) -->
-                    <DropDownButton x:Name="ShapeButton" Grid.Column="4" Content="Shape" VerticalAlignment="Bottom"
-                                    AutomationProperties.Name="Shape this curve" ToolTipService.ToolTip="Give this curve a ready-made shape for its sensor. Undo takes it back.">
-                        <DropDownButton.Flyout>
-                            <MenuFlyout Placement="BottomEdgeAlignedRight">
-                                <MenuFlyoutItem Text="Silent" Tag="Silent" Click="ShapeCurve_Click" />
-                                <MenuFlyoutItem Text="Balanced" Tag="Balanced" Click="ShapeCurve_Click" />
-                                <MenuFlyoutItem Text="Performance" Tag="Performance" Click="ShapeCurve_Click" />
-                            </MenuFlyout>
-                        </DropDownButton.Flyout>
-                    </DropDownButton>
-                    <TextBox x:Name="NameBox" Header="Name" LostFocus="NameBox_LostFocus" />
-                    <ComboBox x:Name="SourceBox" Grid.Column="1" Header="Temperature" HorizontalAlignment="Stretch" DisplayMemberPath="Label" SelectionChanged="SourceBox_SelectionChanged" />
-                    <NumberBox x:Name="DeadbandBox" Grid.Column="2" Header="Deadband °C" Minimum="0" Maximum="20" SpinButtonPlacementMode="Compact" ValueChanged="Tuning_ValueChanged" ToolTipService.ToolTip="Ignore temperature changes smaller than this" />
-                    <NumberBox x:Name="ResponseBox" Grid.Column="3" Header="Response s" Minimum="0" Maximum="60" SpinButtonPlacementMode="Compact" ValueChanged="Tuning_ValueChanged" ToolTipService.ToolTip="A change must last this long before fans react" />
-                    <ComboBox x:Name="MixBox" Grid.Column="1" Header="Combine with" HorizontalAlignment="Stretch" SelectionChanged="MixBox_SelectionChanged" Visibility="Collapsed">
-                        <x:String>Max</x:String>
-                        <x:String>Min</x:String>
-                        <x:String>Average</x:String>
-                    </ComboBox>
-                </Grid>
-
-                <c:CurveEditor x:Name="Editor" Grid.Row="1" />
-
-                <!-- The same points as numbers: exact values, and the keyboard way to edit a curve -->
-                <Expander x:Name="PointsExpander" Grid.Row="2" Header="Points as numbers" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
-                    <StackPanel Spacing="8">
-                        <StackPanel x:Name="PointRows" Spacing="6" />
-                        <Button Click="AddPoint_Click" AutomationProperties.Name="Add a point">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <FontIcon Glyph="&#xE710;" FontSize="12" />
-                                <TextBlock Text="Add a point" />
-                            </StackPanel>
-                        </Button>
-                    </StackPanel>
-                </Expander>
-
-                <StackPanel x:Name="MixPanel" Grid.Row="1" Spacing="8" Visibility="Collapsed">
-                    <TextBlock Text="INPUT CURVES" Style="{StaticResource Caption}" />
-                    <ItemsControl x:Name="MixInputs" />
-                </StackPanel>
-
-                <StackPanel x:Name="FlatPanel" Grid.Row="1" Spacing="8" Visibility="Collapsed" VerticalAlignment="Center" MaxWidth="520">
-                    <TextBlock x:Name="FlatText" FontSize="56" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{StaticResource AccentGradient}" />
-                    <Slider x:Name="FlatSlider" Minimum="0" Maximum="100" StepFrequency="1" ValueChanged="FlatSlider_ValueChanged" />
-                </StackPanel>
-
-                <StackPanel x:Name="Empty" Grid.RowSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="8" Visibility="Collapsed">
-                    <FontIcon Glyph="&#xE9D9;" FontSize="40" Opacity="0.5" />
-                    <TextBlock Text="No curves yet. Set them up in one step, make one, or bring over your FanControl setup." Opacity="0.7" HorizontalAlignment="Center" />
-                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,8,0,0">
-                        <Button x:Name="SetupButton" Content="Set up cooling…" Style="{StaticResource AccentButtonStyle}" Click="Setup_Click" />
-                        <Button x:Name="ImportButton" Content="Import FanControl setup" Click="Import_Click" />
-                    </StackPanel>
-                </StackPanel>
-            </Grid>
-        </Border>
-
-        <!-- The selected fan -->
-        <Border x:Name="FanCard" Grid.Row="1" Grid.Column="2" Style="{StaticResource Card}" Padding="18" Visibility="Collapsed">
-            <Grid>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
-                    <ContentControl x:Name="FanHost" ContentTemplate="{StaticResource FanPanel}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" Margin="0,28,0,0" />
-                </ScrollViewer>
-                <Button HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseFan_Click" Padding="6" Background="Transparent" BorderThickness="0"
-                        AutomationProperties.Name="Close fan settings" ToolTipService.ToolTip="Close">
-                    <FontIcon Glyph="&#xE711;" FontSize="12" />
-                </Button>
-            </Grid>
-        </Border>
-
-        <!-- The fan being dragged, under the pointer -->
-        <Canvas x:Name="DragLayer" Grid.RowSpan="2" Grid.ColumnSpan="3" IsHitTestVisible="False">
-            <Border x:Name="DragGhost" Visibility="Collapsed" CornerRadius="8" Padding="12,8" Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
-                    BorderBrush="{StaticResource AccentGradient}" BorderThickness="2">
-                <StackPanel>
-                    <TextBlock x:Name="DragGhostName" FontWeight="SemiBold" />
-                    <TextBlock x:Name="DragGhostHint" Style="{StaticResource Caption}" />
-                </StackPanel>
-            </Border>
-        </Canvas>
     </Grid>
 </Page>

@@ -413,10 +413,9 @@ public sealed partial class OverviewPage : Page
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(40) });
-            grid.Children.Add(new FontIcon { Glyph = new CurveGroup(def).Glyph, FontSize = 16, Foreground = (Brush)Application.Current.Resources["AccentBrush"] });
             var detail = new TextBlock { Style = (Style)Application.Current.Resources["Caption"], TextTrimming = TextTrimming.CharacterEllipsis };
             var names = new StackPanel { Children = { new TextBlock { Text = def.Name, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, detail } };
-            Grid.SetColumn(names, 1);
+            Grid.SetColumnSpan(names, 2);
             grid.Children.Add(names);
             var bar = new ScaleTransform();
             var track = new Grid { Height = 4, CornerRadius = new CornerRadius(2), VerticalAlignment = VerticalAlignment.Center, Background = (Brush)Application.Current.Resources["Rule"] };

@@ -20,8 +20,8 @@ namespace RigControl.Controls;
 public sealed class KeyboardView : Grid
 {
     static readonly Brush Clear = new SolidColorBrush(Colors.Transparent), Face = new SolidColorBrush(Color.FromArgb(28, 255, 255, 255)),
-        Depth = new SolidColorBrush(Color.FromArgb(110, 124, 92, 255)), Edge = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
-        Picked = new SolidColorBrush(Color.FromArgb(255, 0, 212, 255));
+        Depth = new SolidColorBrush(Color.FromArgb(56, 243, 242, 238)), Edge = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)),
+        Picked = new SolidColorBrush(Color.FromArgb(255, 243, 242, 238));
 
     sealed record Key(KeyCap Cap, ToggleButton Button, Border Fill, TextBlock Mm, FrameworkElement Dot);
 
