@@ -86,6 +86,9 @@ public sealed class Stage : SwapChainPanel
     internal Dictionary<string, string> LightAt { get; private set; } = [];
     internal HashSet<string> LightGuessed { get; private set; } = [];
 
+    /// <summary>One device in place of the PC (Devices): its lighting's key or its own, and what it's drawn as.</summary>
+    internal (string Key, RgbDeviceType Type)? Alone { get; set { if (field == value) return; field = value; Remodel(); } }
+
     /// <summary>The fan to pick out, or several with | between: the others fade back.</summary>
     public string? Lit { get; set { if (field == value) return; field = value; Push(); } }
 
@@ -273,6 +276,15 @@ public sealed class Stage : SwapChainPanel
 
     public void Remodel()
     {
+        if (Alone is { } one)
+        {
+            var target = App.Instance!.Lighting.Targets.FirstOrDefault(t => t.Key == one.Key); var name = $"alone {one} {target?.LedCount}";
+            if (name == _modelIs) return;
+            _modelIs = name; Model = new(one.Key, one.Type);
+            LitMap light = new(target is null ? [] : [Own(PcModel.DeskRow, target, Enumerable.Range(0, target.LedCount), true)], () => App.Instance!.Config.Lighting.Enabled ? App.Instance.Lighting.Frames : null);
+            if (_view != null) (_view.Model, _view.Map) = (Model, light);
+            Push(); Arranged?.Invoke(); return;
+        }
         var saved = Trying ?? App.Instance!.Config.Pc; var layout = Resolve(saved, out var guessed);
         foreach (var id in layout.Fans.Keys.Where(id => !Here(id)).ToList()) layout.Fans.Remove(id);
         List<string> waiting = [.. layout.Fans.Where(f => f.Value.Count == 0 && saved?.Fans.GetValueOrDefault(f.Key) is not [PcLayout.Off]).Select(f => f.Key)];
@@ -320,16 +332,19 @@ public sealed class Stage : SwapChainPanel
     LitMap Map()
     {
         var app = App.Instance!; var targets = app.Lighting.Targets; var rows = new List<LitRow>();
-        int[] Order(IRgbTarget t, IEnumerable<int> leds) => t.Type is RgbDeviceType.Keyboard or RgbDeviceType.Keypad or RgbDeviceType.Laptop ? [.. leds.OrderBy(i => t.LedX[i])] : [.. leds]; // from left to right
         foreach (var at in Pieces.GroupBy(p => LightAt[p.Id] == LightMap.Desk ? "desk:" + p.Key : LightAt[p.Id]))
         {
             int desk = Array.FindIndex(Model.Desk, d => "desk:" + d.Key == at.Key), fan = Array.FindIndex(Model.Fans, f => f.Id == at.Key), row = desk >= 0 ? PcModel.DeskRow + desk : at.Key == "gpu" || fan < 0 ? PcModel.RowOf(at.Key) : PcModel.FanRow + fan;
             if (row == 0 || targets.FirstOrDefault(t => t.Key == at.First().Key) is not { } target) continue;
-            bool flat = target.Type is RgbDeviceType.Keyboard or RgbDeviceType.Keypad or RgbDeviceType.Laptop or RgbDeviceType.Monitor or RgbDeviceType.Gamepad;
-            rows.Add(new(row, target.Key, Order(target, at.Where(p => p.Key == target.Key).SelectMany(p => Enumerable.Range(p.Start, p.Count))), desk >= 0 ? !flat : row >= PcModel.FanRow || row == PcModel.RowOf("pump")));
+            rows.Add(Own(row, target, at.Where(p => p.Key == target.Key).SelectMany(p => Enumerable.Range(p.Start, p.Count)), desk >= 0 || row >= PcModel.FanRow || row == PcModel.RowOf("pump")));
         }
         return new([.. rows], () => app.Config.Lighting.Enabled ? app.Lighting.Frames : null);
     }
+
+    /// <summary>A part's LEDs: from left to right on something flat, else around it if it's round.</summary>
+    static LitRow Own(int row, IRgbTarget t, IEnumerable<int> leds, bool round) =>
+        new(row, t.Key, t.Type is RgbDeviceType.Keyboard or RgbDeviceType.Keypad or RgbDeviceType.Laptop ? [.. leds.OrderBy(i => t.LedX[i])] : [.. leds],
+            round && t.Type is not (RgbDeviceType.Keyboard or RgbDeviceType.Keypad or RgbDeviceType.Laptop or RgbDeviceType.Monitor or RgbDeviceType.Gamepad));
 
     void ShowBand()
     {
@@ -365,6 +380,20 @@ static class Shots
     {
         var at = m.Corners().ToList(); foreach (var (place, lo, hi) in m.Parts) if (place.StartsWith("desk:")) foreach (var x in (float[])[lo.X, hi.X]) foreach (var y in (float[])[lo.Y, hi.Y]) foreach (var z in (float[])[lo.Z, hi.Z]) at.Add(new(x, y, z));
         return Fit(new(-11, 27, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, m.Center), at, w, h, free.Y, free.W, free.Z - free.X);
+    }
+
+    /// <summary>One device, turned towards the part that's being set.</summary>
+    public static Shot Device(PcModel m, RgbDeviceType type, string? part, float w, float h, Vector4 free)
+    {
+        var (pitch, yaw) = (type, part) switch
+        {
+            (RgbDeviceType.Mouse, "side") => (-22f, 66f), (RgbDeviceType.Mouse, "sensor") => (24f, 30f), (RgbDeviceType.Mouse, "wheel" or "dpi" or "cable") => (-52f, 14f), (RgbDeviceType.Mouse, "light") => (-13f, 48f), (RgbDeviceType.Mouse, "power") => (-34f, -30f), (RgbDeviceType.Mouse, _) => (-36f, 30f),
+            (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, "keys") => (-56f, 6f), (RgbDeviceType.Keyboard, "screen") => (-44f, -30f), (RgbDeviceType.Keyboard, "light") => (-36f, 34f), (RgbDeviceType.Keyboard or RgbDeviceType.Keypad, _) => (-36f, 20f),
+            (RgbDeviceType.Headset, "sound") => (-5f, -52f), (RgbDeviceType.Headset, "mic") => (-6f, 44f), (RgbDeviceType.Headset, "power") => (-24f, 26f), (RgbDeviceType.Laptop, "screen") => (-8f, 12f), (RgbDeviceType.Laptop, _) => (-26f, 24f),
+            (RgbDeviceType.Gamepad, "left trigger") => (-24f, 140f), (RgbDeviceType.Gamepad, "right trigger") => (-24f, 220f), (RgbDeviceType.Gamepad, _) => (-46f, 20f), (RgbDeviceType.Mousemat, _) => (-40f, 24f), (_, "screen" or "dial") => (-6f, 8f), _ => (-12f, 26f),
+        };
+        var s = Desk.Size(type); var at = new List<Vector3>(); foreach (int x in (int[])[-1, 1]) foreach (int y in (int[])[0, 1]) foreach (int z in (int[])[-1, 1]) at.Add(new(x * s.X / 2, -y * s.Y, z * s.Z / 2));
+        return Fit(new(pitch, yaw, ((free.X + free.Z) / 2 - w / 2) / w, 0, 0, m.Center), at, w, h, free.Y, free.W, free.Z - free.X, 1350);
     }
 
     static Shot Fit(Shot s, IEnumerable<Vector3> of, float w, float h, float top, float bottom, float widest, float nearest = 300)

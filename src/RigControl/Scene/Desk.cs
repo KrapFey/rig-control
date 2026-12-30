@@ -41,11 +41,14 @@ static class Desk
     /// <summary>The parts that settings are about, for the lines and the camera.</summary>
     public static IReadOnlyDictionary<string, Vector3> Parts(RgbDeviceType t) => t switch
     {
-        RgbDeviceType.Mouse => new Dictionary<string, Vector3> { ["left"] = new(-20, -36, -46), ["right"] = new(20, -36, -46), ["wheel"] = new(0, -46, -36), ["dpi"] = new(0, -49, -6), ["side"] = new(-39, -24, -4), ["sensor"] = new(0, 0, -4), ["light"] = new(-34, -6, 44), ["power"] = new(10, -44, 34) },
-        RgbDeviceType.Keyboard or RgbDeviceType.Keypad => new Dictionary<string, Vector3> { ["keys"] = new(-Size(t).X * .2f, -24, 4), ["screen"] = new(Size(t).X * .5f - 38, -26, -66), ["light"] = new(-Size(t).X * .36f, -20, 60), ["power"] = new(Size(t).X * .3f, -16, -82) },
+        RgbDeviceType.Mouse => new Dictionary<string, Vector3> { ["left"] = new(-20, -36, -46), ["right"] = new(20, -36, -46), ["wheel"] = new(0, -46, -36), ["dpi"] = new(0, -49, -6), ["side"] = new(-39, -24, -4), ["sensor"] = new(0, 0, -4), ["light"] = new(-34, -6, 44), ["power"] = new(10, -44, 34), ["cable"] = new(0, -20, -68) },
+        RgbDeviceType.Keyboard or RgbDeviceType.Keypad => new Dictionary<string, Vector3> { ["keys"] = new(-Size(t).X * .2f, -24, 4), ["screen"] = new(Size(t).X * .5f - 38, -26, -66), ["light"] = new(-Size(t).X * .36f, -20, 60), ["power"] = new(Size(t).X * .3f, -16, -82), ["cable"] = new(Size(t).X * .12f, -16, -84) },
         RgbDeviceType.Headset or RgbDeviceType.HeadsetStand => new Dictionary<string, Vector3> { ["sound"] = new(86, -104, 0), ["mic"] = new(-58, -46, 52), ["power"] = new(0, -250, 0), ["light"] = new(-86, -104, 0) },
-        RgbDeviceType.Microphone => new Dictionary<string, Vector3> { ["mic"] = new(0, -176, 26), ["gain"] = new(0, -104, 28), ["light"] = new(20, -124, 20), ["power"] = new(0, -14, 30) },
-        RgbDeviceType.Laptop => new Dictionary<string, Vector3> { ["screen"] = new(0, -140, -86), ["keys"] = new(0, -14, 0), ["light"] = new(-90, -14, 10), ["power"] = new(150, -8, 60) },
+        RgbDeviceType.Microphone => new Dictionary<string, Vector3> { ["mic"] = new(0, -176, 26), ["dial"] = new(0, -96, 36), ["sound"] = new(18, -78, 20), ["light"] = new(20, -124, 20), ["power"] = new(0, -14, 30) },
+        RgbDeviceType.Laptop => new Dictionary<string, Vector3> { ["screen"] = new(0, -140, -86), ["keys"] = new(0, -14, 0), ["light"] = new(-90, -14, 10), ["power"] = new(150, -8, 60), ["cpu"] = new(-40, -17, -36), ["fans"] = new(-158, -8, -60) },
+        RgbDeviceType.Gamepad => new Dictionary<string, Vector3> { ["sticks"] = new(34, -50, 16), ["keys"] = new(62, -41, -18), ["side"] = new(62, -41, -18), ["left trigger"] = new(-62, -24, -52), ["right trigger"] = new(62, -24, -52), ["dpad"] = new(-62, -42, -18), ["cable"] = new(0, -26, -56), ["motor"] = new(-66, -14, 40), ["light"] = new(0, -41, -22), ["power"] = new(0, -34, 34) },
+        RgbDeviceType.Monitor => new Dictionary<string, Vector3> { ["screen"] = new(-60, -190, 10), ["sound"] = new(120, -70, 9), ["light"] = new(0, -60, 10), ["power"] = new(150, -62, 9) },
+        RgbDeviceType.Speaker => new Dictionary<string, Vector3> { ["sound"] = new(0, -62, 56), ["light"] = new(0, -138, 56), ["power"] = new(40, -8, 52) },
         _ => new Dictionary<string, Vector3> { ["light"] = new(0, -Size(t).Y * .6f, Size(t).Z * .4f), ["power"] = new(0, -Size(t).Y * .3f, Size(t).Z * .4f) },
     };
 
@@ -119,7 +122,7 @@ static class Desk
     {
         static float W(float t) => .8f + .2f * MathF.Pow(MathF.Abs(t * 2 - 1), 1.6f) - .55f * MathF.Pow(Math.Max(0, t - .72f) / .28f, 2.2f) - .3f * MathF.Pow(Math.Max(0, .1f - t) / .1f, 2);
         static float H(float t) => .52f + .48f * MathF.Sin(MathF.Pow(t, .86f) * MathF.PI * .86f + .16f) - .3f * MathF.Pow(Math.Max(0, t - .86f) / .14f, 2);
-        int g = m.V.Count; m.Box(0, -2.4f, 2, 72, 3, 124, 0xffffff, 1.2f, true); m.Round(g, Vector3.Zero, flat: true); // light around its foot
+        int g = m.V.Count; m.Loft(143, 83, 5, W, H, (_, _) => 0xffffff, 40, 24, glow: true); m.Round(g, Vector3.Zero, flat: true); // light around its foot
         m.Loft(140, 78, 46, W, H, (t, a) =>
         {
             float across = MathF.Abs(a - .5f);

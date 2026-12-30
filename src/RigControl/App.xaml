@@ -152,6 +152,37 @@
                     </Setter.Value>
                 </Setter>
             </Style>
+            <!-- A line in a list (lights, devices): a line at its left, bright for the chosen one -->
+            <Style x:Key="ListRow" TargetType="RadioButton">
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Grid x:Name="Bd" Background="Transparent" CornerRadius="0,8,8,0">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Hover}" /></VisualState.Setters></VisualState>
+                                        <VisualState x:Name="Pressed"><VisualState.Setters><Setter Target="Bd.Background" Value="{ThemeResource Rule}" /></VisualState.Setters></VisualState>
+                                        <VisualState x:Name="Disabled" />
+                                    </VisualStateGroup>
+                                    <VisualStateGroup x:Name="CheckStates">
+                                        <VisualState x:Name="Unchecked" />
+                                        <VisualState x:Name="Checked"><VisualState.Setters><Setter Target="Line.Background" Value="{ThemeResource Ink}" /><Setter Target="Cp.Opacity" Value="1" /></VisualState.Setters></VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Border x:Name="Line" Width="2" HorizontalAlignment="Left" Background="{ThemeResource Strong}">
+                                    <Border.BackgroundTransition><BrushTransition Duration="0:0:0.2" /></Border.BackgroundTransition>
+                                </Border>
+                                <ContentPresenter x:Name="Cp" Content="{TemplateBinding Content}" Margin="{TemplateBinding Padding}" Opacity="0.8" HorizontalContentAlignment="Stretch" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <!-- The large readings -->
             <Style x:Key="Figure" TargetType="TextBlock">
                 <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI" />

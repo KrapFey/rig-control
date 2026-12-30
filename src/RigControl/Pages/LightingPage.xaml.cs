@@ -142,7 +142,9 @@ public sealed partial class LightingPage : Page, IKeepsPlace
         var at = (_only ? key[Only.Length..] : key).Split('\n'); (_key, _zone) = (at[0], at.ElementAtOrDefault(1));
         if (!_only) return;
         Foot.Visibility = Hud.Visibility = Visibility.Collapsed; FootRow.Height = new(0); ListScroll.Margin = new(0); ListScroll.Width = double.NaN; ListScroll.HorizontalAlignment = HorizontalAlignment.Stretch;
-        Tray.CornerRadius = new(10); Tray.Padding = new(20, 14, 20, 0);
+        // beside the device it's narrow: the settings go under each other
+        Controls.Orientation = Orientation.Vertical; Controls.Spacing = 18; AboutColumn.Width = new(0); TrayRow.Height = GridLength.Auto; Root.RowDefinitions[0].Height = GridLength.Auto; Grid.SetColumnSpan(About, 2); Grid.SetRowSpan(About, 1); Grid.SetRowSpan(Settings, 1); Grid.SetRow(Settings, 1); Settings.Margin = new(0, 16, 0, 0); Grid.SetColumn(Settings, 0); Grid.SetColumnSpan(Settings, 2);
+        Tray.Background = null; Tray.Padding = new(0, 18, 0, 0);
     }
 
     /// <summary>What this page did to the PC ends before the next page arranges it.</summary>
@@ -218,7 +220,7 @@ public sealed partial class LightingPage : Page, IKeepsPlace
         if (key is null) { Grid.SetColumnSpan((FrameworkElement)line.Children[0], 2); Grid.SetRow(state, 1); Grid.SetColumnSpan(state, 2); line.RowDefinitions.Add(new()); line.RowDefinitions.Add(new()); state.MaxWidth = double.PositiveInfinity; } else Grid.SetColumn(state, 1);
         var content = new StackPanel { Spacing = small ? 3 : 5, Children = { line } };
         content.Children.Add(new Border { CornerRadius = new(image.Height / 2), Height = image.Height, Child = image });
-        var b = new RadioButton { Style = (Style)Resources["Row"], GroupName = _only ? "OnlyLights" : "Lights", Padding = small ? new(12, 4, 10, 6) : new(14, 5, 10, 8), Content = content };
+        var b = new RadioButton { Style = Res("ListRow"), GroupName = _only ? "OnlyLights" : "Lights", Padding = small ? new(12, 4, 10, 6) : new(14, 5, 10, 8), Content = content };
         b.Checked += (_, _) => { if (!_loading) Open(key, zone); };
         to.Children.Add(b); _rows.Add(new(key, zone, b, state, strip));
     }
@@ -254,7 +256,7 @@ public sealed partial class LightingPage : Page, IKeepsPlace
 
     void Arrange()
     {
-        if (View is not { ActualHeight: > 1 } v || ActualWidth < 1) { AboutColumn.Width = new(_only ? 170 : 214); return; }
+        if (View is not { ActualHeight: > 1 } v || ActualWidth < 1) return;
         TrayRow.Height = new(Math.Max(v.BandHeight, 222)); FootRow.Height = new(v.FooterHeight);
         double w = ActualWidth, h = ActualHeight, foot = v.FooterHeight + TrayRow.Height.Value, left = 34 + ListScroll.Width + 24; Hud.Width = w;
         var places = _key is null ? null : Places(v); v.Picked = places?.ToHashSet();

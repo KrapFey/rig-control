@@ -30,7 +30,7 @@ public sealed partial class MainWindow : Window
         ["Setup"] = typeof(SetupPage), // no tab of its own: it opens from the Overview
     };
     /// <summary>The pages laid over the 3D PC; the others have a plain background.</summary>
-    static readonly HashSet<Type> OnStage = [typeof(OverviewPage), typeof(CoolingPage), typeof(SetupPage), typeof(LightingPage)];
+    static readonly HashSet<Type> OnStage = [typeof(OverviewPage), typeof(CoolingPage), typeof(SetupPage), typeof(LightingPage), typeof(DevicesPage)];
 
     /// <summary>The 3D view behind the pages.</summary>
     public Scene.Stage Stage => View;
@@ -177,12 +177,18 @@ public sealed partial class MainWindow : Window
         var page = Pages[tag];
         if (!force && ContentFrame.CurrentSourcePageType == page) return; // already there (Checked and Click both ask)
         bool stage = OnStage.Contains(page);
-        ContentFrame.Padding = stage ? default : new Thickness(44, 68, 44, 20);
         var parameter = _parameter;
         _parameter = null;
         // The PC's own pages move with the camera (Motion.Enter); the others slide in over the plain background.
         ContentFrame.Navigate(page, parameter, stage || !Motion.On ? new SuppressNavigationTransitionInfo() : new SlideNavigationTransitionInfo { Effect = SlideNavigationTransitionEffect.FromBottom });
         ContentFrame.BackStack.Clear(); // the tabs are the way back
+    }
+
+    /// <summary>Every way to a page comes through here, Back and links inside pages too: only the PC's own pages show the 3D scene.</summary>
+    void ContentFrame_Navigated(object sender, Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        bool stage = OnStage.Contains(e.SourcePageType);
+        ContentFrame.Padding = stage ? default : new Thickness(44, 68, 44, 20);
         Cover.Opacity = stage ? 0 : 1;
         View.Uncovered = stage;
     }

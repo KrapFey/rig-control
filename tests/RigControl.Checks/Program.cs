@@ -1941,6 +1941,9 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
         for (int i = 0; i < 6; i++) for (int j = 0; j < i; j++) crossed |= LabelColumn.Cross(new(100, (float)y[i] + 15), parts[order[i]], new(100, (float)y[j] + 15), parts[order[j]]);
     }
     Check(!crossed, "labels: no two lines cross");
+    var pointless = Demo.Peripherals().SelectMany(p => p.Caps.Extras).Select(x => x.Group).Distinct().Where(g => g != "" && !g.StartsWith("Config", StringComparison.OrdinalIgnoreCase) && DevicePart.Of(g) == "").ToList();
+    Check(pointless.Count == 0, "device parts: every group of settings has one to point at" + string.Concat(pointless.Select(g => ", not " + g)));
+    Check(DevicePart.Of("Left trigger") == "left trigger" && DevicePart.Of("Buttons · kept in the mouse") == "side" && DevicePart.Of("Something new") == "", "device parts: names with more words, and unknown ones");
 }
 
 // --- your PC: guesses by name, the saved layout as it is, and room made on a spot

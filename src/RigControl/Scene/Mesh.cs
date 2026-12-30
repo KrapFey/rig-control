@@ -377,7 +377,7 @@ public sealed class Mesh
     public void Turn(int from, Matrix4x4 by) { var v = CollectionsMarshal.AsSpan(V)[from..]; for (int i = 0; i < v.Length; i++) { v[i].Pos = Vector3.Transform(v[i].Pos, by); v[i].Normal = Vector3.Normalize(Vector3.TransformNormal(v[i].Normal, by)); } }
 
     /// <summary>A rounded body on the floor along z (t 0 at the back to 1 in front): how wide and high it is there, its colour by t and by how far around from the right to the left (0 to 1).</summary>
-    public void Loft(float length, float width, float height, Func<float, float> w, Func<float, float> h, Func<float, float, int> color, int along = 30, int around = 32)
+    public void Loft(float length, float width, float height, Func<float, float> w, Func<float, float> h, Func<float, float, int> color, int along = 30, int around = 32, bool glow = false)
     {
         Vector3 P(float t, float a)
         {
@@ -388,7 +388,7 @@ public sealed class Mesh
         for (int i = 0; i < along; i++) for (int j = 0; j < around; j++)
         {
             float t0 = i / (float)along, t1 = (i + 1f) / along, a0 = j / (float)around, a1 = (j + 1f) / around;
-            Smooth(P(t0, a0), P(t1, a0), P(t1, a1), P(t0, a1), N(t0, a0), N(t1, a0), N(t1, a1), N(t0, a1), C(color((t0 + t1) / 2, (a0 + a1) / 2)));
+            Smooth(P(t0, a0), P(t1, a0), P(t1, a1), P(t0, a1), N(t0, a0), N(t1, a0), N(t1, a1), N(t0, a1), C(color((t0 + t1) / 2, (a0 + a1) / 2), glow));
         }
     }
 

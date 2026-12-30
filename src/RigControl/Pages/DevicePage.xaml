@@ -7,12 +7,17 @@
     Background="Transparent">
 
     <Page.Resources>
+        <Style x:Key="Section" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
         <DataTemplate x:Key="ExtraGroupTemplate" x:DataType="p:ExtraGroup">
-            <StackPanel Spacing="8" Margin="0,0,0,16">
-                <TextBlock Text="{x:Bind Title}" Style="{StaticResource Caption}" />
+            <StackPanel Spacing="10" Margin="0,0,0,18" Tag="{x:Bind Section}">
+                <TextBlock Text="{x:Bind Said}" Style="{StaticResource Section}" />
                 <ItemsControl ItemsSource="{x:Bind Items}">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="310" ItemHeight="78" /></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="236" ItemHeight="78" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="p:ExtraVm">
@@ -33,39 +38,34 @@
                             <StackPanel Spacing="22">
                                 <Grid ColumnSpacing="18">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <Border Width="64" Height="64" CornerRadius="18" Background="{ThemeResource TileBrush}">
-                                        <FontIcon Glyph="{x:Bind Glyph}" FontSize="30" Foreground="{ThemeResource Ink}" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource PageTitle}" Margin="0" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    <StackPanel Spacing="1">
+                                        <TextBlock Text="{x:Bind Name}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                         <TextBlock Text="{x:Bind Source}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Border Grid.Column="2" CornerRadius="14" Padding="12,6" Background="#1AFFFFFF" VerticalAlignment="Center" Visibility="{x:Bind BatteryVisibility, Mode=OneWay}">
-                                        <StackPanel Orientation="Horizontal" Spacing="8">
-                                            <FontIcon Glyph="{x:Bind BatteryGlyph, Mode=OneWay}" FontSize="16" />
-                                            <TextBlock Text="{x:Bind BatteryText, Mode=OneWay}" FontWeight="SemiBold" FontSize="16" />
-                                        </StackPanel>
-                                    </Border>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="0,5,0,0" VerticalAlignment="Top" Visibility="{x:Bind BatteryVisibility, Mode=OneWay}">
+                                        <FontIcon Glyph="{x:Bind BatteryGlyph, Mode=OneWay}" FontSize="16" />
+                                        <TextBlock Text="{x:Bind BatteryText, Mode=OneWay}" FontSize="16" FontWeight="SemiBold" />
+                                    </StackPanel>
                                 </Grid>
-                                <Rectangle Height="1" Fill="#14FFFFFF" />
 
                                 <!-- Configs kept in the device: everything below belongs to the one in use -->
-                                <ItemsControl ItemsSource="{x:Bind ConfigGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" Visibility="{x:Bind ConfigVisibility}" />
+                                <ItemsControl ItemsSource="{x:Bind ConfigGroups, Mode=OneWay}" ItemTemplate="{StaticResource ExtraGroupTemplate}" Visibility="{x:Bind ConfigVisibility}" Margin="0,0,0,-18" />
 
-                                <SelectorBar Loaded="Tabs_Loaded" SelectionChanged="Tabs_SelectionChanged" Visibility="{x:Bind TabsVisibility, Mode=OneWay}" Margin="-12,-24,0,0" />
+                                <ScrollViewer HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Auto" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled" Visibility="{x:Bind TabsVisibility, Mode=OneWay}" Margin="-12,-14,-16,0">
+                                    <SelectorBar Loaded="Tabs_Loaded" SelectionChanged="Tabs_SelectionChanged" />
+                                </ScrollViewer>
 
                                 <StackPanel Spacing="22" Visibility="{x:Bind GeneralTab, Mode=OneWay}">
                                 <!-- Headset -->
-                                <StackPanel Spacing="12" Visibility="{x:Bind HeadsetVisibility}">
+                                <StackPanel Tag="at:sound" Spacing="12" Visibility="{x:Bind HeadsetVisibility}">
                                     <InfoBar IsOpen="{x:Bind HeadsetOff, Mode=OneWay}" IsClosable="False" Severity="Informational"
                                              Message="The headset is off or out of range. Settings apply when it's back." />
                                     <StackPanel Spacing="4" Visibility="{x:Bind ChatmixVisibility}">
                                         <Grid>
-                                            <TextBlock Text="CHAT-MIX · set with the headset's dial" Style="{StaticResource Caption}" />
+                                            <TextBlock Text="Chat-mix, set with the headset's dial" />
                                             <TextBlock Text="{x:Bind ChatmixText, Mode=OneWay}" HorizontalAlignment="Right" Style="{StaticResource Caption}" />
                                         </Grid>
                                         <ProgressBar Minimum="0" Maximum="128" Value="{x:Bind ChatmixValue, Mode=OneWay}" />
@@ -81,7 +81,7 @@
                                             <ColumnDefinition />
                                             <ColumnDefinition />
                                         </Grid.ColumnDefinitions>
-                                        <ComboBox Header="EQ preset" PlaceholderText="Choose… (the headset doesn't report it)" HorizontalAlignment="Stretch" ItemsSource="{x:Bind EqOptions}" SelectedIndex="{x:Bind EqIndex, Mode=OneWay}"
+                                        <ComboBox Header="EQ preset" PlaceholderText="Choose… (not reported)" HorizontalAlignment="Stretch" ItemsSource="{x:Bind EqOptions}" SelectedIndex="{x:Bind EqIndex, Mode=OneWay}"
                                                   Tag="eq" SelectionChanged="HeadsetCombo_SelectionChanged" Visibility="{x:Bind EqVisibility}" />
                                         <ComboBox Grid.Column="1" Header="Noise cancelling" PlaceholderText="Choose…" HorizontalAlignment="Stretch" ItemsSource="{x:Bind AncOptions}" SelectedIndex="{x:Bind AncIndex, Mode=OneWay}"
                                                   Tag="anc" SelectionChanged="HeadsetCombo_SelectionChanged" Visibility="{x:Bind AncVisibility}" />
@@ -93,13 +93,13 @@
                                     </StackPanel>
                                 </StackPanel>
                                 <!-- On-board lighting (VIA keyboards) -->
-                                <StackPanel Spacing="10" Visibility="{x:Bind LightingVisibility}">
-                                    <TextBlock Text="{x:Bind LightingTitle}" Style="{StaticResource Caption}" />
+                                <StackPanel Tag="at:lights" Spacing="10" Visibility="{x:Bind LightingVisibility}">
+                                    <TextBlock Text="{x:Bind LightingTitle}" Style="{StaticResource Section}" />
                                     <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind LightEffectVisibility}">
                                         <Button Width="40" Height="34" Padding="0" Click="{x:Bind EffectPrev}" ToolTipService.ToolTip="Previous effect"><FontIcon Glyph="&#xE76B;" FontSize="12" /></Button>
                                         <TextBlock Text="{x:Bind LightEffectText, Mode=OneWay}" MinWidth="90" TextAlignment="Center" VerticalAlignment="Center" FontWeight="SemiBold" />
                                         <Button Width="40" Height="34" Padding="0" Click="{x:Bind EffectNext}" ToolTipService.ToolTip="Next effect"><FontIcon Glyph="&#xE76C;" FontSize="12" /></Button>
-                                        <TextBlock Text="Effects are numbered by the keyboard's firmware" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                        <TextBlock Text="Numbered by the keyboard's firmware" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="124" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <Grid ColumnSpacing="20">
                                         <Grid.ColumnDefinitions>
@@ -133,7 +133,7 @@
                                 </StackPanel>
 
                                 <!-- Keyboard modes (Razer) -->
-                                <StackPanel Orientation="Horizontal" Spacing="40" Visibility="{x:Bind KeyboardSwitchesVisibility}">
+                                <StackPanel Tag="at:modes" Spacing="12" Visibility="{x:Bind KeyboardSwitchesVisibility}">
                                     <ToggleSwitch Header="F1–F12 do media keys (hold Fn for F-keys)" IsOn="{x:Bind FnSwapOn, Mode=OneWay}"
                                                   Tag="fnswap" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind FnSwapVisibility}" />
                                     <ToggleSwitch Header="Game mode (locks the Windows key)" IsOn="{x:Bind GameModeOn, Mode=OneWay}"
@@ -146,13 +146,13 @@
                                         Tag="backlight" ValueChanged="Slider_ValueChanged" Visibility="{x:Bind BacklightVisibility}" />
 
                                 <!-- Laptop (Razer Blade): performance, boosts, fans, battery care -->
-                                <StackPanel Spacing="12" Visibility="{x:Bind LaptopVisibility}">
-                                    <StackPanel Orientation="Horizontal" Spacing="20">
-                                        <ComboBox Header="Performance" ItemsSource="{x:Bind PerformanceOptions}" SelectedIndex="{x:Bind PerformanceIndex, Mode=OneWay}" MinWidth="160"
+                                <StackPanel Tag="at:performance" Spacing="12" Visibility="{x:Bind LaptopVisibility}">
+                                    <StackPanel Orientation="Horizontal" Spacing="12">
+                                        <ComboBox Header="Performance" ItemsSource="{x:Bind PerformanceOptions}" SelectedIndex="{x:Bind PerformanceIndex, Mode=OneWay}" MinWidth="124"
                                                   Tag="perf" SelectionChanged="HeadsetCombo_SelectionChanged" />
-                                        <ComboBox Header="CPU boost" ItemsSource="{x:Bind CpuBoostOptions}" SelectedIndex="{x:Bind CpuBoostIndex, Mode=OneWay}" MinWidth="140"
+                                        <ComboBox Header="CPU boost" ItemsSource="{x:Bind CpuBoostOptions}" SelectedIndex="{x:Bind CpuBoostIndex, Mode=OneWay}" MinWidth="112"
                                                   Tag="cpuboost" SelectionChanged="HeadsetCombo_SelectionChanged" Visibility="{x:Bind BoostVisibility, Mode=OneWay}" />
-                                        <ComboBox Header="GPU boost" ItemsSource="{x:Bind GpuBoostOptions}" SelectedIndex="{x:Bind GpuBoostIndex, Mode=OneWay}" MinWidth="140"
+                                        <ComboBox Header="GPU boost" ItemsSource="{x:Bind GpuBoostOptions}" SelectedIndex="{x:Bind GpuBoostIndex, Mode=OneWay}" MinWidth="112"
                                                   Tag="gpuboost" SelectionChanged="HeadsetCombo_SelectionChanged" Visibility="{x:Bind BoostVisibility, Mode=OneWay}" />
                                     </StackPanel>
                                     <ToggleSwitch Header="Fixed fan speed (Balanced only; otherwise the laptop sets its fans)" IsOn="{x:Bind FixedFanOn, Mode=OneWay}"
@@ -166,7 +166,7 @@
                                 </StackPanel>
 
                                 <!-- DPI: type it, step it, pick a preset, or drag for big jumps -->
-                                <StackPanel Spacing="10" Visibility="{x:Bind DpiVisibility}">
+                                <StackPanel Tag="at:dpi" Spacing="10" Visibility="{x:Bind DpiVisibility}">
                                     <Grid ColumnSpacing="8">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -174,7 +174,7 @@
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Text="DPI" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <TextBlock Text="DPI" Style="{StaticResource Section}" VerticalAlignment="Center" Margin="0,0,10,0" />
                                         <Button Grid.Column="1" Width="44" Height="42" Padding="0" Click="{x:Bind StepDown}" ToolTipService.ToolTip="−50 DPI">
                                             <FontIcon Glyph="&#xE949;" FontSize="12" />
                                         </Button>
@@ -201,8 +201,9 @@
                                 </StackPanel>
 
                                 <!-- DPI stages -->
-                                <StackPanel Spacing="6" Visibility="{x:Bind StagesVisibility}">
-                                    <TextBlock Text="{x:Bind StagesTitle}" Style="{StaticResource Caption}" />
+                                <StackPanel Tag="at:dpi" Spacing="6" Visibility="{x:Bind StagesVisibility}">
+                                    <TextBlock Text="DPI stages" Style="{StaticResource Section}" />
+                                    <TextBlock Text="{x:Bind StagesTitle}" Style="{StaticResource Caption}" TextWrapping="Wrap" />
                                     <ItemsControl ItemsSource="{x:Bind Stages}">
                                         <ItemsControl.ItemsPanel>
                                             <ItemsPanelTemplate><VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="108" ItemHeight="84" /></ItemsPanelTemplate>
@@ -219,15 +220,15 @@
                                 </StackPanel>
 
                                 <!-- Polling rate -->
-                                <StackPanel Spacing="4" Visibility="{x:Bind PollVisibility}">
-                                    <TextBlock Text="POLLING RATE" Style="{StaticResource Caption}" />
+                                <StackPanel Tag="at:polling" Spacing="4" Visibility="{x:Bind PollVisibility}">
+                                    <TextBlock Text="Polling rate" Style="{StaticResource Section}" Margin="0,0,0,4" />
                                     <ComboBox ItemsSource="{x:Bind PollOptions}" SelectedIndex="{x:Bind PollIndex, Mode=OneWay}" MinWidth="160" SelectionChanged="Poll_SelectionChanged" />
                                 </StackPanel>
 
                                 <!-- Scroll wheel (Razer Basilisk V3) -->
-                                <StackPanel Spacing="4" Visibility="{x:Bind ScrollVisibility}">
-                                    <TextBlock Text="SCROLL WHEEL" Style="{StaticResource Caption}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="40">
+                                <StackPanel Tag="at:wheel" Spacing="4" Visibility="{x:Bind ScrollVisibility}">
+                                    <TextBlock Text="Scroll wheel" Style="{StaticResource Section}" />
+                                    <StackPanel Spacing="10">
                                         <ToggleSwitch Header="Wheel" IsOn="{x:Bind FreeSpinOn, Mode=OneWay}" OnContent="Free spin" OffContent="Tactile"
                                                       Tag="freespin" Toggled="HeadsetToggle_Toggled" Visibility="{x:Bind FreeSpinVisibility}" />
                                         <ToggleSwitch Header="Smart Reel (a fast flick spins it free)" IsOn="{x:Bind SmartReelOn, Mode=OneWay}"
@@ -238,7 +239,7 @@
                                 </StackPanel>
 
                                 <!-- Power -->
-                                <Grid ColumnSpacing="20" Visibility="{x:Bind PowerVisibility}">
+                                <Grid Tag="at:power" ColumnSpacing="20" Visibility="{x:Bind PowerVisibility}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
                                         <ColumnDefinition />
@@ -248,11 +249,12 @@
                                 </Grid>
 
                                 <!-- What the microphone picks up right now, to see what a setting does -->
-                                <StackPanel Spacing="8" Visibility="{x:Bind MeterVisibility}">
-                                    <TextBlock Text="LIVE INPUT · only while this page is open, nothing is recorded" Style="{StaticResource Caption}" />
+                                <StackPanel Tag="at:mic" Spacing="8" Visibility="{x:Bind MeterVisibility}">
+                                    <TextBlock Text="Live input" Style="{StaticResource Section}" />
+                                    <TextBlock Text="Only while this page is open. Nothing is recorded." Style="{StaticResource Caption}" />
                                     <Grid ColumnSpacing="14" MaxWidth="620" HorizontalAlignment="Left">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="420" />
+                                            <ColumnDefinition Width="260" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <Border Height="10" CornerRadius="5" Background="#1AFFFFFF" VerticalAlignment="Center">
@@ -265,7 +267,7 @@
 
                                 <StackPanel Spacing="22" Visibility="{x:Bind KeyTab, Mode=OneWay}">
                                 <!-- Keyboard switches -->
-                                <StackPanel Spacing="8" Visibility="{x:Bind ActuationVisibility}">
+                                <StackPanel Tag="at:keys" Spacing="8" Visibility="{x:Bind ActuationVisibility}">
                                     <Slider Header="{x:Bind ActuationText, Mode=OneWay}" Minimum="0" Maximum="{x:Bind ActuationMax}" StepFrequency="1" TickFrequency="1" TickPlacement="BottomRight"
                                             Value="{x:Bind ActuationIndex, Mode=OneWay}" IsThumbToolTipEnabled="False" Tag="actuation" ValueChanged="Slider_ValueChanged" />
                                     <Grid>
@@ -296,15 +298,13 @@
         </DataTemplate>
     </Page.Resources>
 
-    <!-- Shown beside the list on the Devices page -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,10,0">
-        <StackPanel Spacing="16" Padding="0,0,0,16">
+    <!-- Beside the drawn device on the Devices page -->
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Padding="28,20,28,0">
+        <StackPanel Spacing="16" Padding="0,0,0,28">
             <InfoBar x:Name="Gone" IsOpen="True" Visibility="Collapsed" IsClosable="False" Severity="Informational"
                      Message="This device isn't connected right now. Its settings are kept and applied when it's back." />
-            <Border Style="{StaticResource Card}" Padding="22">
-                <ContentControl x:Name="CardHost" ContentTemplate="{StaticResource FullCard}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" />
-            </Border>
-            <!-- The Lighting tab: this device on the Lighting page -->
+            <ContentControl x:Name="CardHost" ContentTemplate="{StaticResource FullCard}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch" />
+            <!-- The Lighting tab: this device's part of the Lighting page -->
             <Frame x:Name="LightHost" Visibility="Collapsed" />
         </StackPanel>
     </ScrollViewer>

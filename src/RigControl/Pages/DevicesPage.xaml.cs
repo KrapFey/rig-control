@@ -1,6 +1,9 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using RigControl.Core;
+using RigControl.Scene;
+using System.Numerics;
+using Microsoft.UI.Xaml.Automation;
 
 namespace RigControl.Pages;
 
@@ -56,6 +59,8 @@ public sealed class ExtraVm(ExtraSetting setting, Func<int> now, Action<int> set
     public int Index => setting.Choices.Length > 0 ? Now : -1;
     public bool On => Now == 1;
     public double Value => IsSlider ? Now : 0;
+    /// <summary>What it is now, in words.</summary>
+    public string Said => Choices.Length > 0 ? Now >= 0 && Now < Choices.Length ? Choices[Now] : "" : IsSlider ? $"{Now}{setting.Unit}" : On ? "On" : "Off";
     public string SliderText => $"{setting.Label} · {Now}{setting.Unit}";
     public void Pick(int value)
     {
@@ -67,7 +72,14 @@ public sealed class ExtraVm(ExtraSetting setting, Func<int> now, Action<int> set
 }
 
 /// <summary>Extra settings under one heading.</summary>
-public sealed record ExtraGroup(string Title, List<ExtraVm> Items);
+public sealed record ExtraGroup(string Title, List<ExtraVm> Items)
+{
+    public string Section => "at:" + Title;
+    public string Said => Title.Length > 3 && Title == Title.ToUpperInvariant() ? Title[0] + Title[1..].ToLowerInvariant() : Title;
+}
+
+/// <summary>What a label beside the drawn device says: a setting, what it is now, the part it's about, and where to change it.</summary>
+sealed record Topic(string Name, string Value, string Part, string Tab, string Section);
 
 /// <summary>One device's settings. Shows saved values, or what the device reports when nothing is saved.</summary>
 public sealed class PeripheralCard : Observable
@@ -89,11 +101,6 @@ public sealed class PeripheralCard : Observable
     public string Key => _device.Key;
     public string Name => _device.Name;
 
-    bool _current;
-    /// <summary>The device whose settings are open beside the list.</summary>
-    public bool IsCurrent { get => _current; set { if (Set(ref _current, value)) { Raise(nameof(Stroke)); Raise(nameof(StrokeThickness)); } } }
-    public Microsoft.UI.Xaml.Media.Brush Stroke => (Microsoft.UI.Xaml.Media.Brush)Application.Current.Resources[IsCurrent ? "AccentBrush" : "CardStroke"];
-    public Thickness StrokeThickness => new(IsCurrent ? 2 : 1);
     public string Source => $"{_device.Kind} · {_device.Source}";
     /// <summary>One line of what matters now, for the overview tile.</summary>
     public string Vital
@@ -123,6 +130,37 @@ public sealed class PeripheralCard : Observable
     }
 
     public string Glyph => GlyphFor(_device.Kind);
+    /// <summary>The kind of thing it's drawn as.</summary>
+    internal RgbDeviceType Type => _device.Kind switch
+    {
+        "Mouse" => RgbDeviceType.Mouse, "Keyboard" => RgbDeviceType.Keyboard, "Headset" or "Earbuds" => RgbDeviceType.Headset, "Laptop" => RgbDeviceType.Laptop, "Microphone" => RgbDeviceType.Microphone,
+        "Monitor" => RgbDeviceType.Monitor, "Gamepad" => RgbDeviceType.Gamepad, "Speakers" => RgbDeviceType.Speaker, "Mouse mat" => RgbDeviceType.Mousemat, "Headset stand" => RgbDeviceType.HeadsetStand, _ => RgbDeviceType.Unknown,
+    };
+
+
+    /// <summary>What there is to set, for the labels beside the drawn device.</summary>
+    internal List<Topic> Topics()
+    {
+        var all = new List<Topic>(); void Add(string name, string value, string section, string tab = General) => all.Add(new(name, value, DevicePart.Of(section), tab, section));
+        string keys = Tabs.Contains(KeysTab) ? KeysTab : General;
+        if (Caps.Dpi) Add("DPI", DpiText, "dpi");
+        if (PollIndex >= 0) Add("Polling rate", PollOptions[PollIndex], "polling");
+        if (ScrollVisibility == Visibility.Visible) Add("Scroll wheel", Caps.ScrollFreeSpin ? FreeSpinOn ? "Free spin" : "Tactile" : "", "wheel");
+        if (Caps.Sidetone) all.Add(new("Sidetone", $"{SidetoneValue * 100 / 128:0}%", "mic", General, "sound"));
+        if (Caps.EqPresets.Length > 0) Add("EQ preset", EqIndex >= 0 && EqIndex < EqOptions.Count ? EqOptions[EqIndex] : "Not reported", "sound");
+        if (Caps.ActuationMm.Length > 0) Add("Actuation", ActuationKnown ? $"{ActuationMm:0.0} mm" : "Its own", "keys", keys);
+        if (Caps.PerformanceModes.Length > 0 && PerformanceIndex >= 0 && PerformanceIndex < Caps.PerformanceModes.Length) Add("Performance", Caps.PerformanceModes[PerformanceIndex], "performance");
+        if (Caps.FanRpmMax > 0) all.Add(new("Fans", FanRpmVisibility == Visibility.Visible ? $"{FanRpm} rpm" : "Automatic", "fans", General, "performance"));
+        if (Caps.BatteryCare) all.Add(new("Battery care", BatteryCareOn ? "Stops at 80%" : "Off", "power", General, "performance"));
+        if (Caps.Lighting is not null && LightingKey is null) Add("Lighting", $"{LightBrightnessValue:0}%", "lights");
+        foreach (var g in ExtraGroups.Except(ConfigGroups)) if (g.Title != "DRAWING") Add(g.Said.Split(" · ")[0], g.Items.Count == 1 ? g.Items[0].Said : $"{g.Items.Count} settings", g.Title, TabOf(g.Title, g.Items.Count));
+        if (LightingKey is { } light && LightingPage.Cards(App.Instance!.Lighting.Targets).FirstOrDefault(c => c.Key == light) is { } lit) Add("Lighting", lit.Shows, "lights", LightingTab);
+        if (_state.BatteryPercent is int b) all.Add(new("Battery", $"{b}%{(_state.Charging == true ? ", charging" : "")}", "power", General, PowerVisibility == Visibility.Visible ? "power" : HeadsetVisibility == Visibility.Visible ? "sound" : "Power"));
+        return all;
+    }
+    /// <summary>The keyboard's keys are open: they need the room, and are the picture themselves.</summary>
+    internal bool Wide => _split && Caps.Keys.Length > 0 && _tab == KeysTab;
+
     public static string GlyphFor(string kind) => kind switch { "Headset" => "", "Keyboard" => "", "Laptop" => "", "Microphone" => "", "Gamepad" => "", "Webcam" => "", "Monitor" => "", "Speakers" => "", "Earbuds" => "", "Chair" => "", "Stream controller" => "", _ => "" };
     PeripheralCaps Caps => _device.Caps;
 
@@ -210,8 +248,8 @@ public sealed class PeripheralCard : Observable
     }
 
     public Visibility TabsVisibility => Show(Tabs.Count > 0);
-    public Visibility GeneralTab => Show(_tab == General);
-    public Visibility KeyTab => Show(_split && (Caps.Keys.Length > 0 || Caps.ActuationMm.Length > 0) ? _tab == KeysTab : _tab == General);
+    public Visibility GeneralTab => Show(_tab == General && HasGeneral);
+    public Visibility KeyTab => Show((Caps.Keys.Length > 0 || Caps.ActuationMm.Length > 0) && _tab == (_split ? KeysTab : General));
     public bool OnLighting => _tab == LightingTab;
 
     /// <summary>Every setting by name with the tab it's on, for the search box.</summary>
@@ -235,7 +273,7 @@ public sealed class PeripheralCard : Observable
         _extraIds = ExtraIds();
         ArrangeTabs();
         ExtraGroups = [.. Caps.Extras.Where(e => e.Key is null && _state.Extras?.ContainsKey(e.Id) == true).GroupBy(e => e.Group)
-            .Select(g => new ExtraGroup(g.Key.ToUpperInvariant(), [.. g.Select(e => new ExtraVm(e, () => ExtraValue(e.Id), v => SetExtra(e.Id, v)))]))];
+            .Select(g => new ExtraGroup(g.Key, [.. g.Select(e => new ExtraVm(e, () => ExtraValue(e.Id), v => SetExtra(e.Id, v)))]))];
         ConfigGroups = [.. ExtraGroups.Where(g => g.Items.Any(e => e.Loads))];
         Raise(nameof(ConfigGroups));
         Raise(nameof(Tabs));
@@ -308,7 +346,7 @@ public sealed class PeripheralCard : Observable
         }
         if (PickedKeys is [var a, var b] && KeySetting("tap", a) is not null && KeySetting("tap", b) is not null)
             items.Add(new(new() { Label = $"Rapid tap: only one of {KeyName(a)} and {KeyName(b)} counts" }, () => TapPartner(a) == b && ExtraValue("rapidTap") == 1 ? 1 : 0, on => PairKeys(a, b, on == 1)));
-        KeyGroups = items.Count == 0 ? [] : [new(PickedKeys.Count > 6 ? $"{PickedKeys.Count} KEYS" : string.Join(" + ", PickedKeys.Select(KeyName)).ToUpperInvariant(), items)];
+        KeyGroups = items.Count == 0 ? [] : [new(PickedKeys.Count > 6 ? $"{PickedKeys.Count} keys" : string.Join(" + ", PickedKeys.Select(KeyName)), items)];
         Raise(string.Empty);
     }
 
@@ -356,7 +394,7 @@ public sealed class PeripheralCard : Observable
     public Visibility MeterVisibility => Show(Caps.InputMeter is not null);
     double _level = Core.InputMeter.Floor;
     public double Level { get => _level; set { if (Set(ref _level, value)) { Raise(nameof(LevelText)); Raise(nameof(LevelBrush)); Raise(nameof(LevelWidth)); } } }
-    public double LevelWidth => 420 * (1 - _level / Core.InputMeter.Floor);
+    public double LevelWidth => 260 * (1 - _level / Core.InputMeter.Floor);
     public string LevelText => _level <= Core.InputMeter.Floor ? "quiet" : $"{_level:0} dB{(_level > -1 ? " · too loud, turn it down" : "")}";
     public Microsoft.UI.Xaml.Media.Brush LevelBrush => new Microsoft.UI.Xaml.Media.SolidColorBrush(_level > -1 ? Microsoft.UI.Colors.OrangeRed : _level > -12 ? Microsoft.UI.Colors.Gold : Microsoft.UI.Colors.LimeGreen);
 
@@ -490,7 +528,7 @@ public sealed class PeripheralCard : Observable
 
     // ---------------- On-board lighting (VIA keyboards)
     public Visibility LightingVisibility => Show(Caps.Lighting is not null);
-    public string LightingTitle => $"LIGHTING · {Caps.Lighting?.ToUpperInvariant()}";
+    public string LightingTitle => $"On-board lighting ({Caps.Lighting})";
     public double LightBrightnessValue => Math.Round((Saved.LightBrightness ?? _state.LightBrightness ?? 255) * 100 / 255.0);
     public string LightBrightnessText => $"Brightness · {LightBrightnessValue:0}%";
     public Visibility LightEffectVisibility => Show(Caps.LightingEffects);
@@ -566,7 +604,7 @@ public sealed class PeripheralCard : Observable
     // Stages
     public Visibility StagesVisibility => Caps.MaxStages > 0 ? Visibility.Visible : Visibility.Collapsed;
     public bool StagesSelectable => Caps.StageSelectable;
-    public string StagesTitle => Caps.StageSelectable ? "DPI STAGES · the DPI button cycles through these" : "DPI STAGES · the DPI button cycles through these (it also picks the active one)";
+    public string StagesTitle => Caps.StageSelectable ? "The DPI button cycles through these." : "The DPI button cycles through these, and picks the active one.";
     public List<StageVm> Stages { get; }
     List<int> CurrentStages => Saved.Stages ?? _state.Stages ?? [400, 800, 1600, 3200, 6400];
     public int ActiveStage
@@ -654,91 +692,172 @@ public sealed class PeripheralCard : Observable
     public string LowBatteryText => $"Low-battery warning at {LowBattery:0}%";
 }
 
+/// <summary>The devices in a list, the open one drawn as its kind in the middle, its settings at the right.</summary>
 public sealed partial class DevicesPage : Page, IKeepsPlace
 {
-    public string? Place => _selectedKey;
+    public string? Place => _key;
 
-    readonly List<PeripheralCard> _cards = [];
-    string? _selectedKey;
+    sealed record Row(PeripheralCard Card, RadioButton Button, TextBlock Vital, StackPanel Battery);
+    sealed record Said(Topic Topic, Button Button, TextBlock Value);
+
+    readonly List<Row> _rows = [];
+    readonly List<Said> _labels = [];
+    string? _key, _section;
+    bool _loading;
+
+    static App AppI => App.Instance!;
+    static Stage? View => AppI.Stage;
+    DevicePage? Open => Detail.Content as DevicePage;
+    static Style Res(string key) => (Style)Application.Current.Resources[key];
 
     public DevicesPage()
     {
         InitializeComponent();
+        SizeChanged += (_, _) => Arrange();
         Loaded += (_, _) =>
         {
-            App.Instance!.Peripherals.Changed += OnChanged;
-            App.Instance.Peripherals.Watch(true);
+            AppI.Peripherals.Changed += OnChanged; AppI.LightingStateChanged += Relight; AppI.Peripherals.Watch(true);
+            if (View is { } v) { v.Band = false; v.Arranged += Arrange; }
+            Motion.Enter(ListScroll, x: -30); Motion.Enter(Panel, x: 60);
             Build();
         };
-        Unloaded += (_, _) =>
-        {
-            App.Instance!.Peripherals.Changed -= OnChanged;
-            App.Instance.Peripherals.Watch(false);
-        };
+        Unloaded += (_, _) => { AppI.Peripherals.Changed -= OnChanged; AppI.LightingStateChanged -= Relight; AppI.Peripherals.Watch(false); };
     }
 
     /// <summary>A device key opens that device (from the overview), "key|tab" that part of it (from the search box).</summary>
     protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
     {
         if ((e.Parameter as string)?.Split('|') is not [var key, .. var tab]) return;
-        _selectedKey = key;
+        _key = key;
         if (tab is [var open]) PeripheralCard.OpenTabs[key] = open;
     }
 
+    /// <summary>The PC comes back before the next page arranges it.</summary>
+    protected override void OnNavigatedFrom(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e)
+    {
+        if (View is { } v) { v.Arranged -= Arrange; v.Alone = null; v.Uncovered = true; }
+    }
+
+    // ---- the list
+
     void OnChanged() => DispatcherQueue.TryEnqueue(() =>
     {
-        var hub = App.Instance!.Peripherals;
-        if (hub.Devices.Select(d => d.Key).SequenceEqual(_cards.Select(c => c.Key)))
-        {
-            var states = hub.States;
-            foreach (var c in _cards) c.Update(states.GetValueOrDefault(c.Key));
-        }
-        else Build();
+        var hub = AppI.Peripherals;
+        if (!hub.Devices.Select(d => d.Key).SequenceEqual(_rows.Select(r => r.Card.Key))) { Build(); return; }
+        foreach (var r in _rows) { r.Card.Update(hub.States.GetValueOrDefault(r.Card.Key)); Say(r); }
+        SayLabels();
     });
+    void Relight() { View?.Remodel(); Arrange(); }
 
     void Build()
     {
-        var hub = App.Instance!.Peripherals;
-        var states = hub.States;
-        _cards.Clear();
-        _cards.AddRange(hub.Devices.Select(d => new PeripheralCard(d, states.GetValueOrDefault(d.Key))));
-        Tiles.ItemsSource = null;
-        Tiles.ItemsSource = _cards;
-        Empty.Visibility = _cards.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Body.Visibility = _cards.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        Summary.Text = _cards.Count == 0 ? "Mice, headsets and keyboards with settings show up here." : $"{_cards.Count} device{(_cards.Count == 1 ? "" : "s")}";
-        // The same device stays open when others come and go; the first one otherwise.
-        Select(_cards.FirstOrDefault(c => c.Key == _selectedKey) ?? _cards.FirstOrDefault());
+        var hub = AppI.Peripherals; _loading = true; _rows.Clear(); List.Children.Clear();
+        foreach (var d in hub.Devices)
+        {
+            var card = new PeripheralCard(d, hub.States.GetValueOrDefault(d.Key));
+            var vital = new TextBlock { Style = Res("Caption"), TextTrimming = TextTrimming.CharacterEllipsis };
+            var battery = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center, Children = { new FontIcon { FontSize = 13 }, new TextBlock { FontSize = 13 } } };
+            var line = new Grid { ColumnSpacing = 10, RowSpacing = 1, ColumnDefinitions = { new() { Width = GridLength.Auto }, new(), new() { Width = GridLength.Auto } }, RowDefinitions = { new(), new() } };
+            void Put(FrameworkElement e, int column, int row, int across = 1) { Grid.SetColumn(e, column); Grid.SetRow(e, row); Grid.SetColumnSpan(e, across); line.Children.Add(e); }
+            var icon = new FontIcon { Glyph = card.Glyph, FontSize = 16, Width = 20, VerticalAlignment = VerticalAlignment.Center }; Grid.SetRowSpan(icon, 2); Put(icon, 0, 0);
+            Put(new TextBlock { Text = card.Name, FontSize = 15, TextTrimming = TextTrimming.CharacterEllipsis }, 1, 0); Put(battery, 2, 0); Put(vital, 1, 1, 2);
+            var b = new RadioButton { Style = Res("ListRow"), GroupName = "Devices", Padding = new(14, 7, 10, 8), Content = line, IsChecked = false };
+            b.Checked += (_, _) => { if (!_loading) Select(card.Key); }; List.Children.Add(b); var r = new Row(card, b, vital, battery); _rows.Add(r); Say(r);
+        }
+        bool none = _rows.Count == 0; Empty.Visibility = none ? Visibility.Visible : Visibility.Collapsed; Panel.Visibility = Drawn.Visibility = none ? Visibility.Collapsed : Visibility.Visible;
+        _loading = false;
+        Select(_rows.FirstOrDefault(r => r.Card.Key == _key)?.Card.Key ?? _rows.FirstOrDefault()?.Card.Key); // the same one stays open when others come and go
     }
 
-    /// <summary>Looks for devices again; the button says so for a few seconds while detection runs.</summary>
-    /// <summary>The searchable list of supported devices (Back returns here).</summary>
-    void Supported_Click(object sender, RoutedEventArgs e) =>
-        Frame.Navigate(typeof(SupportedPage), null, new Microsoft.UI.Xaml.Media.Animation.DrillInNavigationTransitionInfo());
+    static void Say(Row r)
+    {
+        var c = r.Card; r.Vital.Text = c.Vital; r.Battery.Visibility = c.BatteryVisibility; ((FontIcon)r.Battery.Children[0]).Glyph = c.BatteryGlyph; ((TextBlock)r.Battery.Children[1]).Text = c.BatteryText;
+        AutomationProperties.SetName(r.Button, c.Name); AutomationProperties.SetItemStatus(r.Button, c.Vital + (c.BatteryText.Length > 0 ? $", battery {c.BatteryText}" : ""));
+    }
 
+    /// <summary>Opens a device's settings and draws it.</summary>
+    void Select(string? key)
+    {
+        _loading = true; foreach (var r in _rows) if (r.Card.Key == key) r.Button.IsChecked = true; _loading = false;
+        if (key is null) { _key = null; Detail.Content = null; if (View is { } v) v.Alone = null; Arrange(); return; }
+        if (key != _key || Open is null)
+        {
+            (_key, _section) = (key, null); // the one that's open stays as it is
+            Detail.Navigate(typeof(DevicePage), key, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()); Detail.BackStack.Clear();
+            if (Open is { } page) { page.About += s => { if (page == Open && s != _section) { _section = s; Arrange(); } }; page.Moved += () => { if (page == Open) { SayRow(); Arrange(); } }; }
+        }
+        if (View is { } view && _rows.FirstOrDefault(r => r.Card.Key == key)?.Card is { } card) view.Alone = (card.LightingKey ?? card.Key, card.Type);
+        Arrange();
+    }
+    void SayRow() { if (_rows.FirstOrDefault(r => r.Card.Key == _key) is { } r) Say(r); }
+
+    // ---- the device and its labels
+
+    void Arrange()
+    {
+        double w = ActualWidth, h = ActualHeight; if (w < 1 || View is not { ActualHeight: > 1 } v) return;
+        FootRow.Height = new(v.FooterHeight); double left = 34 + ListScroll.Width + 24, bottom = h - v.FooterHeight; bool wide = Open?.Card?.Wide == true;
+        Panel.Width = wide ? w - left : Math.Clamp(w * .36, 392, 540); v.Uncovered = !wide && _key is not null; Hud.Visibility = wide ? Visibility.Collapsed : Visibility.Visible;
+        if (wide || _key is null || v.Alone is not { } alone) { Label([], 0, 0, 0, 0); return; }
+        double right = w - Panel.Width; const double Wide = 138; bool labels = right - left > 500; // too narrow for words beside it: the settings say it all
+        double x0 = labels ? left + Wide + 26 : left + 10, x1 = labels ? right - Wide - 38 : right - 24;
+        var parts = Desk.Parts(alone.Type); string? part = _section is null ? null : DevicePart.Of(_section);
+        var shot = Shots.Device(v.Model, alone.Type, part is not null && parts.ContainsKey(part) ? part : null, (float)w, (float)h, new((float)x0, 90, (float)x1, (float)bottom - 50));
+        var topics = labels && Open?.Card is { } card ? card.Topics() : [];
+        // each on the side its part is on, in the order of their heights: the lines don't cross
+        var vp = shot.Matrix((float)w, (float)h, out _); var at = topics.Select(t => (Topic: t, Anchor: parts.TryGetValue(t.Part, out var p) ? p : (Vector3?)null)).Select(t => (t.Topic, t.Anchor, On: t.Anchor is { } a ? Shot.Project(vp, a, (float)w, (float)h) : new Vector2(float.MaxValue))).OrderBy(t => t.On.X).Take(10).ToList();
+        int half = Math.Clamp(at.Count(t => t.On.X < (x0 + x1) / 2), at.Count - 5, 5); var lines = new List<Leader>(); Label([.. at.Select(t => t.Topic)], left, right, bottom, Wide);
+        for (int side = 0; side < 2; side++)
+        {
+            var column = (side == 0 ? at.Take(half) : at.Skip(half)).ToList(); if (column.Count == 0) continue;
+            double[] tall = [.. column.Select(_ => Math.Min(84, (bottom - 150) / column.Count))]; Vector2[] to = [.. column.Select(t => t.Anchor is null ? new(t.On.X, (float)bottom) : t.On)]; double from = side == 0 ? left + Wide + 20 : right - Wide - 32;
+            var order = LabelColumn.Order(to, tall, from, 90, bottom - 20, 27); var tops = LabelColumn.Spread([.. order.Select(i => to[i].Y - 27.0)], tall, 90, bottom - 20);
+            for (int i = 0; i < order.Length; i++)
+            {
+                var t = column[order[i]]; double top = tops[i];
+                var label = _labels.First(l => l.Topic.Name == t.Topic.Name); double x = side == 0 ? left : right - Wide - 12; Canvas.SetLeft(label.Button, x); Canvas.SetTop(label.Button, top);
+                if (t.Anchor is { } a) lines.Add(side == 0 ? new(a, (float)(x + Wide + 4), (float)(x + Wide + 20), (float)top + 27, t.Topic.Name) : new(a, (float)x - 4, (float)x - 20, (float)top + 27, t.Topic.Name));
+            }
+        }
+        v.Go(shot, [.. lines], leading: true, tilt: true, glide: _size == (w, h)); _size = (w, h); SayLabels();
+    }
+    (double, double) _size;
+
+    /// <summary>One button per topic; those that are there already stay.</summary>
+    void Label(List<Topic> topics, double left, double right, double bottom, double wide)
+    {
+        if (_labels.Select(l => l.Topic.Name + l.Topic.Section).Order().SequenceEqual(topics.Select(t => t.Name + t.Section).Order())) return;
+        _labels.Clear(); Hud.Children.Clear();
+        foreach (var t in topics)
+        {
+            var value = new TextBlock { FontSize = 17, TextTrimming = TextTrimming.CharacterEllipsis };
+            var b = new Button { Style = Res("Plain"), Width = wide, Padding = new(10, 5, 10, 6), Content = new StackPanel { Children = { new TextBlock { Text = t.Name, Style = Res("Caption"), TextTrimming = TextTrimming.CharacterEllipsis }, value } } };
+            b.Click += (_, _) => { _section = t.Section; Open?.Open(t.Tab, t.Section); Arrange(); };
+            Hud.Children.Add(b); _labels.Add(new(t, b, value));
+        }
+        Motion.Enter(Hud, y: 10);
+    }
+
+    void SayLabels()
+    {
+        if (_labels.Count == 0 || Open?.Card is not { } card) return;
+        var now = card.Topics();
+        foreach (var l in _labels) if (now.FirstOrDefault(t => t.Name == l.Topic.Name) is { } t && l.Value.Text != t.Value) { l.Value.Text = t.Value; AutomationProperties.SetName(l.Button, $"{t.Name}, {t.Value}"); ToolTipService.SetToolTip(l.Button, t.Value); }
+    }
+
+    // ---- the foot
+
+    /// <summary>The searchable list of supported devices (Back returns here).</summary>
+    void Supported_Click(object sender, RoutedEventArgs e) => Frame.Navigate(typeof(SupportedPage), null, new Microsoft.UI.Xaml.Media.Animation.DrillInNavigationTransitionInfo());
+
+    /// <summary>Looks for devices again; the button says so for a few seconds while detection runs.</summary>
     async void Rescan_Click(object sender, RoutedEventArgs e)
     {
         RescanButton.IsEnabled = false;
         RescanText.Text = "Scanning…";
-        App.Instance!.Peripherals.Rescan();
+        AppI.Peripherals.Rescan();
         await Task.Delay(TimeSpan.FromSeconds(2)); // the list refreshes when the scan finishes; this is just feedback
         RescanButton.IsEnabled = true;
         RescanText.Text = "Rescan";
-    }
-
-    void Tile_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.DataContext is PeripheralCard card) Select(card);
-    }
-
-    /// <summary>Shows a device's settings beside the list.</summary>
-    void Select(PeripheralCard? card)
-    {
-        foreach (var c in _cards) c.IsCurrent = c == card;
-        if (card is null) { Detail.Content = null; return; }
-        if (card.Key == _selectedKey && Detail.Content is DevicePage) return; // already open
-        _selectedKey = card.Key;
-        Detail.Navigate(typeof(DevicePage), card.Key, new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo());
-        Detail.BackStack.Clear(); // a side panel, not a history
     }
 }

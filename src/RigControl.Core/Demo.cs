@@ -208,7 +208,7 @@ public static class Demo
         return x;
     }
 
-    internal static List<IPeripheral> Peripherals() =>
+    internal static List<IPeripheral> Peripherals() => Variant == "wait" ? [] :
     [
         new DemoPeripheral("demo/mouse", "Wireless gaming mouse", "Mouse",
             new PeripheralCaps { DpiMin = 100, DpiMax = 26000, MaxStages = 5, PollRates = [125, 500, 1000, 2000, 4000], SleepTimeout = true, LowBatteryThreshold = true, Battery = true, Charging = true,

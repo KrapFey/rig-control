@@ -17,7 +17,7 @@
         <!-- Over it while a page without the PC is open -->
         <Border x:Name="Cover" Background="{ThemeResource Back}" Opacity="0" IsHitTestVisible="False" />
 
-        <Frame x:Name="ContentFrame" />
+        <Frame x:Name="ContentFrame" Navigated="ContentFrame_Navigated" />
 
         <Grid x:Name="Header" Height="60" VerticalAlignment="Top" Padding="44,0,146,0" ColumnSpacing="6">
             <Grid.ColumnDefinitions>

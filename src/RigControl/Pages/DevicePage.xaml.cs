@@ -11,9 +11,21 @@ public sealed partial class DevicePage : Page
     string? _key;
     PeripheralCard? _card;
 
+    internal PeripheralCard? Card => _card;
+    /// <summary>What a section of the settings is about came into use: the device turns to it.</summary>
+    internal event Action<string>? About;
+    /// <summary>Another tab, or a value on the card.</summary>
+    internal event Action? Moved;
+
     public DevicePage()
     {
         InitializeComponent();
+        GotFocus += (_, e) =>
+        {
+            for (var at = e.OriginalSource as DependencyObject; at is not null && at != this; at = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(at))
+                if (at is FrameworkElement { Tag: string tag } && tag.StartsWith("at:")) { About?.Invoke(tag[3..]); return; }
+            if (_card?.OnLighting == true) About?.Invoke("lights");
+        };
         Loaded += (_, _) =>
         {
             App.Instance!.Peripherals.Changed += OnChanged;
@@ -61,12 +73,13 @@ public sealed partial class DevicePage : Page
     {
         var hub = App.Instance!.Peripherals;
         var device = hub.Devices.FirstOrDefault(d => d.Key == _key);
-        if (device is null) { Gone.Visibility = Visibility.Visible; CardHost.Content = null; _card = null; return; }
+        if (device is null) { Gone.Visibility = Visibility.Visible; CardHost.Content = null; _card = null; Moved?.Invoke(); return; }
         Gone.Visibility = Visibility.Collapsed;
         _card = new PeripheralCard(device, hub.States.GetValueOrDefault(device.Key));
-        _card.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PeripheralCard.Tabs)) ShowTabs(); };
+        _card.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PeripheralCard.Tabs)) ShowTabs(); if (e.PropertyName is null or "" or nameof(PeripheralCard.GeneralTab) or nameof(PeripheralCard.Dpi)) Moved?.Invoke(); };
         CardHost.Content = _card;
         ShowTabs();
+        Moved?.Invoke();
     }
 
     SelectorBar? _tabs;
@@ -76,13 +89,29 @@ public sealed partial class DevicePage : Page
         ShowTabs();
     }
 
+    /// <summary>Shows a section: its tab, scrolled to where it starts.</summary>
+    internal void Open(string tab, string section)
+    {
+        if (_card is null) return;
+        if (_card.Tabs.Contains(tab)) { _card.Tab = tab; ShowTabs(); }
+        UpdateLayout();
+        static FrameworkElement? Find(DependencyObject at, string tag)
+        {
+            if (at is FrameworkElement { Visibility: Visibility.Visible } e && (string?)(e.Tag as string) == tag) return e;
+            if (at is UIElement { Visibility: Visibility.Collapsed }) return null;
+            for (int i = 0; i < Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(at); i++) if (Find(Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(at, i), tag) is { } found) return found;
+            return null;
+        }
+        Find(CardHost, "at:" + section)?.StartBringIntoView(new() { VerticalAlignmentRatio = 0, VerticalOffset = -16, AnimationDesired = Scene.Motion.On });
+    }
+
     void ShowTabs()
     {
         if (_tabs is null || _card is null) return;
         if (!_tabs.Items.Select(i => i.Text).SequenceEqual(_card.Tabs))
         {
             _tabs.Items.Clear();
-            foreach (var t in _card.Tabs) _tabs.Items.Add(new SelectorBarItem { Text = t });
+            foreach (var t in _card.Tabs) _tabs.Items.Add(new SelectorBarItem { Text = t, Margin = new(-1.5, 0, -1.5, 0) } /* five tabs fit the smallest window */);
         }
         _tabs.SelectedItem = _tabs.Items.FirstOrDefault(i => i.Text == _card.Tab);
         ShowLighting();
@@ -91,7 +120,7 @@ public sealed partial class DevicePage : Page
     void Tabs_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
     {
         if (_card is null || sender.SelectedItem is not { } item) return;
-        _card.Tab = item.Text;
+        _card.Tab = item.Text; item.StartBringIntoView();
         ShowLighting();
     }
 
