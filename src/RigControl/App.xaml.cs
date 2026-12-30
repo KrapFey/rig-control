@@ -69,7 +69,7 @@ public partial class App : Application
     {
 #if UITEST
         Demo.Variant = Environment.GetEnvironmentVariable("RIGCONTROL_DEMO") ?? "";
-        Demo.On = Demo.Variant is "1" or "air" or "many";
+        Demo.On = Demo.Variant is "1" or "air" or "many" or "full" or "wait" or "live";
         AppConfig.Folder = Environment.GetEnvironmentVariable("RIGCONTROL_FOLDER") is { Length: > 0 } folder ? folder
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Demo.On ? "RigControl-demo" : "RigControl-uitest");
 #endif
@@ -528,6 +528,15 @@ public partial class App : Application
     readonly List<(string settings, IReadOnlyDictionary<string, PeripheralState> devices)> _undo = [];
     string _settled = "";
     IReadOnlyDictionary<string, PeripheralState>? _devicesBefore; // what the devices had when the change under way began
+    /// <summary>A change to where the fans are and how they blow: saved, undoable, and shown at once.</summary>
+    /// <param name="edit">The settings to change, and the layout as shown with its suggestions.</param>
+    public void EditPc(Action<PcLayout, PcLayout> edit)
+    {
+        if (Stage is null) return;
+        var shown = Stage.Resolve(Config.Pc, out _); edit(Config.Pc ??= new() { Skipped = true }, shown);
+        ConfigChanged(); Live.Instance.Refresh();
+    }
+
     public bool CanUndo => _undo.Count > 0;
     public event Action? UndoChanged;
 

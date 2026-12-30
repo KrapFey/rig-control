@@ -2,6 +2,7 @@
     x:Class="RigControl.Pages.SetupPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:RigControl.Controls"
     Background="{x:Null}">
 
     <Page.Resources>
@@ -32,15 +33,22 @@
                     <StackPanel>
                         <TextBlock Text="Case" Style="{StaticResource Step}" />
                         <StackPanel x:Name="Cases" Orientation="Horizontal" Spacing="4" Margin="-13,0,0,0">
-                            <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Tower" Tag="Tower" Checked="Shape_Changed" ToolTipService.ToolTip="Fans at the front, the power supply under a cover" />
+                            <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Tower" Tag="Tower" Checked="Shape_Changed" ToolTipService.ToolTip="Up to three fans on each side" />
                             <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Compact" Tag="Compact" Checked="Shape_Changed" ToolTipService.ToolTip="A smaller tower" />
                             <RadioButton GroupName="Case" Style="{StaticResource Seg}" Content="Showcase" Tag="Showcase" Checked="Shape_Changed" ToolTipService.ToolTip="Glass at the front, fans at the side" />
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                            <ComboBox x:Name="CaseColor" Header="Colour" MinWidth="110" SelectionChanged="Shape_Changed"><x:String>Black</x:String><x:String>White</x:String></ComboBox>
+                            <ComboBox x:Name="Memory" Header="Memory sticks" MinWidth="110" SelectionChanged="Shape_Changed"><x:String>1</x:String><x:String>2</x:String><x:String>3</x:String><x:String>4</x:String></ComboBox>
+                            <ComboBox x:Name="Card" Header="Graphics card" MinWidth="110" SelectionChanged="Shape_Changed"><x:String>None</x:String><x:String>Short</x:String><x:String>Long</x:String></ComboBox>
+                        </StackPanel>
+                        <CheckBox x:Name="GlassFront" Content="Glass at the front" Click="Shape_Changed" />
                     </StackPanel>
                     <StackPanel>
                         <TextBlock Text="CPU cooler" Style="{StaticResource Step}" />
                         <StackPanel x:Name="Coolers" Orientation="Horizontal" Spacing="4" Margin="-13,0,0,0">
-                            <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Air" Tag="Air" AutomationProperties.Name="Air cooler" Checked="Shape_Changed" />
+                            <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Tower" Tag="Air" AutomationProperties.Name="Tower cooler" Checked="Shape_Changed" />
+                            <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Twin tower" Tag="Twin" AutomationProperties.Name="Twin tower cooler" Checked="Shape_Changed" />
                             <RadioButton GroupName="Cooler" Style="{StaticResource Seg}" Content="Liquid" Tag="Liquid" AutomationProperties.Name="Liquid cooler" Checked="Shape_Changed" />
                         </StackPanel>
                         <StackPanel x:Name="RadiatorRow" Orientation="Horizontal" Spacing="12" Margin="0,10,0,0">
@@ -53,6 +61,8 @@
                         <TextBlock x:Name="FansHint" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,2,0,8" />
                         <ListView x:Name="FanList" SelectionMode="Single" SelectionChanged="FanList_SelectionChanged" Margin="-12,0,0,0"
                                   ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="Fans" />
+                        <CheckBox x:Name="Several" Content="The chosen fan's channel drives several: add places" Margin="0,6,0,0" />
+                        <c:FanPlace x:Name="Chosen" Margin="0,8,0,0" />
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
@@ -60,7 +70,7 @@
             <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="14,0,0,20">
                 <Button x:Name="SaveButton" Content="Save" Style="{StaticResource AccentButtonStyle}" MinWidth="96" Click="Save_Click" />
                 <Button x:Name="CancelButton" Content="Cancel" MinWidth="96" Click="Cancel_Click" />
-                <Button x:Name="ResetButton" Content="Guess again" Click="Reset_Click" ToolTipService.ToolTip="Forgets the places you've set and guesses them from the fans' names" />
+                <Button x:Name="ResetButton" Content="Suggest again" Click="Reset_Click" ToolTipService.ToolTip="Forgets the places you've set and suggests them from the fans' names" />
             </StackPanel>
         </Grid>
     </Grid>

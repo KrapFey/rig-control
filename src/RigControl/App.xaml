@@ -18,6 +18,7 @@
                     <SolidColorBrush x:Key="Muted" Color="#b3b2ab" />
                     <SolidColorBrush x:Key="Band" Color="#222326" />
                     <SolidColorBrush x:Key="Hover" Color="#2a2c2f" />
+                    <SolidColorBrush x:Key="Clear" Color="Transparent" />
                     <SolidColorBrush x:Key="Rule" Color="#34363a" />
                     <SolidColorBrush x:Key="Strong" Color="#3b3d41" />
                     <SolidColorBrush x:Key="AccentBrush" Color="#f3f2ee" />
@@ -42,6 +43,7 @@
                     <SolidColorBrush x:Key="Muted" Color="{ThemeResource SystemColorWindowTextColor}" />
                     <SolidColorBrush x:Key="Band" Color="{ThemeResource SystemColorWindowColor}" />
                     <SolidColorBrush x:Key="Hover" Color="{ThemeResource SystemColorWindowColor}" />
+                    <SolidColorBrush x:Key="Clear" Color="Transparent" />
                     <SolidColorBrush x:Key="Rule" Color="{ThemeResource SystemColorGrayTextColor}" />
                     <SolidColorBrush x:Key="Strong" Color="{ThemeResource SystemColorGrayTextColor}" />
                     <SolidColorBrush x:Key="AccentBrush" Color="{ThemeResource SystemColorHighlightColor}" />

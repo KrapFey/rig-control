@@ -23,25 +23,29 @@ public sealed class PcModel
     /// <summary>The spots with a fan, in the order they're drawn; fan ids beside them (null: turns with no reading).</summary>
     public Spot[] Fans { get; }
     public string[] FanIds { get; }
+    /// <summary>Which of them blow into the case (on the CPU's cooler: towards the front).</summary>
+    public bool[] In { get; }
     /// <summary>Built when first asked for, on the view's own thread.</summary>
     public Mesh Case => field ??= Build();
     public Vector3 Center { get; }
 
     const float Left = -330, Top = -330;
-    readonly float _right, _bottom;
+    readonly float _right, _bottom, _aside;
 
-    public PcModel(PcLayout layout)
+    /// <param name="waiting">Fans with no place yet: they stand in front of the case.</param>
+    public PcModel(PcLayout layout, IReadOnlyList<string>? waiting = null)
     {
-        Layout = layout;
+        Layout = layout; var wait = (waiting ?? []).Take(6).ToList(); _aside = (wait.Count + 1) / 2 * 128;
         (_right, _bottom) = layout.Case == PcCase.Compact ? (250, 215) : (330, 330);
         Center = new((Left + _right) / 2, (Top + _bottom) / 2, 0);
         var radiator = layout.RadiatorSpots();
-        Spots = [.. PcLayout.Spots(layout.Case, layout.Cooler).Where(s => s != "gpu1").Select(s => Place(s, radiator.Contains(s)))];
+        Spots = [.. PcLayout.Spots(layout.Case, layout.Cooler, layout.DualTower).Where(s => s != "gpu1").Select(s => Place(s, radiator.Contains(s)))];
         var used = Spots.Select(s => (s, id: layout.Fans.FirstOrDefault(f => f.Value.Contains(s.Id)).Key)).Where(x => x.id is not null).ToList();
         var card = layout.Fans.FirstOrDefault(f => f.Value.Contains("gpu1")).Key ?? "";
-        Spot[] own = [new("gpu1", PcPlace.Gpu, 124, new(-206, 99, -40), Vector3.UnitY, false), new("gpu1", PcPlace.Gpu, 124, new(-70, 99, -40), Vector3.UnitY, false), new("gpu1", PcPlace.Gpu, 124, new(66, 99, -40), Vector3.UnitY, false)];
-        Fans = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.s), .. own];
-        FanIds = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.id), card, card, card];
+        Spot[] own = layout.NoCard ? [] : [.. (layout.ShortCard ? (float[])[-216, -80] : [-222, -84, 54]).Select(x => new Spot("gpu1", PcPlace.Gpu, layout.ShortCard ? 126 : 128, new(x, CardY, -28), Vector3.UnitY, false))];
+        Fans = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.s), .. wait.Select((_, i) => new Spot("wait", PcPlace.Pump, 118, new(_right + 120 + i / 2 * 128, _bottom - 28 - i % 2 * 126, 60), Vector3.UnitZ)), .. own];
+        FanIds = [.. used.Where(x => x.s.Place != PcPlace.Pump).Select(x => x.id), .. wait, .. own.Select(_ => card)];
+        In = [.. Fans.Select((s, i) => layout.AirOf(FanIds[i], s.Id) == PcAir.In)];
     }
 
     Spot Place(string id, bool onRadiator)
@@ -51,69 +55,186 @@ public sealed class PcModel
         {
             PcPlace.Front => new(id, PcPlace.Front, 200, new(_right - 4 - off, compact ? -161 + n * 206 : (n - 1) * 212, 0), -Vector3.UnitX),
             PcPlace.Top => new(id, PcPlace.Top, 186, new(compact ? cx - 95 + n * 190 : (n - 1) * 190, Top + 3 + off, 0), Vector3.UnitY),
-            // a tower's go on the power supply's cover, the others' on the floor
-            PcPlace.Bottom => new(id, PcPlace.Bottom, 186, Layout.Case == PcCase.Tower ? new(-210 + n * 190, 217 - off, 0) : new(compact ? cx - 95 + n * 190 : (n - 1) * 190, _bottom - 3 - off, 0), -Vector3.UnitY),
+            PcPlace.Bottom => new(id, PcPlace.Bottom, 186, new(compact ? cx - 95 + n * 190 : (n - 1) * 190, _bottom - 3 - off, 0), -Vector3.UnitY),
             PcPlace.Side => new(id, PcPlace.Side, 194, new(230, (n - 1) * 206, -137 + off), Vector3.UnitZ),
-            PcPlace.Rear => new(id, PcPlace.Rear, 176, new(Left + off, -198, 0), Vector3.UnitX),
+            PcPlace.Rear => new(id, PcPlace.Rear, n == 0 ? 176 : 132, new(Left + off, n == 0 ? -198 : -40, 0), Vector3.UnitX),
             PcPlace.Pump => new(id, PcPlace.Pump, 92, new(-100, -130, -84), Vector3.UnitZ),
-            _ => new(id, PcPlace.Cpu, Layout.Cooler == PcCooler.Air ? 128 : 92, new(-100, -130, -52), Vector3.UnitZ),
+            _ when Layout.Cooler == PcCooler.Liquid => new(id, PcPlace.Cpu, 92, new(-100, -130, -52), Vector3.UnitZ),
+            // on the fins: one pushes from the front (a little higher, over the memory), one pulls towards the back
+            _ => n switch { 0 => new(id, PcPlace.Cpu, 184, new(Layout.DualTower ? -33 : -58, -130, 42), Vector3.UnitX), 1 => new(id, PcPlace.Cpu, 184, new(Layout.DualTower ? -151 : -142, -130, 32), -Vector3.UnitX), _ => new(id, PcPlace.Cpu, 184, new(-81, -130, 32), -Vector3.UnitX) },
         };
     }
+
+    /// <summary>The corners of all of it, feet and roof included.</summary>
+    public IEnumerable<Vector3> Corners() { foreach (var x in (float[])[Left - 10, _right + (_aside > 0 ? 52 + _aside : Layout.Case == PcCase.Showcase ? 10 : 47)]) foreach (var y in (float[])[Top - 25, _bottom + 37]) foreach (var z in (float[])[Behind, 146]) yield return new(x, y, z); }
 
     /// <summary>The middle of a place, for the camera: its own spots, or the case's middle when it has none.</summary>
     public Vector3 Middle(PcPlace place, bool radiatorOnly = false)
     {
         if (place == PcPlace.Gpu) return new(-40, 80, 0);
-        if (place is PcPlace.Cpu or PcPlace.Pump) return new(-100, -130, -60);
+        if (place is PcPlace.Cpu or PcPlace.Pump) return new(-100, -130, Layout.Cooler == PcCooler.Air ? 20 : -60);
         var at = Spots.Where(s => s.Place == place && (!radiatorOnly || Layout.RadiatorSpots().Contains(s.Id))).ToList();
         return at.Count == 0 ? Center : at.Aggregate(Vector3.Zero, (a, s) => a + s.At) / at.Count;
     }
 
+    /// <summary>The power supply sits behind the motherboard, so the floor is free; a tower with nothing on its floor has it under a cover.</summary>
+    public bool Covered => Layout.Case == PcCase.Tower && Layout.Radiator != PcPlace.Bottom && !Layout.Fans.Values.Any(a => a.Any(s => PcLayout.PlaceOf(s) == PcPlace.Bottom));
+    /// <summary>How far the case reaches behind the motherboard.</summary>
+    public float Behind => Layout.Case == PcCase.Compact || Covered ? -168 : -262;
+    /// <summary>Where the graphics card ends, towards the front.</summary>
+    float CardEnd => -288 + (Layout.ShortCard ? 300 : 432);
+    public const float CardY = 119;
+
     Mesh Build()
     {
-        var m = new Mesh(); float R = _right, B = _bottom, w = R - Left, h = B - Top, cx = Center.X, cy = Center.Y;
-        // shell: back wall, front side, top and floor
-        m.Quad(new(Left, Top, -140), new(R, Top, -140), new(R, B, -140), new(Left, B, -140), Vector3.UnitZ, 0x303337);
-        m.Quad(new(R, Top, -140), new(R, B, -140), new(R, B, 140), new(R, Top, 140), -Vector3.UnitX, 0x2a2d30);
-        m.Quad(new(Left, Top, -140), new(R, Top, -140), new(R, Top, 140), new(Left, Top, 140), Vector3.UnitY, 0x2b2d30);
-        m.Quad(new(Left, B + 1, -140), new(R, B + 1, -140), new(R, B + 1, 140), new(Left, B + 1, 140), -Vector3.UnitY, 0x232528);
-        // aluminium frame; the showcase's front corner stays open
-        foreach (var z in (float[])[142, -142])
-        {
-            m.Box(cx, Top - 4, z, w + 16, 8, 8, 0x9a9fa4); m.Box(cx, B + 4, z, w + 16, 8, 8, 0x8a8f94);
-            m.Box(Left - 4, cy, z, 8, h, 8, 0xa2a7ac); if (z < 0 || Layout.Case != PcCase.Showcase) m.Box(R + 4, cy, z, 8, h, 8, 0x8a8f94);
-        }
-        foreach (var x in (float[])[Left - 4, R + 4]) foreach (var y in (float[])[Top - 4, B + 4]) m.Box(x, y, 0, 8, 8, 276, 0x8a8f94);
-        // motherboard, its heatsinks, slots and traces
-        m.Box(-80, -60, -136, 420, 400, 7, 0x3f484c, 1);
-        m.Box(-262, -170, -112, 36, 180, 44, 0x565b5f, 3); m.Box(-150, -246, -112, 150, 30, 44, 0x565b5f, 3);
-        for (int i = 0; i < 7; i++) m.Box(-262, -245 + i * 25, -89, 30, 3, 3, 0x3a3e41, .5f);
-        foreach (var (x, y, bw, bh) in ((float, float, float, float)[])[(-261, 95, 14, 50), (-261, -99, 14, 62), (-65, 70.5f, 230, 9), (-65, 120.5f, 230, 9), (60, 30, 60, 60), (-200, 20, 26, 26), (95, -40, 20, 12)])
-            m.Box(x, y, -129, bw, bh, 8, 0x5a6064, 1);
-        foreach (var (x, y, bw, bh) in ((float, float, float, float)[])[(-225, 0, 90, 2), (-222, 14, 96, 2), (-219, 28, 102, 2), (-185, 130, 150, 2), (110, 30, 2, 80), (103, 34, 2, 88), (96, 40, 2, 96)])
-            m.Box(x, y, -132, bw, bh, 1.5f, 0x5b6367, .2f);
-        // CPU cooler: a block with its pump, or a fin stack
-        m.Box(-100, -130, -124, 78, 78, 16, 0x6b6257);
-        if (Layout.Cooler == PcCooler.Liquid) m.Pump(new(-100, -130, -116), 44, 34);
+        const int Metal = Mesh.Metal, Gloss = Mesh.Gloss, Soft = Mesh.Soft;
+        var m = new Mesh(); float R = _right, B = _bottom, h = B - Top, cx = Center.X, cy = Center.Y, back = Behind, deep = 142 - back, mz = (142 + back) / 2; bool compact = Layout.Case == PcCase.Compact, white = Layout.Color == PcColor.White;
+        int shell = white ? 0xd6d8d9 : 0x2b2e31, inside = white ? 0xc3c6c8 : 0x26292c, trim = (white ? 0xf0f1f1 : 0x3b3f43) | Gloss, dark = 0x141517;
+        bool sides = Layout.Case == PcCase.Showcase || Layout.Fans.Values.Any(a => a.Any(s => PcLayout.PlaceOf(s) == PcPlace.Side)) || Layout.RadiatorSpots().Any(s => PcLayout.PlaceOf(s) == PcPlace.Side);
+
+        // ---- the case: tray, floor, roof, front, feet
+        m.Box(cx, cy, -145, R - Left, h, 10, inside, 1); m.Box((R + Left) / 2, B + 6, mz, R - Left + 4, 12, deep, shell, 2);
+        m.Box((R + Left) / 2, Top - 9, mz, R - Left + 4, 18, deep, shell, 3); m.Box((R + Left) / 2, Top - 21, mz, R - Left - 30, 8, deep - 30, dark, 2);
+        for (int i = 0; i < (int)((R - Left - 60) / 11); i++) m.Box(Left + 36 + i * 11, Top - 21, 128, 5, 7, 5, shell, 1); // the roof's vent
+        bool open = Layout.Case == PcCase.Showcase; // a showcase has glass at the front too
+        if (open) { m.Box(R + 5, cy, -138, 10, h, 14, trim, 2); m.Box(R + 4, B + 2, mz, 12, 20, deep, shell, 2); }
         else
         {
-            for (int i = 0; i < 17; i++) m.Box(-100, -190 + i * 7.5f, -86, 126, 4, 64, 0x4f5559, .8f);
-            m.Box(-165, -130, -86, 5, 126, 64, 0x34373a); m.Box(-35, -130, -86, 5, 126, 64, 0x34373a);
+            m.Box(R + 24, cy - 3, mz, 44, h + 36, deep, shell, 7); m.Box(R + 1, cy, 0, 3, h - 4, 272, dark, .5f);
+            for (int i = 0; i < (int)(h / 13); i++) m.Box(R + 26, Top + 14 + i * 13, 141.5f, 22, 5, 3, dark, 1); // air goes in along the front's edge
         }
-        // memory with lit edges
-        for (int i = 0; i < 4; i++) { m.Box(12 + i * 24, -130, -110, 11, 170, 44, 0x60656a, 2); m.Box(12 + i * 24, -130, -86, 9, 150, 5, 0xffffff, 2, true); }
-        // graphics card: backplate, body, light strip, power plug
-        m.Box(-70, 43.5f, -40, 430, 4, 170, 0x4a4e52, 1); m.Box(-70, 72, -40, 430, 52, 168, 0x7b8085, 5);
-        m.Box(-70, 58, 45.5f, 400, 10, 3, 0x55595d, 1); m.Box(-80, 84, 45, 300, 4, 5, 0xffffff, 1, true); m.Box(100, 41, 10, 44, 10, 24, 0x17181a, 2);
-        foreach (var x in (float[])[-206, -70, 66]) m.Disc(new(x, 98.4f, -40), 61, 0x17181a);
-        // a tower hides its power supply under a cover with a vent
-        if (Layout.Case == PcCase.Tower)
+        foreach (var x in (float[])[Left + 60, R - 40]) foreach (var z in (float[])[100, back + 50]) { m.Box(x, B + 22, z, 84, 20, 40, trim, 4); m.Box(x, B + 34, z, 76, 5, 34, 0x101112 | Soft, 1); }
+        m.Box(cx + 40, B + 14, 141, 150, 5, 8, trim, 2); // the dust filter's grip
+        // the frame the glass closes on, with its catches
+        m.Box((R + Left) / 2, Top - 3, 141, R - Left + 8, 8, 7, trim, 2); m.Box((R + Left) / 2, B + 3, 141, R - Left + 8, 8, 7, trim, 2); m.Box(Left - 1, cy, 141, 8, h, 7, trim, 2); if (!open) m.Box(R + 1, cy, 141, 8, h, 7, trim, 2);
+        foreach (var y in (float[])[Top + 30, B - 30]) m.Knob(new(Left - 1, y, 144), 7, 5, 0x9da2a6 | Metal);
+        // buttons and sockets on the roof's edge
+        if (!open) { m.Knob(new(R + 24, Top - 9, 140), 7, 4, 0xaab0b4 | Metal); foreach (var x in (float[])[R - 16, R - 46]) m.Box(x, Top - 9, 141.5f, 20, 6, 3, dark, 1); }
+
+        // ---- the back, cut low so it doesn't hide the inside: sockets, slot covers, and the power supply's chamber
+        m.Box(Left - 3, cy, -112, 6, h, 60, shell, 1); m.Box(Left - 3, B - 24, 0, 6, 48, 280, shell, 1); m.Box(Left - 3, Top + 12, 0, 6, 24, 280, shell, 1);
+        for (int i = 0; i < (compact ? 4 : 7); i++) { float y = 52 + i * 33; if (y > B - 40) break; m.Box(Left - 7, y, -82, 5, 22, 118, 0x8d9296 | Metal, 1.5f); for (int k = 0; k < 7; k++) m.Box(Left - 10, y, -128 + k * 14, 2, 12, 6, dark, .5f); }
+        foreach (var (y, sh, sw) in ((float, float, float)[])[(-236, 14, 30), (-212, 14, 30), (-188, 14, 34), (-160, 22, 30), (-128, 22, 30), (-96, 14, 34)]) { m.Box(Left - 7, y, -104, 5, sh + 6, sw + 8, 0x8d9296 | Metal, 1); m.Box(Left - 10, y, -104, 3, sh, sw, dark, .5f); }
+        if (back < -200)
         {
-            m.Box(-57, 275, 0, 546, 110, 278, 0x43474b, 3);
-            for (int i = 0; i < 14; i++) m.Box(-290 + i * 9, 275, 139.5f, 4, 70, 2, 0x202224, .3f);
+            m.Box(cx, cy, back + 4, R - Left, h, 8, shell, 2); m.Box(Left + 3, cy, (back - 150) / 2, 8, h, -150 - back, shell, 1);
+            m.Box(Left - 3, B - 110, (back - 150) / 2, 6, 170, 92, 0x3a3d40 | Metal, 2); // the power supply's back: grille and socket
+            for (int i = 0; i < 11; i++) m.Box(Left - 7, B - 178 + i * 10, (back - 150) / 2, 3, 5, 78, dark, .5f);
+            m.Box(Left - 8, B - 46, -186, 6, 26, 36, dark, 2); m.Box(Left - 8, B - 46, -226, 6, 24, 18, 0x55595d, 2);
+            for (int i = 0; i < 16; i++) m.Box(Left - 2, Top + 60 + i * 13, (back - 150) / 2, 4, 6, 70, dark, .5f);
+        }
+
+        // ---- on the tray: rubber-lined holes, drives, a hub with its leads
+        float hole = 164; float[] holes = compact ? [-190, -20] : [-205, -30, 150]; if (R < 300) hole = 172;
+        foreach (var y in holes) { m.Box(hole, y, -139, 34, 112, 5, 0x1b1d1f | Soft, 2); m.Box(hole, y, -137.5f, 20, 98, 4, 0x08090a, 1); }
+        m.Box(-215, Top + 18, -139, 90, 22, 5, 0x1b1d1f | Soft, 2); m.Box(-215, Top + 18, -137.5f, 78, 11, 4, 0x08090a, 1);
+        if (!sides && !compact)
+        {
+            foreach (var y in (float[])[-196, -30]) // two drives
+            {
+                m.Box(244, y, -130, 116, 158, 14, 0x53585c | Metal, 3); m.Box(244, y - 10, -122.4f, 92, 104, 1.5f, 0x212427 | Gloss, .5f); m.Box(244, y - 44, -121.4f, 64, 4, 1, 0x9aa0a4, .3f); m.Box(226, y - 32, -121.4f, 28, 3, 1, 0x6c7175, .3f);
+                m.Box(244, y + 84, -130, 40, 12, 9, dark, 1); foreach (var sx in (float[])[-50, 50]) foreach (var sy in (float[])[-70, 70]) m.Knob(new(244 + sx, y + sy, -123), 3.4f, 1.5f, 0xb4b9bc | Metal);
+            }
+            if (!Covered) { m.Box(244, 152, -128, 104, 128, 18, 0x2a2d30 | Gloss, 4); for (int i = 0; i < 5; i++) m.Box(214, 108 + i * 22, -117, 26, 12, 8, dark, 1); m.Box(272, 152, -118, 3, 96, 2, 0x8b9094 | Metal, .5f); }
+        }
+
+        // ---- motherboard
+        float bh = compact ? 402 : 474, by = -262 + bh / 2; const float bx = -88;
+        m.Box(bx, by, -133, 404, bh, 5, 0x1f2426 | Gloss, 1);
+        foreach (var x in (float[])[-280, -90, 104]) foreach (var y in (float[])[-252, -8, -272 + bh]) m.Knob(new(x, y, -130.5f), 5, 2.5f, 0xaeb3b6 | Metal);
+        for (int i = 0; i < 9; i++) { m.Box(-236 + i * 4, 178 - i * 2, -130.2f, 1.2f, 60, .8f, 0x39413f, .2f); m.Box(-30 + i * 4.5f, -16, -130.2f, 1.2f, 40, .8f, 0x39413f, .2f); }
+        // the cover over the sockets, and finned heatsinks around the processor
+        m.Box(-264, -160, -101, 48, 196, 60, 0x33373a | Gloss, 7); m.Box(-262, -160, -70, 34, 176, 5, 0x6d7377 | Metal, 2);
+        for (int i = 0; i < 8; i++) m.Box(-232, -226 + i * 18, -108, 18, 12, 44, 0x777d81 | Metal, 1.5f);
+        m.Box(-126, -243, -112, 178, 26, 36, 0x3e4347 | Metal, 3); for (int i = 0; i < 14; i++) m.Box(-208 + i * 12.6f, -243, -92, 7, 26, 9, 0x7b8185 | Metal, 1);
+        for (int i = 0; i < 8; i++) m.Box(-206 + i * 22, -218, -124, 15, 13, 12, 0x3c4043, 1.5f); // chokes
+        for (int i = 0; i < 6; i++) m.Knob(new(-200 + i * 17, -196, -131), 5, 13, 0x8f9599 | Metal); for (int i = 0; i < 5; i++) m.Knob(new(-264 + i * 14, compact ? 126 : 168, -131), 5, 13, 0xb39a5c | Metal);
+        m.Box(-100, -130, -126, 92, 92, 10, 0x5d6266 | Metal, 2);
+        // slots, covers for the small drives, the chipset
+        void Slot(float y, float w) { m.Box(-240 + w / 2, y, -125, w, 11, 13, 0x3a3e41 | Gloss, 1.5f); m.Box(-240 + w / 2, y, -118, w - 8, 3, 2, 0x0d0e0f, .3f); }
+        Slot(72, 232); Slot(142, 60); if (!compact) Slot(196, 232);
+        void Cover(float x, float y, float w, float t) { m.Box(x, y, -122, w, t, 15, 0x4b5054 | Metal, 3); m.Box(x - w / 2 + 14, y, -114, 2, t - 12, 1, 0x1f2224, .3f); m.Knob(new(x + w / 2 - 10, y, -114.6f), 4, 2, 0xb4b9bc | Metal); for (int i = 0; i < 3; i++) m.Box(x + w / 2 - 40 - i * 9, y, -114, 2.5f, t - 10, 1.2f, 0x212426, .3f); }
+        Cover(-120, 14, 226, 34); if (!compact) Cover(-110, 168, 170, 30);
+        float cs = compact ? 118 : 172; m.Box(56, cs, -119, 92, 78, 20, 0x3f4448 | Metal, 5); m.Box(56, cs, -108, 78, 64, 4, 0x575d61 | Metal, 3); for (int i = 0; i < 4; i++) m.Box(36 + i * 13, cs, -105.5f, 3, 46, 1.4f, 0x202325, .4f);
+        for (int i = 0; i < 4; i++) m.Box(105, 10 + i * 17, -124, 18, 12, 14, dark, 1); for (int i = 0; i < 6; i++) m.Box(-262 + i * 40, -272 + bh, -125, 24, 9, 12, dark, 1); // plugs along the edges
+        m.Knob(new(-6, compact ? 128 : 206, -131), 10, 5, 0xb9bec1 | Metal);
+
+        // ---- memory: metal covers, lit along the top
+        for (int i = 0; i < 4; i++) { m.Box(12 + i * 23, -130, -126, 9, 186, 12, 0x2c3033 | Gloss, 1); foreach (var y in (float[])[-226, -34]) m.Box(12 + i * 23, y, -120, 10, 9, 20, 0x54595c, 2); }
+        foreach (int i in Layout.Memory switch { 1 => (int[])[1], 2 => [1, 3], 3 => [0, 1, 3], _ => [0, 1, 2, 3] })
+        {
+            float x = 12 + i * 23; m.Box(x, -130, -93, 9, 178, 56, 0x1f2325, 1); m.Box(x, -130, -88, 14, 172, 46, 0x595f63 | Metal, 2.5f);
+            m.Box(x, -190, -88, 15.4f, 34, 30, 0x2c3033 | Metal, 1.5f); m.Box(x, -70, -88, 15.4f, 34, 30, 0x2c3033 | Metal, 1.5f); m.Box(x, -130, -61, 9, 172, 9, 0xffffff, 3, true);
+        }
+
+        Cooler(m); if (!Layout.NoCard) Card(m, hole);
+
+        // ---- sleeved cables, from the holes in the tray
+        int a1 = 0x2f3337 | Soft, a2 = (white ? 0xe4e6e7 : 0x7d8387) | Soft;
+        m.Box(106, -128, -120, 18, 98, 22, 0x17181a | Gloss, 2);
+        for (int row = 0; row < 2; row++) for (int i = 0; i < 12; i++) { float y = -170.5f + i * 7.7f; m.Tube(new(108 + row * 7, y, -112), new(112 + row * 8, y, -52 - row * 12), new(hole - 8 + row * 9, holes[0] - 26 + i * 4.8f, -40 - row * 14), new(hole - 4 + row * 8, holes[0] - 26 + i * 4.8f, -140), 3.3f, i % 4 == 1 ? a2 : a1, 14, 6); }
+        for (int i = 0; i < 2; i++) m.Box(131 + i * 12, -158 + i * -12, -66 + i * -5, 5, 92, 22, 0x17181a, 2); // combs
+        m.Box(-215, -262, -119, 58, 18, 20, 0x17181a | Gloss, 2);
+        for (int i = 0; i < 8; i++) m.Tube(new(-239 + i * 7, -266, -112), new(-239 + i * 7, -272, -66), new(-242 + i * 8, Top + 16, -74), new(-242 + i * 8, Top + 18, -140), 3.3f, i % 4 == 1 ? a2 : a1, 12, 6);
+        foreach (var f in Fans.Where(s => s.Place is PcPlace.Front && !Layout.RadiatorSpots().Contains(s.Id))) m.Tube(f.At + new Vector3(-14, f.Size * .42f, -90), f.At + new Vector3(-20, f.Size * .5f, -118), new(296, f.At.Y + f.Size * .4f, -134), new(288, Math.Min(f.At.Y + 70, B - 20), -139), 2.4f, dark | Soft, 10, 5);
+
+        if (Covered)
+        {
+            m.Box(-57, 275, 0, 546, 110, 278, shell, 4); m.Box(-57, 219, 0, 546, 3, 279, trim, 1);
+            m.Box(-168, 275, 138.5f, 250, 80, 3, dark, 2); for (int i = 0; i < 24; i++) m.Box(-286 + i * 10.4f, 275, 140, 4, 74, 2, 0x4a4f53 | Metal, .5f); // its supply, behind a grille
+            for (int i = 0; i < 12; i++) m.Box(-240 + i * 26, 217, 40, 16, 2, 120, dark, .5f);
         }
         Radiator(m);
+        m.BeginGlass();
+        m.Quad(new(Left + 3, Top + 1, 145), new(R - 3, Top + 1, 145), new(R - 3, B - 1, 145), new(Left + 3, B - 1, 145), Vector3.UnitZ, 0x9fb4bd);
+        if (open || Layout.GlassFront) m.Quad(new(R + (open ? 9 : 47), Top, -130), new(R + (open ? 9 : 47), Top, 138), new(R + (open ? 9 : 47), B, 138), new(R + (open ? 9 : 47), B, -130), Vector3.UnitX, 0x9fb4bd);
         return m;
+    }
+
+    void Cooler(Mesh m)
+    {
+        const int Metal = Mesh.Metal;
+        m.Box(-100, -130, -114, 72, 72, 16, 0x8b9195 | Metal, 3);
+        if (Layout.Cooler == PcCooler.Liquid) { m.Box(-100, -130, -119, 104, 104, 8, 0x33373a | Metal, 3); m.Pump(new(-100, -130, -110), 48, 34); return; }
+        // one stack of fins between two fans, or two stacks with room for a third
+        (float x, float w)[] stacks = Layout.DualTower ? [(-57, 46), (-127, 46)] : [(-100, 82)];
+        foreach (var (x, w) in stacks)
+        {
+            for (int i = 0; i < 24; i++) m.Box(x, -130, -50 + i * 5.6f, w, 182, 1.7f, 0xa9afb3 | Metal, .4f);
+            m.Box(x, -130, 85, w + 2, 184, 5, 0x34383b | Metal, 2.5f); m.Box(x, -130, 88.2f, w - 22, 120, 2, 0x4c5155 | Metal, 1);
+            for (int i = 0; i < 6; i++)
+            {
+                float y = -204 + i * 29.6f, px = x + (i % 2 * 2 - 1) * w * .22f, foot = -152 + i * 8.8f;
+                m.Tube(new(-100 + (x + 100) * .4f, foot, -112), new(px, foot, -100), new(px, y, -96), new(px, y, -48), 5, 0xb98a68 | Metal, 12, 8);
+                m.Tube(new(px, y, -50), new(px, y, -10), new(px, y, 40), new(px, y, 92), 5, 0xb98a68 | Metal, 1, 10); m.Knob(new(px, y, 88), 5.4f, 5, 0xc9cdd0 | Metal);
+            }
+        }
+        // the wires that hold the fans
+        float first = stacks[0].x + stacks[0].w / 2, last = stacks[^1].x - stacks[^1].w / 2;
+        foreach (var y in (float[])[-206, -54]) { m.Box((first + last) / 2, y, 60, first - last + 44, 2, 2, 0xc2c7ca | Metal, .6f); m.Box((first + last) / 2, y, -30, first - last + 44, 2, 2, 0xc2c7ca | Metal, .6f); }
+    }
+
+    /// <summary>The graphics card: backplate, fins, a shroud around its fans, its bracket, power lead and support.</summary>
+    void Card(Mesh m, float hole)
+    {
+        const int Metal = Mesh.Metal, Gloss = Mesh.Gloss, Soft = Mesh.Soft; float a = -288, b = CardEnd, l = b - a, x = (a + b) / 2, z = -28;
+        m.Box(x, 42, z, l, 5, 196, 0x43484c | Metal, 2); m.Box(b - 62, 38.8f, z, 76, 2, 120, 0x111213, .5f); for (int i = 0; i < 7; i++) m.Box(b - 92 + i * 10, 38, z, 4, 2, 116, 0x5b6165 | Metal, .5f);
+        m.Box(x - 40, 38.6f, z + 60, l * .5f, 1.5f, 3, 0x9ba1a5 | Metal, .4f); foreach (var sx in (float[])[a + 14, x - 30, b - 14]) foreach (var sz in (float[])[-84, 84]) m.Box(sx, 38.8f, z + sz, 6, 2, 6, 0xb4b9bc | Metal, 1);
+        m.Box(x, 48, z - 4, l - 6, 6, 184, 0x14201b | Gloss, .5f); // its board
+        for (int i = 0; i < (int)(l / 6.4f); i++) m.Box(a + 8 + i * 6.4f, 70, z - 2, 1.8f, 38, 184, 0x9aa0a4 | Metal, .3f); // fins
+        m.Box(x, 102, z, l, 28, 198, 0x35393c | Gloss, 7); m.Box(x, 90, z + 97, l * .94f, 5, 5, 0x74797d | Metal, 1.5f);
+        // the side you see: panels over the fins with openings between, and the light
+        m.Box(a + l * .2f, 71, z + 94, l * .34f, 40, 9, 0x3e4347 | Gloss, 4); m.Box(b - l * .2f, 71, z + 94, l * .34f, 40, 9, 0x3e4347 | Gloss, 4); m.Box(x, 58, z + 95, l * .3f, 13, 8, 0x5d6367 | Metal, 2);
+        m.Box(x, 104, z + 100, l * .72f, 5, 4, 0xffffff, 1.5f, true);
+        m.Box(a - 5, 78, z, 5, 96, 210, 0xa6acb0 | Metal, 1); for (int i = 0; i < 8; i++) m.Box(a - 9, 92, z - 76 + i * 20, 3, 36, 8, 0x0f1011, .5f);
+        foreach (var f in Fans.Where(f => f.Place == PcPlace.Gpu)) m.Disc(f.At with { Y = CardY - 2.4f }, 63, 0x111213);
+        m.Box(-64, 116, -118, 160, 5, 8, 0xc7a55a | Metal, 1);
+        // power, bowing out before it goes back through the tray
+        float px = Math.Min(b - 100, 60); m.Box(px, 62, z + 100, 50, 14, 16, 0x141517 | Gloss, 2); bool white = Layout.Color == PcColor.White; float y0 = _bottom > 300 ? 150 : 70;
+        for (int row = 0; row < 2; row++) for (int i = 0; i < 6; i++)
+            m.Tube(new(px - 18 + i * 7.3f, 59 + row * 6, z + 106), new(px - 6 + i * 9, 52 + row * 6, 150 - i * 3), new(hole + 34 - i * 2, y0 - 70 + row * 5 + i * 7, 60 - i * 6), new(hole - 6 + row * 7, y0 - 22 + i * 7, -140), 3.3f, i % 4 == 1 ? (white ? 0xe4e6e7 : 0x7d8387) | Soft : 0x2f3337 | Soft, 18, 6);
+        // a bracket from the tray carries the far end
+        m.Box(b - 12, 160, -132, 26, 92, 6, 0x4b5054 | Metal, 2); m.Box(b - 12, 124, -52, 18, 6, 164, 0x4b5054 | Metal, 2); m.Box(b - 12, 121, 18, 26, 4, 26, 0x17181a | Soft, 1);
     }
 
     /// <summary>The radiator between the case's wall and its fans, with fins on the side you see and the tubes to the pump.</summary>
@@ -144,12 +265,16 @@ public sealed class PcModel
     }
 }
 
-/// <summary>Plain triangles. Alpha 255 = glows.</summary>
+/// <summary>Plain triangles. A colour's top byte is its material; alpha 255 = glows.</summary>
 public sealed class Mesh
 {
     public readonly List<Vertex> V = [];
+    /// <summary>From here on it's glass: drawn last, seen through, no shadow.</summary>
+    public int Glass { get; private set; } = -1;
+    public void BeginGlass() => Glass = V.Count;
 
-    static uint C(int rgb, bool glow = false) => (uint)((rgb >> 16 & 255) | (rgb & 0xff00) | (rgb & 255) << 16) | (glow ? 0xff000000u : 0);
+    public const int Metal = 1 << 24, Gloss = 2 << 24, Soft = 3 << 24;
+    static uint C(int rgb, bool glow = false) => (uint)((rgb >> 16 & 255) | (rgb & 0xff00) | (rgb & 255) << 16) | (glow ? 0xff000000u : (uint)(rgb >> 24) << 27);
     void Tri(Vector3 a, Vector3 b, Vector3 c, Vector3 n, uint col) { V.Add(new() { Pos = a, Normal = n, Color = col }); V.Add(new() { Pos = b, Normal = n, Color = col }); V.Add(new() { Pos = c, Normal = n, Color = col }); }
     void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, uint col) { Tri(a, b, c, n, col); Tri(a, c, d, n, col); }
     public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, int rgb) => Quad(a, b, c, d, n, C(rgb));
@@ -192,6 +317,17 @@ public sealed class Mesh
         }
     }
 
+    /// <summary>A low round cap facing the glass: a screw, a capacitor.</summary>
+    public void Knob(Vector3 p, float r, float depth, int rgb)
+    {
+        const int N = 14; var z = new Vector3(0, 0, depth); var col = C(rgb);
+        for (int i = 0; i < N; i++)
+        {
+            Vector3 D(int k) => new(MathF.Cos(k * MathF.Tau / N), MathF.Sin(k * MathF.Tau / N), 0); var d0 = D(i); var d1 = D(i + 1);
+            Smooth(p + d0 * r, p + d1 * r, p + d1 * r + z, p + d0 * r + z, d0, d1, d1, d0, col); Tri(p + z, p + z + d0 * r, p + z + d1 * r, Vector3.UnitZ, col);
+        }
+    }
+
     /// <summary>A pump's round cap facing the glass, with a lit ring.</summary>
     public void Pump(Vector3 p, float r, float depth)
     {
@@ -206,9 +342,9 @@ public sealed class Mesh
         }
     }
 
-    public void Tube(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float r, int rgb)
+    public void Tube(Vector3 a, Vector3 b, Vector3 c, Vector3 d, float r, int rgb, int N = 28, int S = 12)
     {
-        const int N = 28, S = 12; var col = C(rgb); var up = Vector3.Normalize(new Vector3(.31f, .17f, .94f));
+        var col = C(rgb); var up = Vector3.Normalize(new Vector3(.31f, .17f, .94f));
         (Vector3 p, Vector3 u, Vector3 v) Ring(int i)
         {
             float t = i / (float)N, q = 1 - t;
@@ -232,7 +368,7 @@ public sealed class Mesh
     public static Mesh Frame()
     {
         const int N = 72; const float t = .24f, inner = .955f; var m = new Mesh(); Vector3 n = Vector3.UnitZ, top = n * t;
-        uint face = C(0x33363a), side = C(0x26282b), wall = C(0x1b1d1f), lit = C(0xffffff, true);
+        uint face = C(0x33363a | Gloss), side = C(0x26282b), wall = C(0x1b1d1f), lit = C(0xffffff, true);
         for (int i = 0; i < N; i++)
         {
             Vector3 D(int k) => new(MathF.Cos(k * MathF.Tau / N), MathF.Sin(k * MathF.Tau / N), 0);
@@ -242,6 +378,18 @@ public sealed class Mesh
             m.Quad(o0, o1, o1 + top, o0 + top, Vector3.Normalize(Vector3.Cross(o1 - o0, n)), side);
             m.Smooth(i0, i1, i1 + top, i0 + top, -d0, -d1, -d1, -d0, wall);
             m.Quad(mid + d0 * .89f, mid + d1 * .89f, mid + d1 * .95f, mid + d0 * .95f, n, lit); // visible from both sides
+        }
+        foreach (var sx in (float[])[-1, 1]) foreach (var sy in (float[])[-1, 1]) // a screw in each corner, on a soft pad
+            foreach (var z in (float[])[t + .004f, -.004f])
+                for (int i = 0; i < 12; i++)
+                {
+                    Vector3 c = new(sx * .87f, sy * .87f, z), a = new(MathF.Cos(i * MathF.Tau / 12), MathF.Sin(i * MathF.Tau / 12), 0), b = new(MathF.Cos((i + 1) * MathF.Tau / 12), MathF.Sin((i + 1) * MathF.Tau / 12), 0); var up = z > 0 ? n : -n;
+                    m.Tri(c, c + a * .045f, c + b * .045f, up, C(0xb4b9bc | Metal)); m.Quad(c + a * .045f, c + b * .045f, c + b * .075f, c + a * .075f, up, C(0x111213));
+                }
+        for (int k = 0; k < 4; k++) // the light shows along the edges too, so a fan seen from the side is still one
+        {
+            float a = k * MathF.Tau / 4; Vector3 o = new(MathF.Cos(a), MathF.Sin(a), 0), s = Vector3.Cross(n, o) * .6f, e = o * 1.004f;
+            m.Quad(e - s + n * .095f, e + s + n * .095f, e + s + n * .15f, e - s + n * .15f, o, lit);
         }
         for (int k = 0; k < 4; k++) // four thin struts hold the motor, on the intake side
         {
@@ -254,7 +402,7 @@ public sealed class Mesh
     /// <summary>Nine swept, pitched blades and a hub; radius 1 in the XY plane, Z along the axis.</summary>
     public static Mesh Rotor()
     {
-        var m = new Mesh(); const int NR = 7, NA = 4; uint blade = C(0x73787d), hub = C(0x2f3235), dot = C(0x9a9992);
+        var m = new Mesh(); const int NR = 7, NA = 4; uint blade = C(0x73787d | Gloss), hub = C(0x2f3235 | Gloss), dot = C(0x9a9992);
         static Vector3 P(int b, float s, float v)
         {
             float r = float.Lerp(.28f, .85f, s), a = b / 9f * MathF.Tau + .5f * s * (.5f + .5f * s) + .42f * v * (1 + .1f * s);

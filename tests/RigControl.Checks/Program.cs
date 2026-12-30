@@ -1886,6 +1886,22 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     Check(Fps(165, focused: false) is > 25 and < 31 && Fps(60, true, false) == 30 && Fps(0) == 0, "pacing: about 30 behind another window");
 }
 
+// --- labels beside the PC: near their parts, apart from each other, no lines crossing
+{
+    var at = LabelColumn.Spread([100, 110, 400], [50, 50, 50], 0, 500);
+    Check(at is [80, 130, 400], "labels: two that want the same place share it, one alone gets its own");
+    at = LabelColumn.Spread([450, 460, 470], [50, 50, 50], 0, 500);
+    Check(at is [350, 400, 450] && LabelColumn.Spread([-40, 0], [50, 50], 10, 500) is [10, 60], "labels: they stay between top and bottom");
+    var random = new Random(5); bool crossed = false;
+    for (int t = 0; t < 300; t++)
+    {
+        var parts = Enumerable.Range(0, 6).Select(_ => new System.Numerics.Vector2(random.Next(150, 400), random.Next(0, 600))).ToArray(); double[] tall = [.. parts.Select(_ => 80.0)];
+        var order = LabelColumn.Order(parts, tall, 100, 0, 600); var y = LabelColumn.Spread([.. order.Select(i => parts[i].Y - 15.0)], tall, 0, 600);
+        for (int i = 0; i < 6; i++) for (int j = 0; j < i; j++) crossed |= LabelColumn.Cross(new(100, (float)y[i] + 15), parts[order[i]], new(100, (float)y[j] + 15), parts[order[j]]);
+    }
+    Check(!crossed, "labels: no two lines cross");
+}
+
 // --- your PC: guesses by name, the saved layout as it is, and room made on a spot
 {
     List<StarterFan> fans = [new("/lpc/0", "CPU fan", "Board"), new("/x/1", "Pump", "AIO"), new("/x/2", "Fan 1", "AIO"), new("/x/3", "Fan 2", "AIO"),
@@ -1894,22 +1910,95 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     string At(string id) => string.Join(",", g.Fans[id]);
     Check(g is { Cooler: PcCooler.Liquid, Radiator: PcPlace.Top, RadiatorFans: 2 } && At("/x/1") == "pump1" && At("/x/2") == "top2" && At("/x/3") == "top3", "your PC: the cooler's fans go on the radiator, its pump on the CPU");
     Check(At("/lpc/0") == "cpu1" && At("/h/4") == "front1" && At("/h/5") == "front2" && At("/lpc/7") == "rear1" && At("/gpu-nvidia/0/1") == "gpu1" && At("/lpc/8") == "front3", "your PC: names say where a fan is; the rest fill free spots");
-    Check(guessed.Count == fans.Count, "your PC: all of it is marked as a guess before the setup");
+    Check(guessed.SetEquals(fans.Select(f => f.Id).Where(id => !id.Contains("gpu"))), "your PC: with nothing set, every place is a suggestion, but the graphics card's own fans");
     g = PcLayout.Resolve(null, [new("/lpc/0", "CPU Fan", "Board"), new("/lpc/1", "AIO Pump", "Board")], null, out _);
     Check(g.Cooler == PcCooler.Liquid && At("/lpc/0") == "top2,top3", "your PC: with a pump and no other fan for the radiator, the CPU header drives it");
     g = PcLayout.Resolve(null, [new("/lpc/0", "CPU Fan", "Board"), .. Enumerable.Range(1, 20).Select(i => new StarterFan($"/lpc/{i}", $"Fan #{i}", "Board"))], null, out _);
     var used = g.Fans.Values.SelectMany(a => a).Where(a => !PcLayout.Shared(a)).ToList();
     Check(g.Cooler == PcCooler.Air && used.Count == used.Distinct().Count() && g.Fans.Count == 21 && g.Fans["/lpc/20"].Count == 0, "your PC: no spot is given twice, and fans beyond the spots stay out of the picture");
 
+    // twelve fans, air: every one of them has a place, the cooler's own two each their own
+    List<StarterFan> twelve = [new("a", "CPU fan", "B"), new("b", "CPU OPT", "B"), new("c", "Rear", "B"), new("d", "Top", "B"), new("e", "Front 1", "B"), new("f", "Front 2", "B"), new("g", "Front 3", "B"), new("h", "Bottom", "B"), .. Enumerable.Range(1, 4).Select(i => new StarterFan($"u{i}", $"Fan #{i}", "B"))];
+    g = PcLayout.Resolve(null, twelve, null, out _);
+    Check(g.Cooler == PcCooler.Air && At("a") == "cpu1" && At("b") == "cpu2" && g.Fans.Values.All(a => a.Count == 1) && g.Fans.Values.SelectMany(a => a).Distinct().Count() == 12, "your PC: twelve fans each get a place of their own");
+    g = PcLayout.Resolve(new PcLayout { Fans = new() { ["a"] = ["cpu1"], ["b"] = ["cpu1"], ["c"] = ["front1"], ["e"] = [] } }, twelve, null, out guessed);
+    Check(At("a") == "cpu1" && At("b") == "cpu2" && At("c") == "front1" && At("e") != "front1" && !guessed.Contains("c") && guessed.IsSupersetOf(["b", "e"]), "your PC: a setting beats a name; two on one spot by hand, and one with no spot, are suggested anew");
+
+    // settings: location and airflow of a fan
+    var set = new PcLayout { Skipped = true }; PcLayout Now(List<StarterFan>? of = null) => g = PcLayout.Resolve(set, of ?? twelve, null, out guessed);
+    set.SetPlace("c", "front1", Now()); Now();
+    Check(!set.Skipped && At("c") == "front1" && At("e") == "rear1" && !guessed.Contains("c") && !guessed.Contains("e") && guessed.Contains("f") && set.Fans.Count == 2, "location: onto a taken place they change places, and both are settings then");
+    Check(g.AirOf("c", "front1") == PcAir.In && g.AirOf("e", "rear1") == PcAir.Out && g.AirOf("h", At("h")) == PcAir.In && g.AirOf("d", At("d")) == PcAir.Out && g.AirOf("a", "cpu1") == PcAir.Out, "airflow: a side's usual one to begin with");
+    set.SetAirflow("e", PcAir.In, g); Now(); Check(g.AirOf("e", At("e")) == PcAir.In, "airflow: set the other way, it stays");
+    set.SetPlace("e", "rear2", g); Now(); Check(At("e") == "rear2" && g.AirOf("e", "rear2") == PcAir.In, "airflow: another position on the same side keeps it");
+    set.SetPlace("e", "side1", g); Now(); Check(At("e") == "side1" && g.AirOf("e", "side1") == PcAir.In && set.Airflow.Count == 0, "airflow: another side starts with its usual one");
+    set.SetAirflow("d", PcAir.In, g); Now(); Check(!guessed.Contains("d") && At("d") == "top1" && g.AirOf("d", "top1") == PcAir.In, "airflow: setting it settles the place too");
+    var renamed = twelve.Select(f => f.Id switch { "c" => f with { Name = "Bottom front" }, "e" => f with { Name = "Rear exhaust" }, _ => f }).Reverse().ToList(); Now(renamed);
+    Check(At("c") == "front1" && At("e") == "side1" && g.AirOf("e", "side1") == PcAir.In, "location: another name or another order moves nothing that was set");
+    Now([.. twelve.Where(f => f.Id != "c")]); bool taken = g.Fans.Any(f => f.Value.Contains("front1")); Now(); Check(At("c") == "front1" && set.Fans.ContainsKey("c"), $"location: a fan that was away comes back to its place{(taken ? ", though another was suggested there meanwhile" : "")}");
+    set.SetPlace("c", null, g); Now(); Check(At("c") == "" && !guessed.Contains("c") && set.Fans["c"] is [PcLayout.Off], "location: not shown is a setting too");
+    set.SetPlace("c", "front2", g); Now(); Check(At("c") == "front2" && g.Fans.Count(f => f.Value.Contains("front2")) == 1, "location: one that wasn't shown takes a place; the one there gets another");
+    set.SetPlace("c", "top3", g, also: true); Now(); Check(At("c") == "front2,top3", "location: one channel can have two fans");
+    set.LeavePlace("c", "front2", g); Now(); Check(At("c") == "top3", "location: and lose one of them");
+    set.Accept(g, guessed); Now(); Check(guessed.Count == 0 && set.Fans.Count == 12 && g.Fans.Values.SelectMany(a => a).Distinct().Count() == 12, "location: Use these makes settings of all suggestions");
+
+    // any PC: what's found decides, and nothing is lost
+    static List<StarterFan> Named(params string[] names) => [.. names.Select((n, i) => new StarterFan(n.StartsWith("GPU") ? $"/gpu/{i}" : $"f{i}", n, "B"))];
+    g = PcLayout.Resolve(null, [], null, out guessed, card: false);
+    Check(g.Fans.Count == 0 && guessed.Count == 0 && g.NoCard, "your PC: no fans and no graphics card is a PC too");
+    g = PcLayout.Resolve(null, Named("Fan #1"), null, out guessed);
+    Check(At("f0") != "" && guessed.Count == 1 && !g.NoCard, "your PC: a single fan has a place");
+    g = PcLayout.Resolve(null, Named("Front 1", "Front 2", "Rear", "CPU"), null, out guessed);
+    Check(At("f0") == "front1" && At("f1") == "front2" && At("f2") == "rear1" && At("f3") == "cpu1" && !g.DualTower, "your PC: two at the front, one at the back, one on the cooler");
+    g = PcLayout.Resolve(null, Named("CPU Front", "CPU Mid", "CPU Back"), null, out guessed);
+    Check(g.DualTower && At("f0") == "cpu1" && At("f1") == "cpu3" && At("f2") == "cpu2", "your PC: three on the cooler make it a twin tower");
+    g = PcLayout.Resolve(null, Named("Pump", "Radiator 1", "Radiator 2", "Radiator 3", "Front 1", "Rear"), null, out guessed);
+    Check(g is { Cooler: PcCooler.Liquid, RadiatorFans: 3 } && At("f1") == "top1" && At("f3") == "top3" && At("f4") == "front1", "your PC: a radiator with three fans at the top");
+    g = PcLayout.Resolve(new PcLayout { Cooler = PcCooler.Liquid, Radiator = PcPlace.Front, RadiatorFans = 2 }, Named("Pump", "Radiator 1", "Radiator 2", "Top"), null, out guessed);
+    Check(At("f1").StartsWith("front") && At("f2").StartsWith("front") && At("f1") != At("f2") && At("f3").StartsWith("top"), "your PC: a radiator with two fans at the front");
+    foreach (var kind in Enum.GetValues<PcCase>())
+        for (int n = 0; n <= 24; n++)
+        {
+            g = PcLayout.Resolve(new PcLayout { Case = kind }, Named([.. Enumerable.Range(1, n).Select(i => $"Fan #{i}")]), null, out guessed);
+            var on = g.Fans.Values.SelectMany(a => a).ToList(); int most = PcLayout.Spots(kind, PcCooler.Air).Count(s => !PcLayout.Shared(s));
+            if (on.Count != on.Distinct().Count() || on.Count != Math.Min(n, most) || g.Fans.Count != n) Check(false, $"your PC: {n} fans in a {kind}: {on.Count} of {most} places used");
+        }
+    g = PcLayout.Resolve(null, Named("Top intake front", "Top intake back", "Front 1", "Bottom exhaust mid"), null, out _);
+    Check(g.AirOf("f0", At("f0")) == PcAir.In && g.AirOf("f2", At("f2")) == PcAir.In && g.AirOf("f3", At("f3")) == PcAir.Out, "airflow: a name suggests it as well");
+    var before = PcLayout.Resolve(null, Named("Front 1", "Fan #1", "Rear"), null, out _); var after = PcLayout.Resolve(null, Named("Front 1", "Fan #1", "Rear", "Top front", "Bottom mid"), null, out _);
+    Check(before.Fans.All(f => after.Fans[f.Key].SequenceEqual(f.Value)), "your PC: more fans don't move the ones that were there");
+
+    // names that say the place
+    foreach (var (name, spot) in ((string, string)[])[("CPU Front", "cpu1"), ("CPU Back", "cpu2"), ("Bottom Front", "bottom3"), ("Bottom Mid", "bottom2"), ("Bottom Back", "bottom1"), ("Exhaust fan", "rear1"),
+        ("Front Top", "front1"), ("Front Mid", "front2"), ("Front Bottom", "front3"), ("Top Back", "top1"), ("Top Front", "top3"), ("Top Mid", "top2"),
+        ("front top fan", "front1"), ("FRONT MIDDLE", "front2"), ("FrontBottomFan", "front3"), ("Front - lower", "front3"), ("Upper front", "front1"), ("Middle front fan", "front2"), ("Lower Front Intake", "front3"), ("Front intake 2", "front2"), ("Front_3", "front3"),
+        ("Top Rear", "top1"), ("top exhaust (center)", "top2"), ("Mid top", "top2"), ("Top fan front", "top3"), ("Bottom intake rear", "bottom1"), ("Bottom centre", "bottom2"), ("Rear", "rear1"), ("Rear exhaust", "rear1"), ("Exhaust", "rear1"), ("back fan", "rear1"), ("Rear 2", "rear2"),
+        ("CPU", "cpu1"), ("CPU fan 2", "cpu2"), ("cpu rear fan", "cpu2"), ("CPU_OPT", "cpu2"), ("CPU Fan Front", "cpu1"), ("Side Top", "side1"), ("Side 3", "side3")])
+    {
+        g = PcLayout.Resolve(null, [new("x", name, "B", "Pump Fan")], null, out guessed);
+        if (g.Cooler != PcCooler.Air || At("x") != spot) Check(false, $"your PC: \"{name}\" is at {spot}, not {At("x")}");
+    }
+    foreach (var (name, place) in ((string, string)[])[("Front", "front"), ("Intake", "front"), ("Intake 2", "front"), ("Rear top", "rear"), ("Intake top", "top"), ("Fan #4", ""), ("System fan", ""), ("Fan 7", "")])
+    {
+        g = PcLayout.Resolve(null, [new("x", name, "B")], null, out guessed);
+        if (!At("x").StartsWith(place) || At("x") == "" || guessed.Count != 1) Check(false, $"your PC: \"{name}\" should be a guess at the {place}, not {At("x")}");
+    }
+    string[] his = ["CPU Front", "CPU Back", "Bottom Front", "Bottom Mid", "Bottom Back", "Exhaust fan", "Front Top", "Front Mid", "Front Bottom", "Top Back", "Top Front", "Top Mid"];
+    string[] spotsOf = ["cpu1", "cpu2", "bottom3", "bottom2", "bottom1", "rear1", "front1", "front2", "front3", "top1", "top3", "top2"];
+    foreach (var order in (int[][])[[.. Enumerable.Range(0, 12)], [.. Enumerable.Range(0, 12).Reverse()]])
+    {
+        g = PcLayout.Resolve(null, [.. order.Select(i => new StarterFan($"{i}", his[i], "B", $"Fan #{i}")), new("n", "Fan #3", "B")], null, out guessed);
+        Check(g is { Cooler: PcCooler.Air, Case: PcCase.Tower } && order.All(i => At($"{i}") == spotsOf[i]), "your PC: twelve named fans are suggested where their names say");
+    }
+    g = PcLayout.Resolve(null, [new("a", "Front top", "B"), new("b", "Upper front", "B"), new("c", "Top front", "B")], null, out guessed);
+    Check(At("a") == "front1" && At("b") == "front2" && At("c") == "top3", "your PC: two names for one place get two");
+
     var mine = new PcLayout { Case = PcCase.Showcase, Cooler = PcCooler.Liquid, Radiator = PcPlace.Side, RadiatorFans = 3, Fans = new() { ["/h/4"] = ["bottom1", "bottom2"], ["/h/5"] = [], ["gone"] = ["rear1"] } };
     g = PcLayout.Resolve(mine, fans, "AIO", out guessed);
-    Check(g is { Case: PcCase.Showcase, Radiator: PcPlace.Side } && At("/h/4") == "bottom1,bottom2" && At("/h/5") == "" && !guessed.Contains("/h/4") && !guessed.Contains("/h/5") && guessed.Contains("/lpc/7") && At("/lpc/7") == "rear1",
-        "your PC: what was set stays, a fan put nowhere stays nowhere, and only new fans are guessed");
+    Check(g is { Case: PcCase.Showcase, Radiator: PcPlace.Side } && At("/h/4") == "bottom1,bottom2" && !guessed.Contains("/h/4") && guessed.Contains("/lpc/7") && At("/lpc/7") == "rear1" && guessed.Contains("/lpc/8"),
+        "your PC: what was set stays, and the others are suggested around it");
     Check(mine.Fans.Count == 3, "your PC: showing it doesn't change the saved layout");
-    mine.Toggle("/h/5", "bottom1"); mine.Toggle("a", "cpu1"); mine.Toggle("b", "cpu1");
-    Check(mine.Fans["/h/4"].SequenceEqual(["bottom2"]) && mine.Fans["/h/5"].SequenceEqual(["bottom1"]) && mine.Fans["a"].Contains("cpu1") && mine.Fans["b"].Contains("cpu1"), "your PC: a case spot holds one fan, the CPU's can hold more");
-    mine.Toggle("/h/5", "bottom1");
-    Check(mine.Fans["/h/5"].Count == 0, "your PC: the same spot again takes it off");
+    mine.Fans["/h/4"] = ["bottom2"]; mine.Airflow["/h/4"] = PcAir.Out;
     foreach (var kind in Enum.GetValues<PcCase>())
         foreach (var (place, most) in PcLayout.RadiatorPlaces(kind))
             for (int n = 1; n <= most; n++)
@@ -1922,6 +2011,17 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     var c = new AppConfig { Pc = mine, HotAlert = 88 };
     var again = AppConfig.Load(WriteTemp(c));
     Check(again.Pc is { Case: PcCase.Showcase, Radiator: PcPlace.Side, RadiatorFans: 3 } && again.Pc.Fans["/h/4"].SequenceEqual(["bottom2"]) && again.Snapshot() == c.Snapshot(), "config: Your PC is saved and loaded");
+    {
+        // the version before this one loads the settings, changes something and saves them without Your PC
+        var file = Path.Combine(Path.GetTempPath(), $"rigcontrol-pc-{Guid.NewGuid():N}", "config.json"); c.Save(file);
+        var old = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsObject(); old.Remove("Pc"); old["HotAlert"] = 77; File.WriteAllText(file, old.ToJsonString());
+        var now = AppConfig.Load(file);
+        Check(now is { HotAlert: 77, Pc: not null } && now.Pc.Fans["/h/4"] is ["bottom2"] && now.Pc.Airflow["/h/4"] == PcAir.Out, "config: locations and airflow survive a version that doesn't know them");
+        now.Pc = null; now.Save(file); Check(AppConfig.Load(file).Pc is null, "config: undone, they don't come back");
+        File.WriteAllText(Path.ChangeExtension(file, ".pc.json"), "{ broken"); Check(AppConfig.Load(file) is { Pc: null, HotAlert: 77 }, "config: a damaged file beside the settings does no harm");
+        Directory.Delete(Path.GetDirectoryName(file)!, true);
+    }
+    Check(AppConfig.FromSnapshot("""{ "Pc": { "Case": "Showcase", "Fans": { "x": ["cpu1"] } } }""") is { Pc: { Case: PcCase.Showcase, Color: PcColor.Black, Memory: 2, ShortCard: false, GlassFront: false } }, "config: a layout from before the case's colour, memory and card size loads");
     Check(AppConfig.FromSnapshot(c.Snapshot().Replace("\"Pc\"", "\"FromANewerVersion\"")) is { Pc: null, HotAlert: 88 }, "config: a version that doesn't know a setting loads the rest");
 }
 

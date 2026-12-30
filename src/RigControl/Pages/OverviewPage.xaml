@@ -25,7 +25,11 @@
 
     <Grid>
         <!-- The readings, placed around the PC by Arrange -->
-        <Canvas x:Name="Hud" />
+        <Canvas x:Name="Hud" Background="Transparent" PointerMoved="Hud_PointerMoved" PointerExited="Hud_PointerExited" Tapped="Hud_Tapped" />
+
+        <!-- In a wide window: every fan by its curve on the left; the other temperatures, lights and devices on the right (Panes) -->
+        <ScrollViewer x:Name="FanPane" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="34,72,0,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel x:Name="FanList" /></ScrollViewer>
+        <ScrollViewer x:Name="MorePane" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,34,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"><StackPanel x:Name="MoreList" /></ScrollViewer>
 
         <!-- What needs attention, over the PC -->
         <StackPanel x:Name="NoticeBox" Margin="0,68,0,0" VerticalAlignment="Top" HorizontalAlignment="Center" Spacing="4">
@@ -164,7 +168,22 @@
                     </Button.Flyout>
                 </Button>
             </StackPanel>
-            <Button x:Name="PcButton" Style="{StaticResource Plain}" HorizontalAlignment="Right" VerticalAlignment="Center" AutomationProperties.Name="Your PC and this page" ToolTipService.ToolTip="The PC in the middle, and what's on this page">
+            <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button x:Name="SuggestedButton" Style="{StaticResource Plain}" Foreground="{ThemeResource Muted}" Visibility="Collapsed">
+                <TextBlock x:Name="SuggestedText" FontSize="15" />
+                <Button.Flyout>
+                    <Flyout Placement="TopEdgeAlignedRight">
+                        <StackPanel Spacing="12" Width="300">
+                            <TextBlock Text="Where the fans are on the PC is only suggested so far, from their names. Use the places if they're right, or change them first." TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button Content="Use these" Style="{StaticResource AccentButtonStyle}" Click="UseSuggested_Click" />
+                                <Button Content="Change" Click="OpenSetup_Click" AutomationProperties.Name="Change the fans' places" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Flyout>
+                </Button.Flyout>
+            </Button>
+            <Button x:Name="PcButton" Style="{StaticResource Plain}" AutomationProperties.Name="Your PC and this page" ToolTipService.ToolTip="The PC in the middle, and what's on this page">
                 <TextBlock x:Name="PcHint" FontSize="15" />
                 <Button.Flyout>
                     <Flyout Placement="TopEdgeAlignedRight" Opening="Customise_Opening">
@@ -177,6 +196,7 @@
                     </Flyout>
                 </Button.Flyout>
             </Button>
+            </StackPanel>
         </Grid>
     </Grid>
 </Page>

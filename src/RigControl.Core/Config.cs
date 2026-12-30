@@ -276,9 +276,14 @@ public sealed class AppConfig
         path ??= FilePath;
         if (!File.Exists(path)) { Log?.Invoke($"config: {path} not found, starting empty"); return new AppConfig(); }
         var cfg = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(path), Json) ?? new AppConfig();
+        // Versions before 0.24 leave out Your PC when they save; its own file beside the settings brings it back.
+        try { if (cfg.Pc is null && File.Exists(PcFile(path))) cfg.Pc = JsonSerializer.Deserialize<PcLayout>(File.ReadAllText(PcFile(path)), Json); }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException) { Log?.Invoke($"config: {PcFile(path)} can't be read: {e.Message}"); }
         Log?.Invoke($"config: loaded {path} ({cfg.Curves.Count} curves, {cfg.Fans.Count} fans, {cfg.Drivers.Count} driver overrides)");
         return cfg;
     }
+
+    static string PcFile(string path) => Path.ChangeExtension(path, ".pc.json");
 
     public void Save(string? path = null)
     {
@@ -289,6 +294,12 @@ public sealed class AppConfig
         var tmp = path + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
         File.Move(tmp, path, overwrite: true); // no half-written config if we die mid-save
+        try
+        {
+            var pc = Pc is null ? null : JsonSerializer.Serialize(Pc, Json); var beside = PcFile(path);
+            if (pc is null) File.Delete(beside); else if (!File.Exists(beside) || File.ReadAllText(beside) != pc) { File.WriteAllText(tmp, pc); File.Move(tmp, beside, overwrite: true); }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log?.Invoke($"config: Your PC wasn't kept beside the settings: {e.Message}"); } // it's in the settings all the same
         Log?.Invoke($"config: saved {path} ({Fans.Count} fans, {Drivers.Count} driver overrides)");
     }
 

@@ -62,12 +62,14 @@ public sealed class Stage : SwapChainPanel
     /// <summary>The PC as drawn now, and which fans' places are only guessed.</summary>
     public PcModel Model { get; private set; } = new(new PcLayout());
     public HashSet<string> Guessed { get; private set; } = [];
+    /// <summary>Fans that are plugged in and have no place on it, other than those taken off on purpose.</summary>
+    public List<string> Waiting { get; private set; } = [];
     /// <summary>Another PC, or another size: whoever put something at a place on it does so again.</summary>
     public event Action? Arranged;
     /// <summary>A layout being tried out (Your PC), in place of the saved one.</summary>
     public PcLayout? Trying { get; set { field = value; Remodel(); } }
 
-    public Shot Shot { get; private set; } = Shots.Overview(new(new()), -126);
+    public Shot Shot { get; private set; } = Shots.Overview(new(new()), 1360, 860, 60, 540, 900);
     /// <summary>How far the middle of the free part, between the title bar and the history, is above the window's.</summary>
     public float Lift => (float)(60 - BandHeight - FooterHeight) / 2;
     /// <summary>The view's size and the band's place at its foot; a low window gets lower ones.</summary>
@@ -77,7 +79,7 @@ public sealed class Stage : SwapChainPanel
     /// <summary>0, 1, 2: 3 minutes, 15 minutes, an hour.</summary>
     public int Span { get; set { field = value; ShowBand(); _view?.Touch(); } }
     public bool Band { get; set { if (field == value) return; field = value; ShowBand(); _view?.Touch(); } } = true;
-    /// <summary>The fan to pick out: the others fade back.</summary>
+    /// <summary>The fan to pick out, or several with | between: the others fade back.</summary>
     public string? Lit { get; set { if (field == value) return; field = value; Push(); } }
 
     public Stage()
@@ -169,7 +171,7 @@ public sealed class Stage : SwapChainPanel
     {
         if (_view is null) { Begin(); return; }
         if (ActualWidth < 1 || ActualHeight < 1) return;
-        _view.Scale = DrawScale; _view.Width = (float)ActualWidth; _view.Height = (float)ActualHeight; _view.Touch();
+        _view.Scale = DrawScale; _view.Width = (float)ActualWidth; _view.Height = (float)ActualHeight; _view.Touch(); _view.Snap = true;
         ShowBand(); Arranged?.Invoke();
     }
 
@@ -185,14 +187,30 @@ public sealed class Stage : SwapChainPanel
     public void PointerAt(Point? p) { if (_view is null) return; _view.MouseX = p is { } a ? (float)a.X : -1; _view.MouseY = p is { } b ? (float)b.Y : -1; _view.Touch(); }
 
     /// <summary>Moves the camera.</summary>
+    /// <param name="glide">Lines go on from where they were; not while the window changes size.</param>
     /// <param name="tilt">The PC turns a little with the pointer; off where buttons sit on it.</param>
-    public void Go(Shot shot, Leader[] leaders, bool leading, bool tilt = true)
+    public void Go(Shot shot, Leader[] leaders, bool leading, bool tilt = true, bool glide = true)
     {
         Shot = shot; _leaders = leaders.Length > 0 || leading ? leaders : _leaders; // lines that go away fade where they are
         if (_view is null) return;
-        _view.Leaders = _leaders; _view.Leading = leading; _view.Tilt = tilt; _view.Shot = shot;
+        _view.Snap = !glide; _view.Leaders = _leaders; _view.Leading = leading; _view.Tilt = tilt; _view.Shot = shot;
     }
     Leader[] _leaders = [];
+
+    /// <summary>The fan at a point in the window, the nearest to you if there are several.</summary>
+    public string? FanAt(Point p)
+    {
+        var at = new Vector2((float)p.X, (float)p.Y); string? found = null; float near = float.MinValue; float yaw = Shot.Yaw * MathF.PI / 180; Vector3 eye = new(-MathF.Sin(yaw), 0, MathF.Cos(yaw));
+        for (int i = 0; i < Model.Fans.Length; i++)
+        {
+            var f = Model.Fans[i]; if (Model.FanIds[i].Length == 0) continue; var c = f.At + f.Normal * f.Depth; Vector3 x = f.X * f.Size * .5f, y = f.Y * f.Size * .5f;
+            Vector2[] q = [Project(c - x - y), Project(c + x - y), Project(c + x + y), Project(c - x + y)]; float turn = 0, outside = float.MinValue;
+            for (int k = 0; k < 4; k++) turn += q[k].X * q[(k + 1) % 4].Y - q[k].Y * q[(k + 1) % 4].X;
+            for (int k = 0; k < 4; k++) { var e = Vector2.Normalize(q[(k + 1) % 4] - q[k] + new Vector2(1e-4f)); var d = at - q[k]; outside = Math.Max(outside, (e.Y * d.X - e.X * d.Y) * Math.Sign(turn)); }
+            if (outside < 9 && Vector3.Dot(f.At, eye) > near) { near = Vector3.Dot(f.At, eye); found = Model.FanIds[i]; }
+        }
+        return found;
+    }
 
     /// <summary>Where a spot on the PC is in the window, once the camera has arrived.</summary>
     public Vector2 Project(Vector3 p) => Shot.Project(Shot.Matrix((float)ActualWidth, (float)ActualHeight, out _), p, (float)ActualWidth, (float)ActualHeight);
@@ -205,16 +223,34 @@ public sealed class Stage : SwapChainPanel
         bool lights = App.Instance!.Config.Pc?.RingsShowLighting == true; if (lights != _rings.IsEnabled) { if (lights) _rings.Start(); else _rings.Stop(); }
     }
 
-    /// <summary>The fans that are plugged in, as the setup and its guesses see them.</summary>
-    public static List<StarterFan> PresentFans() =>
-        [.. Live.Instance.Fans.Where(f => f.Present).Select(f => new StarterFan(f.Id, f.Name == f.Channel.Name ? f.Name : $"{f.Name} {f.Channel.Name}", f.Device))];
+    readonly Dictionary<string, (StarterFan Fan, long At)> _known = [];
+    const int Blink = 10_000, Forget = 600_000; // ms
+
+    /// <summary>The fans of this PC, as the setup and the guesses see them. One that's gone keeps its place for ten minutes.</summary>
+    public List<StarterFan> KnownFans()
+    {
+        long now = Environment.TickCount64; var fans = Live.Instance.Fans;
+        foreach (var f in fans.Where(f => f.Present)) _known[f.Id] = (new(f.Id, f.Name, f.Device, f.Name == f.Channel.Name ? null : f.Channel.Name), now);
+        foreach (var id in _known.Where(k => now - k.Value.At > Forget).Select(k => k.Key).ToList()) _known.Remove(id);
+        return [.. fans.Where(f => _known.ContainsKey(f.Id)).Select(f => _known[f.Id].Fan), .. _known.Values.Select(k => k.Fan).Where(k => fans.All(f => f.Id != k.Id))]; // in the hardware's order
+    }
+    /// <summary>Plugged in, or missing for less than ten seconds.</summary>
+    public bool Here(string id) => _known.TryGetValue(id, out var k) && Environment.TickCount64 - k.At < Blink;
+
+    public PcLayout Resolve(PcLayout? saved, out HashSet<string> guessed)
+    {
+        var temps = App.Instance!.Hub.Temps; var fans = KnownFans();
+        return PcLayout.Resolve(saved, fans, Live.LiquidSensor(temps)?.Device, out guessed, card: Live.GpuSensor(temps) is not null || fans.Any(f => f.Id.Contains("gpu", StringComparison.OrdinalIgnoreCase)));
+    }
 
     void Remodel()
     {
-        var saved = Trying ?? App.Instance!.Config.Pc; var fans = PresentFans(); var liquid = Live.LiquidSensor(App.Instance!.Hub.Temps)?.Device;
-        var key = JsonSerializer.Serialize((object?)saved) + string.Join('|', fans) + liquid;
+        var saved = Trying ?? App.Instance!.Config.Pc; var layout = Resolve(saved, out var guessed);
+        foreach (var id in layout.Fans.Keys.Where(id => !Here(id)).ToList()) layout.Fans.Remove(id);
+        List<string> waiting = [.. layout.Fans.Where(f => f.Value.Count == 0 && saved?.Fans.GetValueOrDefault(f.Key) is not [PcLayout.Off]).Select(f => f.Key)];
+        var key = JsonSerializer.Serialize(layout) + string.Join('|', guessed.Order()) + string.Join('|', waiting) + (Trying is null);
         if (key == _modelIs) return;
-        _modelIs = key; Model = new(PcLayout.Resolve(saved, fans, liquid, out var guessed)); Guessed = guessed;
+        _modelIs = key; Guessed = guessed; Waiting = waiting; Model = new(layout, Trying is null ? waiting : null);
         if (_view != null) _view.Model = Model;
         Push(); Arranged?.Invoke();
     }
@@ -242,7 +278,7 @@ public sealed class Stage : SwapChainPanel
             app.Config.Fans.TryGetValue(ids[i], out var s);
             color[i] = Renderer.HeatOf((float)(Model.Fans[i].Place == PcPlace.Gpu ? gpu ?? hot : (s is { Enabled: true, Manual: null } ? Input(s.Curve) : null) ?? hot));
         }
-        _view.Live = new(rpm, color, (float)hot, (float)Math.Clamp((Live.Airflow(app.Hub.Fans) ?? 0) / 100, 0, 1), Lit);
+        _view.Live = new(rpm, color, (float)hot, Lit?.Split('|'));
     }
 
     // ponytail: which light is in which fan isn't known, so the case's lights are spread over the rings from left to right
@@ -270,11 +306,29 @@ public sealed class Stage : SwapChainPanel
 /// <summary>Where the camera stands for what's looked at. Lift: how far the free part of the window is from its middle.</summary>
 static class Shots
 {
-    public static Shot Overview(PcModel m, float lift) => new(8, 31, .012f, lift, -1270, m.Center);
-    public static Shot Setup(PcModel m) => new(9, 27, .17f, 20, -760, m.Center);
-    public static Shot Cpu(PcModel m, float lift) => new(5, 15, .30f, lift - 14, 330, m.Middle(PcPlace.Cpu) + new Vector3(30, -10, 0));
-    public static Shot Gpu(PcModel m, float lift) => new(30, 20, .30f, lift, 90, m.Middle(PcPlace.Gpu));
-    public static Shot Case(PcModel m, float lift) => new(6, 50, .30f, lift, -900, m.Center + new Vector3(30, 0, 0));
+    /// <summary>The PC as large as the free part of the window lets it be: between two heights, and no wider than given.</summary>
+    public static Shot Overview(PcModel m, float w, float h, float top, float bottom, float widest, float x = 0) => Fit(new(-2, 30, x, 0, 0, m.Center), m, w, h, top, bottom, widest);
+
+    /// <summary>Where in the window the PC is.</summary>
+    public static (Vector2 Lo, Vector2 Hi) Bounds(Shot s, PcModel m, float w, float h)
+    {
+        var vp = s.Matrix(w, h, out _); Vector2 lo = new(1e9f), hi = new(-1e9f);
+        foreach (var c in m.Corners()) { var p = Shot.Project(vp, c, w, h); lo = Vector2.Min(lo, p); hi = Vector2.Max(hi, p); }
+        return (lo, hi);
+    }
+
+    static Shot Fit(Shot s, PcModel m, float w, float h, float top, float bottom, float widest)
+    {
+        float far = -4000, near = 300;
+        for (int i = 0; i < 24; i++) { float z = (far + near) / 2; var (lo, hi) = Bounds(s with { Z = z }, m, w, h); if (hi.Y - lo.Y > (bottom - top) || hi.X - lo.X > widest) near = z; else far = z; }
+        s = s with { Z = far };
+        for (int i = 0; i < 3; i++) { var (lo, hi) = Bounds(s, m, w, h); s = s with { Y = s.Y + (top + bottom - lo.Y - hi.Y) / 2 }; }
+        return s;
+    }
+    public static Shot Setup(PcModel m) => new(9, 27, .17f, 20, -557, m.Center);
+    public static Shot Cpu(PcModel m, float lift) => new(5, 15, .30f, lift - 14, 242, m.Middle(PcPlace.Cpu) + new Vector3(30, -10, 0));
+    public static Shot Gpu(PcModel m, float lift) => new(30, 20, .30f, lift, 66, m.Middle(PcPlace.Gpu));
+    public static Shot Case(PcModel m, float lift) => new(6, 50, .30f, lift, -660, m.Center + new Vector3(30, 0, 0));
     /// <summary>The radiator, from the side its fans can be seen from; with an air cooler the CPU's.</summary>
     public static Shot Liquid(PcModel m, float lift)
     {
@@ -282,11 +336,11 @@ static class Shots
         var at = m.Middle(m.Layout.Radiator, radiatorOnly: true);
         return m.Layout.Radiator switch
         {
-            PcPlace.Top => new(40, 12, .30f, lift - 25, 10, at + new Vector3(0, 60, 0)),
-            PcPlace.Bottom => new(-32, 14, .30f, lift, -60, at),
-            PcPlace.Side => new(6, 12, .29f, lift, -220, at),
-            PcPlace.Rear => new(8, -34, .30f, lift, 60, at),
-            _ => new(6, 48, .30f, lift, -260, at),
+            PcPlace.Top => new(40, 12, .30f, lift - 25, 7, at + new Vector3(0, 60, 0)),
+            PcPlace.Bottom => new(-32, 14, .30f, lift, -44, at),
+            PcPlace.Side => new(6, 12, .29f, lift, -161, at),
+            PcPlace.Rear => new(8, -34, .30f, lift, 44, at),
+            _ => new(6, 48, .30f, lift, -191, at),
         };
     }
 }

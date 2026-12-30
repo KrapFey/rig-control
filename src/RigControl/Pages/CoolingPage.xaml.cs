@@ -466,7 +466,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         }
     }
 
-    /// <summary>Exchanges two fans' names, curves and settings (fixes mixed-up identical controllers).</summary>
+    /// <summary>Exchanges two fans' names, curves, settings and places (fixes mixed-up identical controllers).</summary>
     void Swap(FanEdit a, FanVm b)
     {
         var fans = Cfg.Fans;
@@ -476,6 +476,8 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         fans.Remove(b.Id);
         if (sb is not null) fans[a.Live.Id] = sb;
         if (sa is not null) fans[b.Id] = sa;
+        if (Cfg.Pc is { } pc) { Trade(pc.Fans); Trade(pc.Airflow); }
+        void Trade<T>(Dictionary<string, T> of) { bool hasA = of.Remove(a.Live.Id, out var va), hasB = of.Remove(b.Id, out var vb); if (hasB) of[a.Live.Id] = vb!; if (hasA) of[b.Id] = va!; }
         App.Instance!.ConfigChanged();
         a.Reload();
         new FanEdit(b, a.CurveNames).Reload(); // its name on its row

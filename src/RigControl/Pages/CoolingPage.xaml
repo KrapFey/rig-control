@@ -192,6 +192,7 @@
                 <TextBlock Text="{x:Bind Live.Error, Mode=OneWay}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Visibility="{x:Bind local:Fmt.ShowText(Live.Error), Mode=OneWay}" />
 
                 <TextBox Header="Name" Text="{x:Bind Name, Mode=TwoWay}" PlaceholderText="{x:Bind Live.Channel.Name}" />
+                <c:FanPlace Fan="{x:Bind Live.Id}" />
                 <ToggleSwitch Header="Controlled by RigControl" IsOn="{x:Bind Enabled, Mode=TwoWay}" />
                 <ComboBox Header="Follows" HorizontalAlignment="Stretch" ItemsSource="{x:Bind CurveNames}" SelectedItem="{x:Bind Curve, Mode=TwoWay}" IsEnabled="{x:Bind Enabled, Mode=OneWay}" />
                 <ToggleSwitch Header="Fixed speed instead" IsOn="{x:Bind ManualOn, Mode=TwoWay}" IsEnabled="{x:Bind Enabled, Mode=OneWay}" />

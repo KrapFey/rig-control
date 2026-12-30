@@ -7,7 +7,8 @@ namespace RigControl.Core;
 public static class Demo
 {
     public static bool On { get; set; }
-    /// <summary>Another PC to show: "air" (no liquid cooling) or "many" (14 fans, 7 curves).</summary>
+    /// <summary>Another PC to show: "air" (no liquid cooling), "many" (14 fans, 7 curves) "full" (12 fans, a tower cooler with two of them) or "wait" (the same, four with names that say nothing).
+    /// "live": the fans in fans.txt in the settings folder, one name a line (! before it: not connected), read again at every rescan; "nogpu" and "liquid" on a line of their own.</summary>
     public static string Variant { get; set; } = "";
 
     static readonly DateTime Start = DateTime.UtcNow;
@@ -18,6 +19,7 @@ public static class Demo
     {
         double _duty = 45;
         bool _spinning = true;
+        public bool On = true;
         public override void Set(float percent) => _duty = percent;
         public override void Release() { }
         public void Tick()
@@ -26,11 +28,11 @@ public static class Demo
             // like a real fan: it stops below 14% and needs 22% to start again
             _spinning = _duty >= (_spinning ? 14 : 22);
             Rpm = _spinning ? (float)(_duty / 100 * rpmAtFull + Math.Sin(T * 1.3 + rpmAtFull) * 12) : 0;
-            Connected = true;
+            Connected = On; if (!On) Rpm = 0;
         }
     }
 
-    static IEnumerable<(TempSensor sensor, double baseTemp, double swing, double period)> Temps => Variant == "air" ? AllTemps.Where(t => t.sensor.Name != "Liquid") : AllTemps;
+    static IEnumerable<(TempSensor sensor, double baseTemp, double swing, double period)> Temps => Variant == "live" ? AllTemps.Where(t => !(Told("nogpu") && t.sensor.Id.Contains("gpu")) && (t.sensor.Name != "Liquid" || Told("liquid"))) : Variant is "air" or "full" or "wait" ? AllTemps.Where(t => t.sensor.Name != "Liquid") : AllTemps;
     static readonly List<(TempSensor sensor, double baseTemp, double swing, double period)> AllTemps =
     [
         (new("/demo/cpu/temperature/0", "CPU Package", "CPU"), 52, 9, 47),
@@ -43,9 +45,25 @@ public static class Demo
         (new("/demo/nvme/temperature/0", "Composite", "NVMe SSD"), 39, 3, 100),
     ];
 
-    static List<DemoFan> Fans => Variant switch { "air" => AirFans, "many" => ManyFans, _ => UsualFans };
+    static List<DemoFan> Fans => Variant switch { "air" => AirFans, "many" => ManyFans, "full" or "wait" => FullFans, "live" => LiveFans, _ => UsualFans };
     static readonly List<DemoFan> AirFans = [new("/demo/fan/0", "CPU fan", "Motherboard", 1900), new("/demo/fan/4", "Front 1", "Fan hub", 1500), new("/demo/fan/5", "Front 2", "Fan hub", 1500), new("/demo/fan/7", "Rear", "Motherboard", 1400)];
     static readonly List<DemoFan> ManyFans = [.. Usual(), new("/demo/gpu/fan/1", "GPU Fan 1", "Graphics card", 2100), .. Enumerable.Range(8, 5).Select(i => new DemoFan($"/demo/fan/{i}", $"Fan #{i} on the second controller", "Fan hub 2", 1500))];
+    static string[] _lines = []; static List<DemoFan> LiveFans = [];
+    static bool Told(string word) => _lines.Contains(word);
+    static string LivePath => Path.Combine(AppConfig.Folder, "fans.txt");
+    static void ReadLive(bool open)
+    {
+        try { _lines = File.Exists(LivePath) ? File.ReadAllLines(LivePath) : []; } catch (IOException) { return; } // being written
+        var fans = _lines.Where(l => l.Length > 0 && l is not ("nogpu" or "liquid")).Select(l => (name: l.TrimStart('!'), on: l[0] != '!')).ToList();
+        if (open) LiveFans = [.. fans.Select(f => new DemoFan($"/demo/{(f.name.StartsWith("GPU") ? "gpu/" : "")}fan/{f.name}", f.name, "Fan hub", 2300))];
+        foreach (var f in LiveFans) f.On = !fans.Any(x => !x.on && x.name == f.Name);
+    }
+    static readonly string[] FullNames = ["CPU Front", "CPU Back", "Bottom Front", "Bottom Mid", "Bottom Back", "Exhaust fan", "Front Top", "Front Mid", "Front Bottom", "Top Back", "Top Front", "Top Mid"];
+    static readonly List<DemoFan> FullFans =
+    [
+        .. FullNames.Select((n, i) => new DemoFan($"/demo/fan/{i}", Variant == "wait" && (i is 2 or 3 or 9 or 10) ? $"Fan #{i}" : n, i is 0 or 1 or 5 ? "Motherboard" : $"Fan hub {1 + i / 4}", 2300 + i * 23 % 60)),
+        new("/demo/gpu/fan/1", "GPU Fan 1", "Graphics card", 2100), new("/demo/gpu/fan/2", "GPU Fan 2", "Graphics card", 2100),
+    ];
     static readonly List<DemoFan> UsualFans = Usual();
     static List<DemoFan> Usual() =>
     [
@@ -61,6 +79,7 @@ public static class Demo
 
     internal static void Fill(HardwareHub hub)
     {
+        if (Variant == "live") ReadLive(open: true);
         hub.Temps.AddRange(Temps.Select(t => t.sensor));
         hub.Fans.AddRange(Fans);
         Tick();
@@ -68,6 +87,7 @@ public static class Demo
 
     internal static void Tick()
     {
+        if (Variant == "live") ReadLive(open: false);
         foreach (var (s, b, swing, period) in Temps) s.Value = (float)(b + swing * Math.Sin(T * 2 * Math.PI / period));
         foreach (var f in Fans) f.Tick();
     }
@@ -78,13 +98,19 @@ public static class Demo
         var c = UsualConfig();
         var ids = Fans.Select(f => f.Id).ToHashSet();
         foreach (var id in c.Fans.Keys.Where(id => !ids.Contains(id)).ToList()) c.Fans.Remove(id);
-        if (Variant == "air") c.Curves.RemoveAll(x => x.Name == "Liquid");
+        if (Variant is "air" or "full" or "wait") c.Curves.RemoveAll(x => x.Name == "Liquid");
+        if (Variant == "live") { c.Fans.Clear(); c.Curves.RemoveAll(x => x.Name == "Liquid"); }
         if (Variant == "many")
         {
             c.Curves.Add(new() { Name = "Steady", Kind = CurveKind.Flat, Percent = 45 });
             c.Curves.Add(new() { Name = "Drives and voltage regulators", Source = "/demo/nvme/temperature/0", Points = [new(30, 25), new(60, 100)] });
             c.Curves.Add(new() { Name = "Quiet nights", Kind = CurveKind.Mix, Inputs = ["CPU", "GPU", "Liquid"], Mix = MixFunction.Average });
             foreach (var f in Fans.Skip(9)) c.Fans[f.Id] = new() { Enabled = true, Curve = "Drives and voltage regulators" };
+        }
+        if (Variant is "full" or "wait")
+        {
+            c.Fans.Clear();
+            for (int i = 0; i < 12; i++) c.Fans[$"/demo/fan/{i}"] = new() { Enabled = true, Curve = i < 2 ? "CPU" : i < 5 ? "GPU" : "Case" };
         }
         return c;
     }

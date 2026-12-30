@@ -1,7 +1,8 @@
 namespace RigControl.Core;
 
 /// <summary>A fan as the starter setup sees it.</summary>
-public sealed record StarterFan(string Id, string Name, string Device);
+/// <param name="Header">What the hardware calls it, when you gave it another name.</param>
+public sealed record StarterFan(string Id, string Name, string Device, string? Header = null);
 
 /// <summary>One fan's suggestion: the curve it would follow (null: left as it is), and why, in words.</summary>
 public sealed record StarterChoice(StarterFan Fan, string? Curve, string Why);

@@ -9,16 +9,17 @@ namespace RigControl.Pages;
 
 /// <summary>
 /// Your PC: the case's shape, the cooler, and which fan is where. A fan is chosen in the list and put on a place by
-/// clicking it on the PC. Everything starts from a guess and nothing is saved before Save.
+/// clicking it on the PC. Two fans change places when
+/// one is put where the other is. Everything starts from a suggestion and nothing is saved before Save.
 /// </summary>
 public sealed partial class SetupPage : Page
 {
     static App AppI => App.Instance!;
     static Stage? View => App.Instance!.Stage;
 
-    /// <summary>What has been chosen so far: only the fans whose place was set by hand (or was saved); the rest are guessed.</summary>
+    /// <summary>What has been chosen so far: only the fans whose place was set by hand (or was saved); the rest are suggested.</summary>
     PcLayout _chosen = new();
-    PcLayout _shown = new(); HashSet<string> _guessed = [];
+    PcLayout _shown = new(); HashSet<string> _suggested = []; string? _wanted;
     List<FanVm> _fans = [];
     bool _showing;
     readonly DispatcherTimer _spun = new() { Interval = TimeSpan.FromSeconds(SpinSeconds) };
@@ -28,14 +29,15 @@ public sealed partial class SetupPage : Page
     public SetupPage()
     {
         InitializeComponent();
+        Chosen.Read = () => (_shown, _suggested); Chosen.Edit = edit => { edit(_chosen, _shown); Show(); };
         _spun.Tick += (_, _) => { _spun.Stop(); ShowFans(); };
         Loaded += (_, _) =>
         {
             Live.Instance.Attach();
-            _fans = [.. Live.Instance.Fans.Where(f => f.Present)];
+            _fans = [.. Live.Instance.Fans.Where(f => View?.Here(f.Id) ?? f.Present)];
             Start(AppI.Config.Pc is { Skipped: false } saved ? saved : null);
             CancelButton.Content = AppI.Config.Pc is null ? "Skip" : "Cancel";
-            if (AppI.Config.Pc is null) ToolTipService.SetToolTip(CancelButton, "Keeps the guesses. You can set this up later from the Overview.");
+            if (AppI.Config.Pc is null) ToolTipService.SetToolTip(CancelButton, "Keeps the suggestions. You can set this up later from the Overview.");
             if (View is { } v) { v.Band = false; v.Arranged += Place; }
             Show();
             Motion.Enter(Panel, x: -30);
@@ -48,37 +50,42 @@ public sealed partial class SetupPage : Page
         };
     }
 
-    void Start(PcLayout? from)
-    {
-        var first = PcLayout.Resolve(from, Stage.PresentFans(), Live.LiquidSensor(AppI.Hub.Temps)?.Device, out _);
-        _chosen = new() { Case = first.Case, Cooler = first.Cooler, Radiator = first.Radiator, RadiatorFans = first.RadiatorFans, RingsShowLighting = AppI.Config.Pc?.RingsShowLighting ?? false };
-        if (from is not null) foreach (var (id, at) in from.Fans) _chosen.Fans[id] = [.. at];
-    }
+    protected override void OnNavigatedTo(Microsoft.UI.Xaml.Navigation.NavigationEventArgs e) => _wanted = e.Parameter as string;
+
+    void Start(PcLayout? from) => _chosen = from is null ? new() { Skipped = true, RingsShowLighting = AppI.Config.Pc?.RingsShowLighting ?? false } : Copy(from);
+    static PcLayout Copy(PcLayout l) => System.Text.Json.JsonSerializer.Deserialize<PcLayout>(System.Text.Json.JsonSerializer.Serialize(l))!;
 
     /// <summary>Works out the PC from what's chosen, and shows it everywhere on the page.</summary>
     void Show()
     {
-        _shown = PcLayout.Resolve(_chosen, Stage.PresentFans(), Live.LiquidSensor(AppI.Hub.Temps)?.Device, out _guessed);
-        _showing = true;
+        if (View is not { } v) return;
+        _shown = v.Resolve(_chosen, out _suggested);
+        _showing = true; bool liquid = _shown.Cooler == PcCooler.Liquid;
         foreach (RadioButton b in Cases.Children) b.IsChecked = (string)b.Tag == _shown.Case.ToString();
-        foreach (RadioButton b in Coolers.Children) b.IsChecked = (string)b.Tag == _shown.Cooler.ToString();
-        RadiatorRow.Visibility = _shown.Cooler == PcCooler.Liquid ? Visibility.Visible : Visibility.Collapsed;
+        foreach (RadioButton b in Coolers.Children) b.IsChecked = (string)b.Tag == (liquid ? "Liquid" : _shown.DualTower ? "Twin" : "Air");
+        CaseColor.SelectedIndex = (int)_shown.Color; Memory.SelectedIndex = _shown.Memory - 1; Card.SelectedIndex = _shown.NoCard ? 0 : _shown.ShortCard ? 1 : 2;
+        GlassFront.IsChecked = _shown.GlassFront; GlassFront.Visibility = _shown.Case == PcCase.Showcase ? Visibility.Collapsed : Visibility.Visible;
+        RadiatorRow.Visibility = liquid ? Visibility.Visible : Visibility.Collapsed;
         var places = PcLayout.RadiatorPlaces(_shown.Case);
         RadiatorAt.ItemsSource = places.Keys.Select(p => p.ToString()).ToList(); RadiatorAt.SelectedItem = _shown.Radiator.ToString();
         RadiatorSize.ItemsSource = Sizes.Where(s => s.fans <= places[_shown.Radiator]).Select(s => s.text).ToList(); RadiatorSize.SelectedIndex = _shown.RadiatorFans - 1;
         _showing = false;
-        if (View is { } v) v.Trying = Copy(_shown); // Place runs from its Arranged
-        ShowFans(); Place();
+        v.Trying = Copy(_shown); // Place runs from its Arranged
+        ShowFans(); Place(); Chosen.Fan = Selected?.Id;
     }
-    static PcLayout Copy(PcLayout l) => new() { Case = l.Case, Cooler = l.Cooler, Radiator = l.Radiator, RadiatorFans = l.RadiatorFans, RingsShowLighting = l.RingsShowLighting, Fans = l.Fans.ToDictionary(f => f.Key, f => f.Value.ToList()) };
 
     void Shape_Changed(object sender, object e)
     {
         if (_showing || !IsLoaded) return;
+        _chosen.KeepShape(_shown);
         if (sender is RadioButton { GroupName: "Case", Tag: string c }) _chosen.Case = Enum.Parse<PcCase>(c);
-        else if (sender is RadioButton { Tag: string k }) _chosen.Cooler = Enum.Parse<PcCooler>(k);
+        else if (sender is RadioButton { Tag: string k }) (_chosen.Cooler, _chosen.DualTower) = (k == "Liquid" ? PcCooler.Liquid : PcCooler.Air, k == "Twin");
         else if (ReferenceEquals(sender, RadiatorAt) && RadiatorAt.SelectedItem is string at) _chosen.Radiator = Enum.Parse<PcPlace>(at);
         else if (ReferenceEquals(sender, RadiatorSize) && RadiatorSize.SelectedIndex >= 0) _chosen.RadiatorFans = RadiatorSize.SelectedIndex + 1;
+        else if (ReferenceEquals(sender, CaseColor)) _chosen.Color = (PcColor)Math.Max(0, CaseColor.SelectedIndex);
+        else if (ReferenceEquals(sender, Memory)) _chosen.Memory = Memory.SelectedIndex + 1;
+        else if (ReferenceEquals(sender, Card)) (_chosen.NoCard, _chosen.ShortCard) = (Card.SelectedIndex == 0, Card.SelectedIndex == 1);
+        else if (ReferenceEquals(sender, GlassFront)) _chosen.GlassFront = GlassFront.IsChecked == true;
         else return;
         DispatcherQueue.TryEnqueue(Show); // not from within the box's own event
     }
@@ -87,23 +94,19 @@ public sealed partial class SetupPage : Page
 
     FanVm? Selected => FanList.SelectedIndex >= 0 && FanList.SelectedIndex < _fans.Count ? _fans[FanList.SelectedIndex] : null;
 
-    static string Say(string spot)
-    {
-        var p = PcLayout.PlaceOf(spot);
-        return p switch { PcPlace.Cpu => "CPU cooler", PcPlace.Pump => "Pump", PcPlace.Gpu => "Graphics card", _ => $"{p} {spot[^1]}" };
-    }
+    string Say(string spot) => Controls.FanPlace.Say(_shown, spot);
 
     void ShowFans()
     {
-        int keep = FanList.SelectedIndex < 0 && _fans.Count > 0 ? 0 : FanList.SelectedIndex;
+        int keep = FanList.SelectedIndex < 0 && _fans.Count > 0 ? Math.Max(0, _fans.FindIndex(f => f.Id == _wanted)) : FanList.SelectedIndex;
         FansHint.Text = _fans.Count == 0 ? "No fans found yet. They appear here once RigControl sees them."
-            : "Choose a fan, then click its places on the PC. One channel can drive several fans.";
+            : "Choose a fan here or on the PC, then click where it is, or drag it there. If another fan is there, the two change places.";
         _showing = true;
         FanList.Items.Clear();
         foreach (var f in _fans)
         {
             var at = _shown.Fans.GetValueOrDefault(f.Id) ?? [];
-            var where = (at.Count == 0 ? "Not on the PC" : string.Join(", ", at.Select(Say))) + (_guessed.Contains(f.Id) ? ", a guess" : "");
+            var where = (at.Count == 0 ? "Not on the PC" : string.Join(", ", at.Select(Say))) + (_suggested.Contains(f.Id) ? ", suggested" : "");
             var g = new Grid { ColumnSpacing = 10, Padding = new(0, 6, 0, 6) };
             g.ColumnDefinitions.Add(new()); g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
             g.Children.Add(new StackPanel { Children = { new TextBlock { Text = $"{_fans.IndexOf(f) + 1}  {f.Name}", TextTrimming = TextTrimming.CharacterEllipsis }, new TextBlock { Text = where, Style = (Style)Application.Current.Resources["Caption"], TextWrapping = TextWrapping.Wrap } } });
@@ -125,7 +128,7 @@ public sealed partial class SetupPage : Page
     }
     string? _spinning;
 
-    void FanList_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_showing) Mark(); }
+    void FanList_SelectionChanged(object sender, SelectionChangedEventArgs e) { if (_showing) return; _from = null; _listed = true; Several.IsChecked = false; Chosen.Fan = Selected?.Id; Mark(); }
 
     // ---- the places on the PC
 
@@ -142,7 +145,7 @@ public sealed partial class SetupPage : Page
             foreach (var (id, _) in spots)
             {
                 var b = new Button { Width = 38, Height = 38, CornerRadius = new(19), Padding = new(0), BorderThickness = new(2), FontSize = 15 };
-                b.Click += (_, _) => Put(id); Spots.Children.Add(b); _buttons.Add((id, b));
+                b.Click += (_, _) => { if (_dragged) _dragged = false; else Put(id); }; Drags(b, id); Spots.Children.Add(b); _buttons.Add((id, b));
             }
         }
         for (int i = 0; i < spots.Count; i++) { var p = v.Project(spots[i].Item2); if (spots[i].Item1 == "pump1") p += new System.Numerics.Vector2(-30, 26); // beside the CPU fan, not under it
@@ -159,30 +162,54 @@ public sealed partial class SetupPage : Page
         {
             var here = _fans.Where(f => _shown.Fans.GetValueOrDefault(f.Id)?.Contains(spot) == true).ToList(); bool mine = fan is not null && here.Contains(fan);
             b.Content = here.Count == 0 ? "+" : string.Join("·", here.Take(2).Select(f => _fans.IndexOf(f) + 1)) + (here.Count > 2 ? "…" : "");
-            b.Background = (Brush)res[mine ? "Ink" : "Back"]; b.Foreground = (Brush)res[mine ? "OnInk" : "Ink"]; b.BorderBrush = (Brush)res[here.Count > 0 ? "Ink" : "Muted"]; b.Opacity = here.Count > 0 ? 1 : .8;
+            b.Background = (Brush)res[mine ? "Ink" : "Back"]; b.Foreground = (Brush)res[mine ? "OnInk" : "Ink"]; b.BorderBrush = (Brush)res[here.Count > 0 ? "Ink" : "Muted"]; b.Opacity = here.Count > 0 ? 1 : .8; b.BorderThickness = new(_from == spot ? 4 : 2);
             b.IsEnabled = fan is not null;
             var who = here.Count == 0 ? "no fan" : string.Join(", ", here.Select(f => f.Name));
-            AutomationProperties.SetName(b, $"{Say(spot)}: {who}"); ToolTipService.SetToolTip(b, $"{Say(spot)}: {who}" + (fan is null ? "" : mine ? $"\nClick to take {fan.Name} off" : $"\nClick to put {fan.Name} here"));
+            AutomationProperties.SetName(b, $"{Say(spot)}: {who}"); ToolTipService.SetToolTip(b, $"{Say(spot)}: {who}" + (fan is null ? "" : mine ? _listed || _from == spot ? $"\nClick to take {fan.Name} off" : $"\nClick to pick {fan.Name} up" : here.Count > 0 && !_listed && _from is null ? $"\nClick to pick {here[0].Name} up" : here.Count > 0 ? $"\nClick to swap it with {fan.Name}" : $"\nClick to put {fan.Name} here"));
         }
     }
 
+    string? _from; bool _listed = true, _dragged; // the place a fan was picked up from on the PC; or it was chosen in the list
+
     void Put(string spot)
     {
+        var here = _fans.FirstOrDefault(f => _shown.Fans.GetValueOrDefault(f.Id)?.Contains(spot) == true); bool armed = _listed || _from is not null;
         if (Selected is not { } fan) return;
-        _chosen.Fans[fan.Id] = [.. _shown.Fans.GetValueOrDefault(fan.Id) ?? []];
-        // the first click moves a guess; from then on clicks add and take away
-        if (_guessed.Contains(fan.Id) && !_chosen.Fans[fan.Id].Contains(spot)) _chosen.Fans[fan.Id].Clear();
-        _chosen.Toggle(fan.Id, spot);
-        Show();
+        bool mine = _shown.Fans.GetValueOrDefault(fan.Id)?.Contains(spot) == true;
+        if (here is not null && !armed) { _showing = true; FanList.SelectedIndex = _fans.IndexOf(mine ? fan : here); _showing = false; _from = spot; Chosen.Fan = Selected?.Id; Mark(); return; }
+        if (mine) _chosen.LeavePlace(fan.Id, spot, _shown); else _chosen.SetPlace(fan.Id, spot, _shown, _from, also: Several.IsChecked == true);
+        _from = null; _listed = Several.IsChecked == true; Show();
+    }
+
+    /// <summary>A fan can be dragged from its place to another.</summary>
+    void Drags(Button b, string spot)
+    {
+        Windows.Foundation.Point? from = null;
+        b.AddHandler(PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) => { from = e.GetCurrentPoint(Spots).Position; _dragged = false; }), true);
+        b.AddHandler(PointerMovedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            var p = e.GetCurrentPoint(Spots); if (from is not { } o || !p.Properties.IsLeftButtonPressed || !_fans.Any(f => _shown.Fans.GetValueOrDefault(f.Id)?.Contains(spot) == true)) return;
+            double x = p.Position.X - o.X, y = p.Position.Y - o.Y; if (!_dragged && x * x + y * y < 64) return;
+            _dragged = true; Canvas.SetZIndex(b, 1); b.Translation = new((float)x, (float)y, 0);
+        }), true);
+        b.AddHandler(PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, e) =>
+        {
+            from = null; if (!_dragged) return;
+            var p = e.GetCurrentPoint(Spots).Position; b.Translation = default; Canvas.SetZIndex(b, 0); DispatcherQueue.TryEnqueue(() => _dragged = false); // after its click, if there is one
+            double Off(Button o) { double x = Canvas.GetLeft(o) + 19 - p.X, y = Canvas.GetTop(o) + 19 - p.Y; return x * x + y * y; }
+            var (to, near) = _buttons.MinBy(o => Off(o.button)); if (Off(near) > 45 * 45 || to == spot) return;
+            var fan = _fans.First(f => _shown.Fans.GetValueOrDefault(f.Id)?.Contains(spot) == true); _chosen.SetPlace(fan.Id, to, _shown, spot);
+            _showing = true; FanList.SelectedIndex = _fans.IndexOf(fan); _showing = false; _from = null; _listed = false; Show();
+        }), true);
+        b.PointerCaptureLost += (_, _) => { if (from is null) return; from = null; b.Translation = default; Canvas.SetZIndex(b, 0); };
     }
 
     // ---- done
 
     void Save_Click(object sender, RoutedEventArgs e)
     {
-        var pc = Copy(_shown);
-        foreach (var (id, at) in _chosen.Fans) pc.Fans.TryAdd(id, at); // fans that aren't plugged in now keep their place
-        AppI.Config.Pc = pc; AppI.ConfigChanged();
+        _chosen.Accept(_shown, _suggested); // what's shown is what's saved
+        AppI.Config.Pc = _chosen; AppI.ConfigChanged();
         AppI.OpenPage("Overview", null);
     }
 
