@@ -34,6 +34,7 @@ public enum RgbDeviceType
 {
     Motherboard, Dram, Gpu, Cooler, LedStrip, Keyboard, Mouse, Mousemat, Headset, HeadsetStand, Gamepad, Light,
     Speaker, Virtual, Storage, Case, Microphone, Accessory, Keypad, Laptop, Monitor, Unknown,
+    Webcam, Earbuds, Chair, // kinds of our own, for the drawing: OpenRGB has none of them
 }
 
 [Flags]

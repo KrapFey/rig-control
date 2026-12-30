@@ -14,7 +14,7 @@ static class Desk
     {
         RgbDeviceType.Keyboard => new(500, 30, 172), RgbDeviceType.Keypad => new(124, 30, 172), RgbDeviceType.Mouse => new(80, 48, 144), RgbDeviceType.Mousemat => new(250, 6, 200),
         RgbDeviceType.Headset or RgbDeviceType.HeadsetStand => new(190, 252, 110), RgbDeviceType.Microphone => new(92, 212, 92), RgbDeviceType.Gamepad => new(184, 44, 120), RgbDeviceType.Light => new(100, 150, 100),
-        RgbDeviceType.Speaker => new(104, 180, 110), RgbDeviceType.Monitor => new(380, 262, 100), RgbDeviceType.Laptop => new(330, 214, 240), _ => new(110, 40, 90),
+        RgbDeviceType.Speaker => new(104, 180, 110), RgbDeviceType.Monitor => new(380, 262, 100), RgbDeviceType.Laptop => new(330, 214, 240), RgbDeviceType.Webcam => new(110, 130, 80), RgbDeviceType.Earbuds => new(104, 60, 100), RgbDeviceType.Chair => new(190, 330, 190), _ => new(110, 40, 90),
     };
 
     /// <summary>Flat things lie in front of the case, tall ones stand beside it.</summary>
@@ -49,7 +49,10 @@ static class Desk
         RgbDeviceType.Gamepad => new Dictionary<string, Vector3> { ["sticks"] = new(34, -50, 16), ["keys"] = new(62, -41, -18), ["side"] = new(62, -41, -18), ["left trigger"] = new(-62, -24, -52), ["right trigger"] = new(62, -24, -52), ["dpad"] = new(-62, -42, -18), ["cable"] = new(0, -26, -56), ["motor"] = new(-66, -14, 40), ["light"] = new(0, -41, -22), ["power"] = new(0, -34, 34) },
         RgbDeviceType.Monitor => new Dictionary<string, Vector3> { ["screen"] = new(-60, -190, 10), ["sound"] = new(120, -70, 9), ["light"] = new(0, -60, 10), ["power"] = new(150, -62, 9) },
         RgbDeviceType.Speaker => new Dictionary<string, Vector3> { ["sound"] = new(0, -62, 56), ["light"] = new(0, -138, 56), ["power"] = new(40, -8, 52) },
-        _ => new Dictionary<string, Vector3> { ["light"] = new(0, -Size(t).Y * .6f, Size(t).Z * .4f), ["power"] = new(0, -Size(t).Y * .3f, Size(t).Z * .4f) },
+        RgbDeviceType.Webcam => new Dictionary<string, Vector3> { ["screen"] = new(0, -104, 32), ["mic"] = new(38, -104, 22), ["light"] = new(-38, -104, 22), ["power"] = new(0, -8, 30) },
+        RgbDeviceType.Earbuds => new Dictionary<string, Vector3> { ["sound"] = new(-20, -48, 4), ["mic"] = new(20, -36, 16), ["light"] = new(0, -14, 40), ["power"] = new(34, -14, 32) },
+        RgbDeviceType.Chair => new Dictionary<string, Vector3> { ["motor"] = new(0, -210, -40), ["sound"] = new(44, -290, -48), ["light"] = new(-60, -180, -34), ["power"] = new(70, -100, 40) },
+        _ => new Dictionary<string, Vector3> { ["body"] = new(0, -34, 0), ["light"] = new(0, -Size(t).Y * .6f, Size(t).Z * .4f), ["power"] = new(0, -Size(t).Y * .3f, Size(t).Z * .4f) },
     };
 
     /// <summary>Lights the device throws on what's around it: along its row of colours, from where, how strong.</summary>
@@ -92,6 +95,18 @@ static class Desk
                 for (int r = 0; r < 5; r++) for (int k = 0; k < 14; k++) m.Box(-136.5f + k * 21, -14, -57 + r * 21, 18, 5, 18, Cap, 1.5f);
                 m.Box(0, -12.4f, 78, 110, 1.5f, 62, 0x5b6064 | Metal, 1);
                 { int g = m.V.Count; m.Box(0, -100, 0, 330, 200, 8, Body, 4); m.Box(0, -101, 4.6f, 312, 180, 1, 0x0c0d0f | Gloss, .5f); m.Turn(g, Matrix4x4.CreateRotationX(.24f) * Matrix4x4.CreateTranslation(0, -8, -98)); } break;
+            case RgbDeviceType.Webcam:
+                Upright(m, default, 36, 7, Trim); Upright(m, new(0, -7, 0), 6, 74, Trim); m.Box(0, -104, 0, 106, 42, 40, Body, 9);
+                m.Knob(new(0, -104, 20), 17, 8, Trim, false, 36); m.Knob(new(0, -104, 28), 13, 2, 0x0c0d0f | Gloss, false, 36); m.Box(-38, -104, 20.4f, 9, 3, 1.5f, 0xffffff, .5f, true); break;
+            case RgbDeviceType.Earbuds: // in their open case
+                { int g = m.V.Count; m.Loft(78, 100, 30, t => .8f + .2f * MathF.Sin(t * MathF.PI), _ => 1, (_, a) => a is > .3f and < .7f ? 0x212326 | Soft : Body); m.Turn(g, Matrix4x4.CreateTranslation(0, 0, 4)); }
+                m.Box(0, -34, -40, 88, 50, 12, Body, 5); m.Box(0, -14, 42.5f, 12, 3, 2, 0xffffff, .5f, true);
+                foreach (int k in (int[])[-1, 1]) { Upright(m, new(k * 21, -26, 4), 11, 10, Cap); m.Dome(new(k * 21, -36, 4), 11, Cap); m.Box(k * 21, -31, 18, 7, 7, 22, Trim, 2.5f); } break;
+            case RgbDeviceType.Chair:
+                for (int k = 0; k < 5; k++) { int g = m.V.Count; m.Box(0, -16, 44, 14, 9, 88, Trim, 3); m.Box(0, -7, 84, 12, 14, 16, Dark | Soft, 4); m.Turn(g, Matrix4x4.CreateRotationY(k * MathF.Tau / 5)); }
+                Upright(m, new(0, -18, 0), 9, 66, Trim); m.Box(0, -94, 8, 128, 24, 124, Body | Soft, 9);
+                foreach (int k in (int[])[-1, 1]) { m.Box(k * 76, -118, 4, 10, 52, 14, Trim, 3); m.Box(k * 76, -146, 10, 22, 9, 74, Cap | Soft, 4); }
+                { int g = m.V.Count; m.Box(0, -100, 0, 112, 200, 20, Body | Soft, 9); m.Box(0, -196, 12, 62, 32, 10, Cap | Soft, 5); foreach (int k in (int[])[-1, 1]) m.Box(k * 40, -96, 11, 4, 150, 2, 0xffffff, .8f, true); m.Turn(g, Matrix4x4.CreateRotationX(.13f) * Matrix4x4.CreateTranslation(0, -106, -48)); } break;
             default:
                 m.Box(0, -18, 0, 110, 32, 90, Body, 5); m.Box(0, -20, 45.6f, 84, 4, 2, 0xffffff, 1, true); break;
         }

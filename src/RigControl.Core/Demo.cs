@@ -239,6 +239,10 @@ public static class Demo
         new DemoPeripheral("demo/gamepad", "Wireless gamepad", "Gamepad", RazerGamepad.Create(0x0A74, (_, _, _, _, _) => null).Caps,
             new PeripheralState { BatteryPercent = 78, PollRate = 1000, Extras = new() { ["socd"] = 1, ["fourWay"] = 0, ["deadzone1"] = 2, ["clutch1"] = 0, ["circular1"] = 1, ["deadzone2"] = 2, ["clutch2"] = 3, ["circular2"] = 1, ["preventDouble"] = 1,
                 ["trigger1"] = 0, ["triggerStart1"] = 5, ["triggerEnd1"] = 90, ["trigger2"] = 1, ["triggerPoint2"] = 30, ["triggerRapid2"] = 1, ["motor5"] = 4, ["motor6"] = 4, ["motor7"] = 6, ["motor8"] = 6, ["sleep"] = 1 } }),
+        .. Variant == "many" ? new[] { ("Webcam", "Picture"), ("Speakers", "Sound"), ("Earbuds", "Sound"), ("Chair", "Haptics"), ("Stream controller", "Screen"), ("Headset", "Sound") }.Select(d =>
+            new DemoPeripheral("demo/" + d.Item1.ToLowerInvariant() + "2", d.Item1 == "Headset" ? "Headset that is off" : $"{d.Item1} of another make", d.Item1,
+                new PeripheralCaps { Extras = [new() { Id = "level", Group = d.Item2, Label = "Level", Max = 100, Unit = " %", Live = true }], Sidetone = d.Item1 == "Headset" },
+                new PeripheralState { Connected = d.Item1 != "Headset", Extras = new() { ["level"] = 60 } })) : [],
     ];
 
     // ---------------- RGB devices

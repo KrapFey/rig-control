@@ -133,7 +133,7 @@ public sealed class PeripheralCard : Observable
     /// <summary>The kind of thing it's drawn as.</summary>
     internal RgbDeviceType Type => _device.Kind switch
     {
-        "Mouse" => RgbDeviceType.Mouse, "Keyboard" => RgbDeviceType.Keyboard, "Headset" or "Earbuds" => RgbDeviceType.Headset, "Laptop" => RgbDeviceType.Laptop, "Microphone" => RgbDeviceType.Microphone,
+        "Mouse" => RgbDeviceType.Mouse, "Keyboard" => RgbDeviceType.Keyboard, "Headset" => RgbDeviceType.Headset, "Earbuds" => RgbDeviceType.Earbuds, "Webcam" => RgbDeviceType.Webcam, "Chair" => RgbDeviceType.Chair, "Stream controller" => RgbDeviceType.Keypad, "Laptop" => RgbDeviceType.Laptop, "Microphone" => RgbDeviceType.Microphone,
         "Monitor" => RgbDeviceType.Monitor, "Gamepad" => RgbDeviceType.Gamepad, "Speakers" => RgbDeviceType.Speaker, "Mouse mat" => RgbDeviceType.Mousemat, "Headset stand" => RgbDeviceType.HeadsetStand, _ => RgbDeviceType.Unknown,
     };
 
@@ -805,7 +805,7 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
         var shot = Shots.Device(v.Model, alone.Type, part is not null && parts.ContainsKey(part) ? part : null, (float)w, (float)h, new((float)x0, 90, (float)x1, (float)bottom - 50));
         var topics = labels && Open?.Card is { } card ? card.Topics() : [];
         // each on the side its part is on, in the order of their heights: the lines don't cross
-        var vp = shot.Matrix((float)w, (float)h, out _); var at = topics.Select(t => (Topic: t, Anchor: parts.TryGetValue(t.Part, out var p) ? p : (Vector3?)null)).Select(t => (t.Topic, t.Anchor, On: t.Anchor is { } a ? Shot.Project(vp, a, (float)w, (float)h) : new Vector2(float.MaxValue))).OrderBy(t => t.On.X).Take(10).ToList();
+        var vp = shot.Matrix((float)w, (float)h, out _); var at = topics.Select(t => (Topic: t, Anchor: parts.TryGetValue(t.Part, out var p) ? p : parts.TryGetValue("body", out p) ? p : (Vector3?)null)).Select(t => (t.Topic, t.Anchor, On: t.Anchor is { } a ? Shot.Project(vp, a, (float)w, (float)h) : new Vector2(float.MaxValue))).OrderBy(t => t.On.X).Take(10).ToList();
         int half = Math.Clamp(at.Count(t => t.On.X < (x0 + x1) / 2), at.Count - 5, 5); var lines = new List<Leader>(); Label([.. at.Select(t => t.Topic)], left, right, bottom, Wide);
         for (int side = 0; side < 2; side++)
         {
