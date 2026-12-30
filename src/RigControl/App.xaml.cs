@@ -137,6 +137,7 @@ public partial class App : Application
         _watch.Interval = TimeSpan.FromSeconds(2);
         _watch.Tick += (_, _) => { Engine.Paused = OtherFanAppRunning(); _ = CheckAppRulesAsync(); };
         _watch.Start();
+        Scene.Motion.Low = Config.DrawsLow(false);
 
         _saveTimer = Ui.CreateTimer();
         _saveTimer.Interval = TimeSpan.FromMilliseconds(600);
@@ -927,6 +928,8 @@ public partial class App : Application
     (string Cooling, string Lighting, string Mode) _beforeRule; // the profiles and mode in use when the first rule took over
     string? _ruleMode; // the mode it brought in
     bool _checkingRules;
+    /// <summary>The low mode was chosen or left in Settings: now, not at the next look for games.</summary>
+    public void CheckLowMode() => _ = CheckAppRulesAsync();
 
     /// <summary>
     /// Profiles that follow running apps (Settings): while a rule's program runs, its cooling and lighting profiles are
@@ -935,23 +938,29 @@ public partial class App : Application
     async Task CheckAppRulesAsync()
     {
         bool games = Config.GameCooling is not null || Config.GameLighting is not null || Config.GameMode is not null;
-        if (_checkingRules || _quitting || (Config.AppRules.Count == 0 && !games && _rule is null)) return;
+        bool drawn = Config.LowMode == LowMode.Automatic && _window is not null; // the low mode only matters to a window
+        if (!drawn) Scene.Motion.Low = Config.DrawsLow(false);
+        if (_checkingRules || _quitting || (Config.AppRules.Count == 0 && !games && !drawn && _rule is null)) return;
         _checkingRules = true;
         try
         {
-            var (running, game) = await Task.Run(() =>
+            var (running, game, full) = await Task.Run(() =>
             {
                 var all = System.Diagnostics.Process.GetProcesses();
                 var names = all.Select(p => p.ProcessName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var game = games ? _games.Running(all) : null;
+                var game = games || drawn ? _games.Running(all) : null;
                 foreach (var p in all) p.Dispose();
-                return (names, game);
+                return (names, game, drawn && GameDetector.FullScreen());
             });
             RunningGame = game;
+#if UITEST
+            full |= File.Exists(Path.Combine(AppConfig.Folder, "game.txt")); // the tests' game
+#endif
+            Scene.Motion.Low = Config.DrawsLow(drawn && (game is not null || full));
             static string Name(string process) => process.Trim() is var n && n.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? n[..^4] : n;
             // A program you listed comes first (so listing one with "No change" leaves it out); then any game.
             var rule = Config.AppRules.FirstOrDefault(r => Name(r.Process).Length > 0 && running.Contains(Name(r.Process)));
-            if (rule is null && game is not null)
+            if (rule is null && games && game is not null)
             {
                 (_gameRule.Process, _gameRule.Cooling, _gameRule.Lighting, _gameRule.Mode) = (game, Config.GameCooling, Config.GameLighting, Config.GameMode);
                 rule = _gameRule;

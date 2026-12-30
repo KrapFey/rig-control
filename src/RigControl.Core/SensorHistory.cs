@@ -75,15 +75,15 @@ public sealed class SensorHistory
 public static class FramePacing
 {
     /// <summary>
-    /// Refreshes per frame. Touched (the pointer moves, the camera travels): every one. Otherwise 60 to 83 frames a
-    /// second where the screen allows it (165 Hz: 82.5, 144: 72, 60: 60), and about 30 while another window has the focus.
+    /// Refreshes per frame. Touched (the pointer moves, the camera travels): every one. Otherwise 48 to 80 frames a
+    /// second where the screen allows it (165 Hz: 55, 144: 48, 60: 60), and about 30 while another window has the focus.
     /// </summary>
     public static int Refreshes(double hz, bool touched, bool focused)
     {
         if (hz < 1) return 1;
         if (!focused) return Math.Max(1, (int)Math.Ceiling(hz / 30 - 0.01));
         if (touched) return 1;
-        int n = Math.Max(1, (int)Math.Ceiling(hz / 84));
+        int n = Math.Max(1, (int)Math.Ceiling(hz / 60 - .01));
         return n > 1 && hz / n < 48 ? n - 1 : n; // 90 Hz: 90 rather than 45
     }
 }

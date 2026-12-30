@@ -84,6 +84,7 @@ public sealed class Smooth : Observable
         {
             if (double.IsNaN(value)) value = 0;
             _target = value;
+            if (!Scene.Motion.On) { Snap(value); return; }
             if (Math.Abs(_value - value) < Near(value)) { Value = value; Moving.Remove(this); return; }
             Moving.Add(this);
             if (!_hooked)

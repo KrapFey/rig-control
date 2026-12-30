@@ -15,10 +15,15 @@ static class Motion
     static readonly Windows.UI.ViewManagement.UISettings Ui = new(); // a field: collected, it stops telling
     static Microsoft.UI.System.ThemeSettings? _theme;
 #if UITEST
-    public static bool On => Ui.AnimationsEnabled && Environment.GetEnvironmentVariable("RIGCONTROL_CALM") != "1"; // the tests don't change Windows' setting
+    static bool Allowed => Ui.AnimationsEnabled && Environment.GetEnvironmentVariable("RIGCONTROL_CALM") != "1"; // the tests don't change Windows' setting
 #else
-    public static bool On => Ui.AnimationsEnabled;
+    static bool Allowed => Ui.AnimationsEnabled;
 #endif
+    public static bool On => Allowed && !Low;
+    /// <summary>Still pictures by Windows' setting: at once. The low mode comes to rest by itself.</summary>
+    public static bool Calm => !Allowed;
+    /// <summary>The low mode (Settings): the window draws about once a second.</summary>
+    public static bool Low { get; set { if (field == value) return; field = value; AppConfig.Log?.Invoke($"low mode: {(value ? "on" : "off")}"); Changed?.Invoke(); } }
     public static bool Contrast => _theme?.HighContrast == true;
     /// <summary>One of them changed (on the UI thread).</summary>
     public static event Action? Changed;
@@ -135,7 +140,11 @@ public sealed class Stage : SwapChainPanel
     void Look()
     {
         if (_window is null) return;
-        _seen = !Native.Hidden(_hwnd); Frames.Visible = _seen; Pause();
+        _seen = !Native.Hidden(_hwnd);
+#if UITEST
+        _seen |= Environment.GetEnvironmentVariable("RIGCONTROL_SEEN") == "1"; // to measure while someone works in front of it
+#endif
+        Frames.Visible = _seen; Pause();
         // Minimized or hidden, Windows says when it's back; under other windows only looking can tell.
         bool gone = !_window.AppWindow.IsVisible || _window.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter { State: Microsoft.UI.Windowing.OverlappedPresenterState.Minimized };
         if (gone) _watch.Stop(); else if (!_watch.IsEnabled) _watch.Start();
@@ -151,7 +160,7 @@ public sealed class Stage : SwapChainPanel
         if (_view != null || ActualWidth < 1) return;
         Live.Instance.Attach(); Live.Instance.Refreshed += OnLive;
         Remodel();
-        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true, Room = Daylight, Picked = Picked };
+        _view = new Renderer(Show, Model, (float)ActualWidth, (float)ActualHeight, DrawScale) { Refresh = Native.RefreshRate(_hwnd), Shot = Shot, Leaders = _leaders, Focused = true, Room = Daylight, Picked = Picked, Bottom = _bottom };
         _view.Failed += why => DispatcherQueue.TryEnqueue(() => { Problem = why; Arranged?.Invoke(); });
         Dress(); ShowBand(); Push(); Screens(); Pause(); _view.Start();
     }
@@ -193,7 +202,7 @@ public sealed class Stage : SwapChainPanel
         if (_view is null) return;
         static int Rgb(string key) => Application.Current.Resources[key] is SolidColorBrush { Color: var c } ? c.R << 16 | c.G << 8 | c.B : 0;
         _view.Palette = Motion.Contrast ? new(Rgb("Back"), Rgb("Ink"), Rgb("Muted"), Rgb("Band"), Rgb("Rule"), Rgb("Rule"), [Rgb("CpuBrush"), Rgb("GpuBrush"), Rgb("LiquidBrush"), Rgb("AirBrush")]) : Palette.Normal;
-        _view.Calm = !Motion.On;
+        _view.Calm = Motion.Calm; _view.Low = Motion.Low;
     }
 
     public void PointerAt(Point? p) { if (_view is null) return; _view.MouseX = p is { } a ? (float)a.X : -1; _view.MouseY = p is { } b ? (float)b.Y : -1; _view.Touch(); }
@@ -201,13 +210,15 @@ public sealed class Stage : SwapChainPanel
     /// <summary>Moves the camera.</summary>
     /// <param name="glide">Lines go on from where they were; not while the window changes size.</param>
     /// <param name="tilt">The PC turns a little with the pointer; off where buttons sit on it.</param>
-    public void Go(Shot shot, Leader[] leaders, bool leading, bool tilt = true, bool glide = true)
+    /// <param name="bottom">Down to where the PC can be seen: nothing is drawn under what covers it further down.</param>
+    public void Go(Shot shot, Leader[] leaders, bool leading, bool tilt = true, bool glide = true, double bottom = float.MaxValue)
     {
+        _bottom = (float)bottom; if (_view != null) _view.Bottom = _bottom;
         Shot = shot; _leaders = leaders.Length > 0 || leading ? leaders : _leaders; // lines that go away fade where they are
         if (_view is null) return;
         _view.Snap = !glide; _view.Leaders = _leaders; _view.Leading = leading; _view.Tilt = tilt; _view.Shot = shot;
     }
-    Leader[] _leaders = [];
+    Leader[] _leaders = []; float _bottom = float.MaxValue;
 
     /// <summary>The fan at a point in the window, the nearest to you if there are several.</summary>
     public string? FanAt(Point p)
@@ -258,18 +269,18 @@ public sealed class Stage : SwapChainPanel
     }
 
     readonly Dictionary<string, (StarterFan Fan, long At)> _known = [];
-    const int Blink = 10_000, Forget = 600_000; // ms
+    const int Blink = 10_000, Forget = 600_000; long _asked; // ms
 
     /// <summary>The fans of this PC, as the setup and the guesses see them. One that stops answering keeps its place for ten minutes; one that isn't found any more, for ten seconds.</summary>
     public List<StarterFan> KnownFans()
     {
-        long now = Environment.TickCount64; var fans = Live.Instance.Fans;
+        long now = _asked = Environment.TickCount64; var fans = Live.Instance.Fans;
         foreach (var f in fans.Where(f => f.Present)) _known[f.Id] = (new(f.Id, f.Name, f.Device, f.Name == f.Channel.Name ? null : f.Channel.Name), now);
         foreach (var id in _known.Where(k => now - k.Value.At > (fans.Any(f => f.Id == k.Key) ? Forget : Blink)).Select(k => k.Key).ToList()) _known.Remove(id);
         return [.. fans.Where(f => _known.ContainsKey(f.Id)).Select(f => _known[f.Id].Fan), .. _known.Values.Select(k => k.Fan).Where(k => fans.All(f => f.Id != k.Id))]; // in the hardware's order
     }
     /// <summary>Plugged in, or missing for less than ten seconds.</summary>
-    public bool Here(string id) => _known.TryGetValue(id, out var k) && Environment.TickCount64 - k.At < Blink;
+    public bool Here(string id) => _known.TryGetValue(id, out var k) && _asked - k.At < Blink; // as of the last look: nothing looks while the window is covered
 
     public PcLayout Resolve(PcLayout? saved, out HashSet<string> guessed)
     {

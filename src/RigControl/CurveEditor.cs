@@ -82,9 +82,14 @@ public sealed class CurveEditor : Grid
         Storyboard.SetTarget(fade, _markerRing);
         Storyboard.SetTargetProperty(fade, "Opacity");
         sb.Children.Add(fade);
-        Action pauseHidden = () => { if (Frames.Visible) sb.Resume(); else sb.Pause(); };
-        Loaded += (_, _) => { if (!Scene.Motion.On) { _markerRing.Opacity = 0; return; } sb.Begin(); pauseHidden(); Frames.VisibleChanged += pauseHidden; };
-        Unloaded += (_, _) => { sb.Stop(); Frames.VisibleChanged -= pauseHidden; };
+        Action pulse = () =>
+        {
+            if (!Scene.Motion.On) { sb.Stop(); _markerRing.Opacity = 0; return; }
+            if (sb.GetCurrentState() == ClockState.Stopped) sb.Begin();
+            if (Frames.Visible) sb.Resume(); else sb.Pause();
+        };
+        Loaded += (_, _) => { pulse(); Frames.VisibleChanged += pulse; Scene.Motion.Changed += pulse; };
+        Unloaded += (_, _) => { sb.Stop(); Frames.VisibleChanged -= pulse; Scene.Motion.Changed -= pulse; };
     }
 
     static Brush Res(string key) => (Brush)Application.Current.Resources[key];

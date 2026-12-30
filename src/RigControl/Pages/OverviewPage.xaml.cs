@@ -38,7 +38,7 @@ public sealed partial class OverviewPage : Page
         _live.Attach();
         ModeText.Text = AppI.Config.ActiveMode;
         BuildCurveRows();
-        BuildNotices();
+        BuildNotices(); NoticeBox.SizeChanged += (_, _) => DispatcherQueue.TryEnqueue(Arrange); // the PC moves down for them
         AppI.UpdateFound += BuildNotices;
         AppI.NotesChanged += BuildNotices;
         AppI.LightingStateChanged += OnRefreshed;
@@ -100,14 +100,14 @@ public sealed partial class OverviewPage : Page
             var line = (Microsoft.UI.Xaml.Shapes.Rectangle)key.Children[0]; line.Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
             ((TextBlock)key.Children[1]).Foreground = narrow ? line.Fill : (Brush)Application.Current.Resources["Muted"];
         }
-        NoticeBox.MaxWidth = Math.Clamp(w - 2 * 260, 360, 520); NoticeScroll.MaxHeight = Math.Max(120, h - band - foot - 130);
+        NoticeBox.MaxWidth = Math.Min(FanPane.Visibility == Visibility.Visible || MorePane.Visibility == Visibility.Visible ? w - 640 : w - 68, 1100); NoticeScroll.MaxHeight = Math.Max(120, h - band - foot - 130);
         var m = v.Model; var hidden = AppI.Config.OverviewHidden; bool numbers = !hidden.Contains("readings"), groups = !hidden.Contains("fans");
         var kept = _readings.ToDictionary(r => r.Name); _readings.Clear(); _more.Clear(); var stay = new HashSet<UIElement>(); double before = _scale; bool glide = _size == (w, h) && Hud.Children.Count > 0; _size = (w, h); _scale = Math.Clamp(Math.Min(h / 980, w / 1700), 1, 1.35);
         var shown = v.Shown; var radiator = m.Layout.RadiatorSpots(); bool air = m.Layout.Cooler == PcCooler.Air;
-        double top = 66, room = h - band - foot - top - 8, wide = 176 * _scale, beside = 30 * _scale;
+        double note = Notices.Children.Count > 0 ? Math.Min(NoticeBox.ActualHeight + 14, 170) : 0, top = 66 + note, room = h - band - foot - top - 8, wide = 176 * _scale, beside = 30 * _scale;
 
         // the PC as large as it goes with a column of labels on each side; what's left beyond them is for the lists
-        var overview = Shots.Overview(m, (float)w, (float)h, 56, (float)(h - band - foot - 12), (float)Math.Max(240, w - 2 * (34 + wide + beside)));
+        var overview = Shots.Overview(m, (float)w, (float)h, 56 + (float)note, (float)(h - band - foot - 12), (float)Math.Max(240, w - 2 * (34 + wide + beside)));
         var (lo, hi) = Shots.Bounds(overview, m, (float)w, (float)h); var view = overview.Matrix((float)w, (float)h, out _);
         double leftAt = Math.Max(34, lo.X - beside - wide), rightAt = Math.Min(w - 34 - wide, hi.X + beside);
         Vector2 See(Vector3 p) => Shot.Project(view, p, (float)w, (float)h);
@@ -166,7 +166,7 @@ public sealed partial class OverviewPage : Page
             b.Click += (_, _) => ListFans(b, "More fans", _more);
             Canvas.SetLeft(b, rightAt); Canvas.SetTop(b, h - band - foot - 40); Hud.Children.Add(b);
         }
-        v.Go(overview, [.. leaders], leading: true, glide: glide);
+        v.Go(overview, [.. leaders], leading: true, glide: glide, bottom: h - band - foot);
 
         double spare = Math.Min(leftAt, w - rightAt - wide) - 34 - 44 * _scale; _paneWide = spare >= 240 ? Math.Min(spare, 350 * _scale) : 0;
         FanPane.Width = MorePane.Width = Math.Max(1, _paneWide); FanPane.MaxHeight = MorePane.MaxHeight = Math.Max(1, room);

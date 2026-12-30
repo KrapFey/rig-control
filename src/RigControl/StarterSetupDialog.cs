@@ -36,19 +36,18 @@ static class StarterSetupDialog
 
         var presetBox = new ComboBox { Header = "Preset", MinWidth = 220, ItemsSource = CoolingPresets.All.Select(p => p.ToString()).ToList(), SelectedIndex = 1 };
         var planText = new StackPanel { Spacing = 4 };
-        var caption = (Style)Application.Current.Resources["Caption"];
         void Show()
         {
             var plan = Plan(CoolingPresets.All[Math.Max(0, presetBox.SelectedIndex)]);
             planText.Children.Clear();
-            planText.Children.Add(new TextBlock { Text = "CURVES", Style = caption, Margin = new Thickness(0, 8, 0, 2) });
+            planText.Children.Add(new TextBlock { Text = "Curves", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
             foreach (var c in plan.Curves)
             {
                 var what = c.Kind == CurveKind.Mix ? $"the higher of {string.Join(" and ", c.Inputs)}"
                     : $"{(temps.FirstOrDefault(t => t.Id == c.Source) is { } t ? app.SensorLabel(t) : c.Source)} · full speed at {c.Points[^1].Temp:0}°";
                 planText.Children.Add(new TextBlock { Text = $"{c.Name}: {what}", TextWrapping = TextWrapping.Wrap });
             }
-            planText.Children.Add(new TextBlock { Text = "FANS", Style = caption, Margin = new Thickness(0, 10, 0, 2) });
+            planText.Children.Add(new TextBlock { Text = "Fans", FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) });
             foreach (var f in plan.Fans)
                 planText.Children.Add(new TextBlock
                 {

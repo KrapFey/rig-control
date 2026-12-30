@@ -18,6 +18,9 @@
                     <SolidColorBrush x:Key="Muted" Color="#b3b2ab" />
                     <SolidColorBrush x:Key="Band" Color="#222326" />
                     <SolidColorBrush x:Key="Hover" Color="#2a2c2f" />
+                    <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#222326" />
+                    <SolidColorBrush x:Key="ContentDialogBackground" Color="#1a1b1d" />
+                    <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#34363a" />
                     <SolidColorBrush x:Key="Clear" Color="Transparent" />
                     <SolidColorBrush x:Key="Rule" Color="#34363a" />
                     <SolidColorBrush x:Key="Strong" Color="#3b3d41" />

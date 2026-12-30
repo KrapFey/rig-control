@@ -140,6 +140,9 @@ public sealed class GameDetector
         finally { CloseHandle(handle); }
     }
 
+    /// <summary>Whether a program has a screen to itself through Direct3D, as games do and video players and browsers don't.</summary>
+    public static bool FullScreen() => SHQueryUserNotificationState(out int state) == 0 && state == 3 /* QUNS_RUNNING_D3D_FULL_SCREEN */;
+    [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int state);
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder name, ref int size);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);

@@ -1918,10 +1918,17 @@ Check(back.Curves.Count == cfg.Curves.Count && back.Fans["/lpc/it8689e/0/control
     Check(GC.GetAllocatedBytesForCurrentThread() - before < 1000, "history: recording takes no new memory");
 }
 
-// --- frame pacing: whole refreshes, 60 to 83 frames a second when nothing is touched
+// --- low mode: with a game by itself, always, never
+{
+    bool Low(LowMode m, bool game) => new AppConfig { LowMode = m }.DrawsLow(game);
+    Check(new AppConfig().LowMode == LowMode.Automatic && Low(LowMode.Automatic, true) && !Low(LowMode.Automatic, false), "low mode: automatic follows a game");
+    Check(Low(LowMode.Always, false) && !Low(LowMode.Off, true), "low mode: always and off don't");
+}
+
+// --- frame pacing: whole refreshes, 48 to 90 frames a second when nothing is touched
 {
     double Fps(double hz, bool touched = false, bool focused = true) => hz / FramePacing.Refreshes(hz, touched, focused);
-    Check(Fps(165) == 82.5 && Fps(144) == 72 && Fps(120) == 60 && Fps(240) == 80 && Fps(360) == 72 && Fps(60) == 60 && Fps(75) == 75, "pacing: 60 to 83 when nothing is touched");
+    Check(Fps(165) == 55 && Fps(144) == 48 && Fps(120) == 60 && Fps(240) == 60 && Fps(360) == 60 && Fps(60) == 60 && Fps(75) == 75, "pacing: 48 to 75 when nothing is touched");
     Check(Fps(90) == 90 && Fps(100) == 50 && Fps(59.94) == 59.94, "pacing: never far below 60 on a screen in between");
     Check(new[] { 60d, 144, 165, 360 }.All(hz => Fps(hz, touched: true) == hz), "pacing: every refresh while touched");
     Check(Fps(165, focused: false) is > 25 and < 31 && Fps(60, true, false) == 30 && Fps(0) == 0, "pacing: about 30 behind another window");

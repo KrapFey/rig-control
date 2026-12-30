@@ -374,7 +374,7 @@ public sealed partial class CoolingPage : Page, IKeepsPlace
         if (_fan is { } open && !_sensors) (part, fans) = (null, [open.Live.Id]);
         _lit = _sensors || fans.Count == 0 ? null : string.Join('|', fans); v.Lit = _lit;
         double right = ActualWidth - (FanCard.Visibility == Visibility.Visible ? FanPanelWidth + 14 : 26), left = Math.Min(44 + CurvesColumn.Width + 40, right - 260), foot = v.FooterHeight + TrayRow.Height.Value;
-        v.Go(Shots.About(v.Model, part, fans, (float)ActualWidth, (float)ActualHeight, new((float)left, 66, (float)right, (float)(ActualHeight - foot - 14))), [], leading: false);
+        v.Go(Shots.About(v.Model, part, fans, (float)ActualWidth, (float)ActualHeight, new((float)left, 66, (float)right, (float)(ActualHeight - foot - 14))), [], leading: false, bottom: ActualHeight - foot + 16);
     }
     string? _lit;
 

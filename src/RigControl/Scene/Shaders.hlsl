@@ -54,9 +54,9 @@ float Shadow(float3 wp, float3 n, bool full)
     float4 p = mul(float4(wp + n * 3, 1), LightVP);
     float2 uv = p.xy * float2(.5, -.5) + .5; float s = 0;
     if (!full) return ShadowMap.SampleCmpLevelZero(ShadowSampler, uv, p.z - .0015);
-    [unroll] for (int y = -2; y <= 2; y++) [unroll] for (int x = -2; x <= 2; x++)
+    [unroll] for (int y = -2; y <= 2; y++) [unroll] for (int x = -2; x <= 2; x++) if (((x + y) & 1) == 0) // every other one of 5 by 5
         s += ShadowMap.SampleCmpLevelZero(ShadowSampler, uv + float2(x, y) * (2.2 / 1024), p.z - .0015);
-    return s / 25;
+    return s / 13;
 }
 
 // How much of the room a point sees: what around it reaches further out takes light away.
@@ -106,14 +106,20 @@ float4 Shade(Lit i, bool full)
     int lights = full ? (int)More.x : 4; float glow = max(1, 3.4 - 2.4 * More.w); /* in a dark room lights reach further */ float shine = mat == 1 ? .25 : mat == 2 ? .12 : .015;
     [loop] for (int k = 0; k < lights; k++)
     {
-        float3 d = Glow[k].xyz - i.wp; float q = dot(d, d); d /= sqrt(q); float f = Glow[k].w * glow / (1 + q / 2600);
-        l += GlowColor[k].rgb * f * (alb * 1.25 * saturate(dot(n, d) * .8 + .2) + shine * pow(saturate(dot(reflect(-v, n), d)), 12)) * lerp(.5, 1, open);
+        float3 d = Glow[k].xyz - i.wp; float q = dot(d, d), f = Glow[k].w * glow / (1 + q / 2600);
+        if (f * max(GlowColor[k].r, max(GlowColor[k].g, GlowColor[k].b)) < .004) continue; // too far or too dark to be seen
+        d /= sqrt(q); l += GlowColor[k].rgb * f * (alb * 1.25 * saturate(dot(n, d) * .8 + .2) + shine * pow(saturate(dot(reflect(-v, n), d)), 12)) * lerp(.5, 1, open);
     }
     l = l / (1 + max(0, l - .7) * .6); // bright metal keeps its shape
     return float4(lerp(Back.rgb, lerp(pow(saturate(l), 1 / 2.2), print, printed), i.light.y), 1);
 }
 float4 ScenePS(Lit i) : SV_Target { return Shade(i, true); }
 float4 LitePS(Lit i) : SV_Target { return Shade(i, false); }
+
+// The scene, drawn with four samples a pixel, onto the picture that is shown.
+Texture2DMS<float4, 4> Samples : register(t6);
+float4 WholeVS(uint id : SV_VertexID) : SV_Position { return float4(float2(id & 1, id >> 1) * float2(2, -2) + float2(-1, 1), 0, 1); }
+float4 ResolvePS(float4 at : SV_Position) : SV_Target { int2 p = at.xy; return (Samples.Load(p, 0) + Samples.Load(p, 1) + Samples.Load(p, 2) + Samples.Load(p, 3)) / 4; }
 
 // What it all stands on: dark, seen by the lights that fall on it and shine in it.
 float4 FloorPS(Lit i) : SV_Target

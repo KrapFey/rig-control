@@ -36,6 +36,7 @@ public sealed partial class SettingsPage : Page, IKeepsPlace
             BuildDrivers();
             AutoUpdate.IsOn = App.Instance.Config.CheckForUpdates;
             TrayShowsBox.SelectedIndex = (int)App.Instance.Config.TrayShows;
+            LowBox.SelectedIndex = (int)App.Instance.Config.LowMode;
             DarkLocked.IsOn = App.Instance.Config.Lighting.OffWhenLocked;
             BatteryAlert.Value = App.Instance.Config.LowBatteryAlert;
             HotAlert.Value = App.Instance.Config.HotAlert;
@@ -59,6 +60,14 @@ public sealed partial class SettingsPage : Page, IKeepsPlace
         App.Instance.RefreshTray();
     }
 
+    void Low_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || LowBox.SelectedIndex < 0) return;
+        App.Instance!.Config.LowMode = (LowMode)LowBox.SelectedIndex;
+        App.Instance.ConfigChanged();
+        App.Instance.CheckLowMode();
+    }
+
     void DarkLocked_Toggled(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -77,7 +86,7 @@ public sealed partial class SettingsPage : Page, IKeepsPlace
 
     // ---- profiles that follow apps (AppConfig.AppRules; App.CheckAppRulesAsync acts on them)
 
-    static readonly GridLength[] RuleColumns = [new(1, GridUnitType.Star), new(150), new(165), new(165), new(36)];
+    static readonly GridLength[] RuleColumns = [new(1.1, GridUnitType.Star), new(1, GridUnitType.Star), new(1.1, GridUnitType.Star), new(1.1, GridUnitType.Star), new(36)];
 
     static Grid RuleRow(params FrameworkElement[] cells)
     {

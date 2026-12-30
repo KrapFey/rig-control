@@ -14,7 +14,7 @@ static class Search
     /// <summary>The cards on the Settings page by their titles (the page scrolls to them), with other words for them.</summary>
     internal static readonly (string Title, string Words)[] Settings =
     [
-        ("Start with Windows", "autostart boot logon startup"), ("Tray icon shows", "taskbar temperature notification area"), ("Dark while Windows is locked", "lights off lock"),
+        ("Start with Windows", "autostart boot logon startup"), ("Tray icon shows", "taskbar temperature notification area"), ("Low mode", "game gaming performance gpu fps animation 3d still"), ("Dark while Windows is locked", "lights off lock"),
         ("Low battery", "notification alert warning"), ("CPU or graphics card hot", "temperature notification alert warning"), ("Switch profiles while a game or program runs", "app rules games automatic mode"),
         ("Update interval", "polling seconds refresh"), ("Fan controller drivers", "liquidctl nzxt"), ("Import from FanControl", "migrate"), ("Settings backups", "restore undo history export"),
         ("Updates", "version new release"), ("Settings folder", "log config files"),

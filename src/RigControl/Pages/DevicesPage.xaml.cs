@@ -850,7 +850,7 @@ public sealed partial class DevicesPage : Page, IKeepsPlace
             }
         }
         bool pick = !plain && Open?.Card is { KeysVisibility: Visibility.Visible }; // what sits on the keys has to stay on them
-        bool moves = v.Shot != shot && _size == (w, h); v.Go(shot, [.. lines], leading: true, tilt: !pick, glide: _size == (w, h)); _size = (w, h); SayLabels();
+        bool moves = v.Shot != shot && _size == (w, h); v.Go(shot, [.. lines], leading: true, tilt: !pick, glide: _size == (w, h), bottom: h - v.FooterHeight); _size = (w, h); SayLabels();
         Keys.Show(pick ? Open!.Card : null, alone.Look, p => Shot.Project(vp, p, (float)w, (float)h), below, moves);
     }
     (double, double) _size;

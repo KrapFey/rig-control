@@ -29,7 +29,8 @@
             <StackPanel x:Name="List" Spacing="6" AutomationProperties.Name="Groups of settings" />
         </StackPanel>
     <ScrollViewer x:Name="Scroll" Grid.Column="1" VerticalScrollBarVisibility="Auto">
-        <StackPanel x:Name="Groups" Spacing="36" MaxWidth="860" HorizontalAlignment="Left" Padding="0,2,24,24">
+        <Grid><Grid.ColumnDefinitions><ColumnDefinition MaxWidth="860" /></Grid.ColumnDefinitions>
+        <StackPanel x:Name="Groups" Spacing="36" Padding="0,2,24,24">
             <StackPanel Tag="Your PC">
                 <TextBlock Text="Your PC" Style="{StaticResource GroupTitle}" />
                 <Border Style="{StaticResource Line}">
@@ -76,6 +77,23 @@
                         <x:String>CPU temperature</x:String>
                         <x:String>GPU temperature</x:String>
                         <x:String>Airflow (average fan speed)</x:String>
+                    </ComboBox>
+                </Grid>
+            </Border>
+            <Border Style="{StaticResource Line}">
+                <Grid ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="Low mode" FontWeight="SemiBold" />
+                        <TextBlock Text="The 3D view stands still and the window updates about once a second, which leaves the graphics card to a game. Fans, lights and warnings work as always." Style="{StaticResource Caption}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ComboBox x:Name="LowBox" Grid.Column="1" Width="240" VerticalAlignment="Center" SelectionChanged="Low_Changed" AutomationProperties.Name="Low mode">
+                        <x:String>Automatic, while a game runs</x:String>
+                        <x:String>Always</x:String>
+                        <x:String>Off</x:String>
                     </ComboBox>
                 </Grid>
             </Border>
@@ -274,6 +292,7 @@
             </StackPanel>
             <TextBlock x:Name="NoMatch" Text="No setting has these words." Style="{StaticResource Caption}" Visibility="Collapsed" />
         </StackPanel>
+        </Grid>
     </ScrollViewer>
     </Grid>
 </Page>

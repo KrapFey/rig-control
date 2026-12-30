@@ -156,7 +156,7 @@ public sealed partial class LightingPage : Page, IKeepsPlace
     public LightingPage()
     {
         InitializeComponent();
-        _draw.Tick += (_, _) => { if (Frames.Visible) Draw(); };
+        _draw.Tick += (_, _) => { if (Frames.Visible) Draw(); _draw.Interval = TimeSpan.FromMilliseconds(Motion.On ? 50 : 1000); };
         _covered.Tick += (_, _) => { _covered.Stop(); if (View is { } v) v.Band = false; }; // the tray is up: nothing to draw under it
         SizeChanged += (_, _) => Arrange();
         Loaded += (_, _) =>
@@ -260,7 +260,7 @@ public sealed partial class LightingPage : Page, IKeepsPlace
         TrayRow.Height = new(Math.Max(v.BandHeight, 222)); FootRow.Height = new(v.FooterHeight);
         double w = ActualWidth, h = ActualHeight, foot = v.FooterHeight + TrayRow.Height.Value, left = 34 + ListScroll.Width + 24; Hud.Width = w;
         var places = _key is null ? null : Places(v); v.Picked = places?.ToHashSet();
-        v.Go(Shots.Lights(v.Model, (float)w, (float)h, new((float)left, 62, (float)w - 30, (float)(h - foot - 10))), Lines(v, places), leading: true, tilt: false, glide: _size == (w, h));
+        v.Go(Shots.Lights(v.Model, (float)w, (float)h, new((float)left, 62, (float)w - 30, (float)(h - foot - 10))), Lines(v, places), leading: true, tilt: false, bottom: h - foot + 16, glide: _size == (w, h));
         _size = (w, h); ShowHint();
     }
     (double, double) _size;
