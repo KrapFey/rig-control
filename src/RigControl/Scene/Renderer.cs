@@ -113,6 +113,17 @@ public sealed unsafe class Renderer
         using var s = typeof(Renderer).Assembly.GetManifestResourceStream(name + ".cso") ?? throw new InvalidOperationException($"shader {name} is missing");
         var b = new byte[s.Length]; s.ReadExactly(b); return b;
     }
+    // Building a model leaves tens of megabytes behind, which the runtime would keep for a long time: they go back once the page is there.
+    static readonly Timer Tidier = new(_ =>
+    {
+        System.Runtime.GCSettings.LargeObjectHeapCompactionMode = System.Runtime.GCLargeObjectHeapCompactionMode.CompactOnce;
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+#if UITEST
+        AppConfig.Log?.Invoke($"tidied: {GC.GetGCMemoryInfo(GCKind.FullBlocking).PauseDurations[0].TotalMilliseconds:0.0} ms, {Process.GetCurrentProcess().PrivateMemorySize64 >> 20} MB");
+#endif
+    });
+    static void Tidy() => Tidier.Change(1500, Timeout.Infinite);
+
     ID3D11Buffer Static<T>(T[] data, BindFlags bind) where T : unmanaged => _dev.CreateBuffer(data, bind, ResourceUsage.Immutable);
     ID3D11Buffer Dynamic(int bytes, BindFlags bind) => Own(_dev.CreateBuffer(new BufferDescription((uint)bytes, bind, ResourceUsage.Dynamic, CpuAccessFlags.Write)));
 
@@ -200,7 +211,8 @@ public sealed unsafe class Renderer
         }
         _caseVB?.Dispose(); _glassN = m.Case.V.Count - m.Case.Glass; _floorN = m.Case.Glass - m.Case.Floor; _caseN = m.Case.Floor;
         for (int i = 0; i < m.Desk.Length; i++) if (_built is null || i >= _built.Desk.Length || _built.Desk[i] != m.Desk[i]) _seen[PcModel.DeskRow + i] = 0; // it fades in
-        _caseVB = Static(m.Case.V.ToArray(), BindFlags.VertexBuffer);
+        _caseVB = _dev.CreateBuffer<Vertex>(CollectionsMarshal.AsSpan(m.Case.V), BindFlags.VertexBuffer, ResourceUsage.Immutable);
+        m.Case.V.TrimExcess(); Tidy();
         var old = Enumerable.Range(0, _built is null ? 0 : _fans).ToDictionary(i => _state[i].Key, i => (_state[i], Framed: i < _framed)); bool first = _built is null;
         _built = m; _fans = _framed = 0; var many = new Dictionary<string, int>();
         void Add(Spot f, int of, string key)

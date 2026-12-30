@@ -70,7 +70,7 @@ public sealed class CurveEditor : Grid
         _my.PropertyChanged += moveMarker;
 
         // Pulsing ring around the live marker.
-        var sb = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
+        var sb = new Storyboard { RepeatBehavior = new(3) }; // to be found by; for ever, it would cost more than the whole 3D view
         foreach (var prop in new[] { "ScaleX", "ScaleY" })
         {
             var a = new DoubleAnimation { From = 1, To = 2.8, Duration = TimeSpan.FromSeconds(1.6), EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } };
